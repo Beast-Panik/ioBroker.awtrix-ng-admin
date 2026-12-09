@@ -55,7 +55,7 @@ class AwtrixNg extends utils.Adapter {
   constructor(options = {}) {
     super({
       ...options,
-      name: "awtrix-ng-base",
+      name: "awtrix-ng-admin",
       useFormatDate: true
     });
     this.supportedVersion = "1.3.0";

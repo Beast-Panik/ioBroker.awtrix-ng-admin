@@ -138,7 +138,7 @@ var AppType;
       return refreshed;
     }
     /**
-     * Id of the channel with the input states of the app, e.g. awtrix-ng-base.0.apps.weather
+     * Id of the channel with the input states of the app, e.g. awtrix-ng-admin.0.apps.weather
      */
     getInputPrefix() {
       return `${this.device.adapter.namespace}.apps.${this.getNameClean()}`;

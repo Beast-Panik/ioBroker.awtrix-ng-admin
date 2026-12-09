@@ -37,13 +37,13 @@ const COMMANDS = [
   { command: "findDevices", write: false },
   { command: "adoptDevices", write: false }
 ];
-const HELP = `ioBroker.awtrix-ng-base: controls Awtrix NG pixel clocks (e.g. Ulanzi TC001 with 32 x 8 pixels, TC002 with 52 x 16) over HTTP.
+const HELP = `ioBroker.awtrix-ng-admin: controls Awtrix NG pixel clocks (e.g. Ulanzi TC001 with 32 x 8 pixels, TC002 with 52 x 16) over HTTP.
 One instance controls all devices of the instance configuration; each device has a name and its own folder of states
-(awtrix-ng-base.0.<device>.*), created when the device was reached for the first time. A clock shows apps in turn. An agent can show a one-time notification with text, icon
+(awtrix-ng-admin.0.<device>.*), created when the device was reached for the first time. A clock shows apps in turn. An agent can show a one-time notification with text, icon
 and sound, play sounds (stored files, melodies, radio), and switch the display, its brightness, the mood light and
 the three indicator LEDs by states.
 
-Commands (sendTo awtrix-ng-base.0). notification and audio take an optional parameter device: a name, comma
+Commands (sendTo awtrix-ng-admin.0). notification and audio take an optional parameter device: a name, comma
 separated names or a list of names (getDevices). Without device the message goes to all enabled devices. Answer
 {error, data, results}: error is null if all devices succeeded, else "<device>: <error>; ..." (e.g. "API is not
 connected (device offline ?)" while a device is not reachable, or "Unknown device: x" - then nothing is sent);
@@ -92,7 +92,7 @@ addressed.
   invalid or used twice. Both commands do not change the configuration (the admin takes the answer into the form).
 An unknown command answers {error: "Unknown command ..."}, a message of the wrong type {error: "Invalid message ..."}.
 
-States below awtrix-ng-base.0.<device>, written with ack false:
+States below awtrix-ng-admin.0.<device>, written with ack false:
 - notification.dismiss (true): removes a notification that is held.
 - notification.app (name of an app with layout): shows the layout of that app once as notification.
 - display.power (true / false), display.overlay (none, drizzle, frost, rain, snow, storm, thunder).
