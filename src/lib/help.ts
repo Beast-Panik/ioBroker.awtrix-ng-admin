@@ -9,40 +9,51 @@ export const COMMANDS: { command: string; write: boolean }[] = [
     { command: 'help', write: false },
     { command: 'notification', write: true },
     { command: 'audio', write: true },
+    { command: 'getDevices', write: false },
     { command: 'getBackgroundEffects', write: false },
     { command: 'getIcons', write: false },
     { command: 'discover', write: false },
+    { command: 'addDiscoveredDevices', write: false },
 ];
 
-export const HELP = `ioBroker.awtrix-ng: controls an Awtrix NG pixel clock (e.g. Ulanzi TC001 / TC002, 32 x 8 pixels) over HTTP, one
-instance per device. The clock shows apps in turn. An agent can show a one-time notification with text, icon and
-sound, play sounds (stored files, melodies, radio), and switch the display, its brightness, the mood light and the
-three indicator LEDs by states.
+export const HELP = `ioBroker.awtrix-ng-base: controls Awtrix NG pixel clocks (e.g. Ulanzi TC001 / TC002, 32 x 8 pixels) over HTTP.
+One instance controls all devices of the instance configuration; each device has a name and its own folder of states
+(awtrix-ng-base.0.<device>.*). A clock shows apps in turn. An agent can show a one-time notification with text, icon
+and sound, play sounds (stored files, melodies, radio), and switch the display, its brightness, the mood light and
+the three indicator LEDs by states.
 
-Commands (sendTo awtrix-ng.0); answer {error: null, data} (data = the answer of the device) or {error}, e.g.
-"API is not connected (device offline ?)" while the device is not reachable:
-- notification {text, ...options}: shows the text once, then the apps go on. Every option is passed to the firmware
-  (POST /api/v1/notifications, see https://blueforcer.github.io/awtrix-ng/reference/payload/), the main ones: text,
-  icon (icon ID or name of an icon file on the device, see getIcons), textColor ("#RRGGBB"), durationMs (ms),
-  repeat (how often the text scrolls), hold (true: stays until dismissed with the middle button or the state
-  notification.dismiss), stack (false: replaces the current notification at once; default true: queued), wakeup
-  (true: shown even while the display is off), sound (like the message of audio, without station), effect (a name
-  of getBackgroundEffects), progress (0-100), name (identifier). Options with null are left out, repeat and
+Commands (sendTo awtrix-ng-base.0). notification and audio take an optional parameter device: a name, comma
+separated names or a list of names (getDevices). Without device the message goes to all enabled devices. Answer
+{error, data, results}: error is null if all devices succeeded, else "<device>: <error>; ..." (e.g. "API is not
+connected (device offline ?)" while a device is not reachable, or "Unknown device: x" - then nothing is sent);
+results is {<device>: {error, data}} (data = the answer of the device); data is set if exactly one device was
+addressed.
+- notification {device, text, ...options}: shows the text once, then the apps go on. Every option is passed to the
+  firmware (POST /api/v1/notifications, see https://blueforcer.github.io/awtrix-ng/reference/payload/), the main
+  ones: text, icon (icon ID or name of an icon file on the device, see getIcons), textColor ("#RRGGBB"), durationMs
+  (ms), repeat (how often the text scrolls), hold (true: stays until dismissed with the middle button or the state
+  <device>.notification.dismiss), stack (false: replaces the current notification at once; default true: queued),
+  wakeup (true: shown even while the display is off), sound (like the message of audio, without station), effect (a
+  name of getBackgroundEffects), progress (0-100), name (identifier). Options with null are left out, repeat and
   durationMs <= 0 too.
-- audio: plays a sound in the group alert. The message is a stored name (string, without extension: an MP3 file,
-  else a melody), or an object with exactly one source: {file}, {rtttl: "beep:d=4,o=5,b=120:c,e,g"}, {song},
-  {speech}, {track} or {station} (internet radio: station name, index or stream URL), optionally loop (true),
-  or a list of 1-4 alternatives (the device plays the first one it can). Which sources work depends on the device.
-- getBackgroundEffects {}: the names of the effects [{value, label}], made for the settings.
-- getIcons {}: the icons stored on the device [{value, label}].
+- audio: plays a sound in the group alert on all enabled devices: a stored name (string, without extension: an MP3
+  file, else a melody), an object with exactly one source: {file}, {rtttl: "beep:d=4,o=5,b=120:c,e,g"}, {song},
+  {speech}, {track} or {station} (internet radio: station name, index or stream URL), optionally loop (true), or a
+  list of 1-4 alternatives (the device plays the first one it can). For a selection of devices: {device, file: ...}
+  or {device, sound: <name, object or list>}. Which sources work depends on the device.
+- getDevices {}: the names of the configured devices [{value, label}].
+- getBackgroundEffects {device}: the names of the effects [{value, label}], made for the settings.
+- getIcons {device}: the icons stored on the connected devices [{value, label}].
 - discover {timeoutMs}: searches Awtrix NG devices in the local network (mDNS service _awtrixng._tcp and UDP
   broadcast FIND_AWTRIXNG) and checks each one over HTTP. Answers {error: null, devices: [{id (uid / MAC), name,
   host, port, version, boardType, reachable, authRequired, sources}]}. Takes timeoutMs (default 3000, 1000-10000)
   plus up to 2 s and works without a configured or reachable device. With format "select": a list [{value, label,
-  description}] for the instance settings.
-A message of the wrong type answers {error: "Incomplete message"}, one without message {error: "Invalid message"}.
+  description}].
+- addDiscoveredDevices {devices}: used by the instance settings - searches the network and answers the given device
+  table with the missing devices added ({native: {devices}, result, args}); does not change the configuration.
+An unknown command answers {error: "Unknown command ..."}, a message of the wrong type {error: "Invalid message ..."}.
 
-States (awtrix-ng.0.*), written with ack false:
+States below awtrix-ng-base.0.<device>, written with ack false:
 - notification.dismiss (true): removes a notification that is held.
 - display.power (true / false), display.overlay (none, drizzle, frost, rain, snow, storm, thunder).
 - settings.brightness.brightness (0-255), settings.brightness.autoBrightness (true / false),
@@ -57,10 +68,13 @@ States (awtrix-ng.0.*), written with ack false:
   request.
 - read-only: info.connection, sensor.temp, sensor.humidity, sensor.lux, display.brightness, device.battery,
   device.firmware.available, device.firmware.latestVersion, display.content (screen as SVG, if enabled).
+Below the instance: info.connection (true if at least one device is connected) and apps.<expert app>.* (text, icon,
+textColor, backgroundColor, durationMs, overlay, scrollSpeed, progress.*, baseObject): the inputs of an expert app,
+shown on all devices the app is assigned to.
 
 How to talk to the user:
-- Each device is an instance (awtrix-ng.0, awtrix-ng.1 ...). If there are several and the user names none, ask
-  which one; do not guess.
+- Each device has a name (getDevices). If there are several and the user names none, ask which one or whether all
+  of them are meant; do not guess.
 - Show notifications and play sounds only on the user's request; sounds at night (about 22:00 to 07:00) and a high
   volume only when the user asks for it explicitly. Use hold only when the text has to stay.
 - Keep texts short: longer texts scroll.

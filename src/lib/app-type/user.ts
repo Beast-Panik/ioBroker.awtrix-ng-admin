@@ -1,5 +1,5 @@
 import type { AwtrixClient, ClassicAppPayload } from 'awtrix-ng-api';
-import type { AwtrixNg } from '../../awtrix-ng';
+import type { AwtrixDevice } from '../device';
 import type { DefaultApp } from '../adapter-config';
 import { AppType as AbstractAppType } from './abstract';
 
@@ -14,11 +14,11 @@ export namespace AppType {
         /** Interval to transfer the app again (if a lifetime is used) */
         private static readonly KEEP_ALIVE_INTERVAL_MS = 5 * 60 * 1000;
 
-        public constructor(apiClient: AwtrixClient, adapter: AwtrixNg, definition: DefaultApp) {
-            super(apiClient, adapter, definition.name);
+        public constructor(apiClient: AwtrixClient, device: AwtrixDevice, definition: DefaultApp) {
+            super(apiClient, device, definition.name);
 
             this.definition = definition;
-            this.ignoreNewValueForAppInTimeRange = Math.min(adapter.config.ignoreNewValueForAppInTimeRange, 10);
+            this.ignoreNewValueForAppInTimeRange = Math.min(device.config.ignoreNewValueForAppInTimeRange, 10);
             this.keepAliveTimeout = undefined;
         }
 
@@ -27,7 +27,7 @@ export namespace AppType {
          * disappear from the device if the adapter is not running anymore (e.g. after a crash).
          */
         protected useLifetime(): boolean {
-            return !!this.adapter.config.removeAppsOnStop;
+            return !!this.device.config.removeAppsOnStop;
         }
 
         /**
@@ -50,11 +50,11 @@ export namespace AppType {
             }
 
             this.clearKeepAlive();
-            this.keepAliveTimeout = this.adapter.setTimeout(async () => {
+            this.keepAliveTimeout = this.device.setTimeout(async () => {
                 this.keepAliveTimeout = undefined;
 
-                if (this.adapter.isApiConnected()) {
-                    this.adapter.log.debug(`[keepAlive] Transferring app "${this.getName()}" again`);
+                if (this.device.isApiConnected()) {
+                    this.device.log.debug(`[keepAlive] Transferring app "${this.getName()}" again`);
                     await this.refresh();
                 } else {
                     this.scheduleKeepAlive();
@@ -64,7 +64,7 @@ export namespace AppType {
 
         private clearKeepAlive(): void {
             if (this.keepAliveTimeout) {
-                this.adapter.clearTimeout(this.keepAliveTimeout);
+                this.device.clearTimeout(this.keepAliveTimeout);
                 this.keepAliveTimeout = undefined;
             }
         }
@@ -72,8 +72,8 @@ export namespace AppType {
         public override async unloadAsync(removeFromDevice: boolean): Promise<void> {
             this.clearKeepAlive();
 
-            if (removeFromDevice && this.adapter.config.removeAppsOnStop) {
-                this.adapter.log.info(`[onUnload] Deleting app on Awtrix NG with name "${this.definition.name}"`);
+            if (removeFromDevice && this.device.config.removeAppsOnStop) {
+                this.device.log.info(`[onUnload] Deleting app on Awtrix NG with name "${this.definition.name}"`);
 
                 await this.removeApp('instance stopped');
             }

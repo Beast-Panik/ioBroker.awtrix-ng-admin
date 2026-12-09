@@ -1,7 +1,11 @@
 // This file extends the AdapterConfig type from "@types/iobroker"
 
+import type { DeviceConfig } from './device-config';
+
 export type DefaultApp = {
     name: string;
+    /** names of the devices which show the app (empty = all devices) */
+    devices?: Array<string>;
 };
 
 export type CustomApp = DefaultApp & {
@@ -56,16 +60,12 @@ export type ExpertApp = DefaultApp & {
 declare global {
     namespace ioBroker {
         interface AdapterConfig {
-            awtrixIp: string;
-            awtrixPort: number;
-            /** uid (Wi-Fi MAC) of the device - used to find it again after its address has changed */
-            deviceId: string;
+            /** devices controlled by this instance (one folder per device) */
+            devices: Array<DeviceConfig>;
             userName: string;
             userPassword: string;
             downloadScreenContent: boolean;
             downloadScreenContentInterval: number;
-            foreignSettingsInstance: string;
-            foreignSettingsInstanceActivateApps: boolean;
             customApps: Array<CustomApp>;
             ignoreNewValueForAppInTimeRange: number;
             historyApps: Array<HistoryApp>;

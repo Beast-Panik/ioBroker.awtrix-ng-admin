@@ -81,8 +81,8 @@ jobs:
 
           # sentry: true
           # sentry-token: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          # sentry-project: "iobroker-awtrix-ng"
-          # sentry-version-prefix: "iobroker.awtrix-ng"
+          # sentry-project: "iobroker-awtrix-ng-base"
+          # sentry-version-prefix: "iobroker.awtrix-ng-base"
           # sentry-sourcemap-paths: "build/"
           # If your sentry project is linked to a GitHub repository, you can enable the following option
           # sentry-github-integration: true

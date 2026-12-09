@@ -3,6 +3,119 @@
     "type": "tabs",
     "iconPosition": "top",
     "items": {
+        "_devices": {
+            "type": "panel",
+            "label": "Devices",
+            "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHJlY3QgeD0iMS41IiB5PSI3IiB3aWR0aD0iMjEiIGhlaWdodD0iMTAiIHJ4PSIxLjUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iY3VycmVudENvbG9yIiBzdHJva2Utd2lkdGg9IjEuOCIvPjxnIGZpbGw9ImN1cnJlbnRDb2xvciI+PHJlY3QgeD0iNCIgeT0iMTAiIHdpZHRoPSIyIiBoZWlnaHQ9IjIiLz48cmVjdCB4PSI3IiB5PSIxMCIgd2lkdGg9IjIiIGhlaWdodD0iMiIvPjxyZWN0IHg9IjExIiB5PSIxMCIgd2lkdGg9IjIiIGhlaWdodD0iNCIvPjxyZWN0IHg9IjE1IiB5PSIxMiIgd2lkdGg9IjIiIGhlaWdodD0iMiIvPjxyZWN0IHg9IjE4IiB5PSIxMCIgd2lkdGg9IjIiIGhlaWdodD0iMiIvPjwvZz48L3N2Zz4=",
+            "items": {
+                "_headerDevices": {
+                    "newLine": true,
+                    "type": "header",
+                    "text": "Devices",
+                    "size": 2,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_devicesInfo": {
+                    "newLine": true,
+                    "type": "staticText",
+                    "text": "Each device gets its own folder below the instance, named like the device (e.g. awtrix-ng-base.0.kitchen). If a device is renamed or removed, its old folder is deleted on the next start.",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_addDiscoveredDevices": {
+                    "newLine": true,
+                    "type": "sendTo",
+                    "label": "Add devices found in the network",
+                    "command": "addDiscoveredDevices",
+                    "jsonData": "{\"devices\": ${JSON.stringify(data.devices || [])}}",
+                    "useNative": true,
+                    "showProcess": true,
+                    "variant": "contained",
+                    "icon": "search",
+                    "disabled": "!_alive",
+                    "result": {
+                        "devicesAdded": "Added: %s. Updated (address or device ID): %s. Please save the configuration.",
+                        "noNewDevices": "No new devices found - all devices in the network are already in the table",
+                        "noDevicesFound": "No devices found in the network"
+                    },
+                    "help": "Searches Awtrix NG devices in the network and adds the missing ones to the table (the instance has to be running)",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "devices": {
+                    "newLine": true,
+                    "type": "table",
+                    "uniqueColumns": ["name"],
+                    "noDelete": false,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12,
+                    "items": [
+                        {
+                            "type": "checkbox",
+                            "attr": "enabled",
+                            "title": "Active",
+                            "width": "8%",
+                            "default": true
+                        },
+                        {
+                            "type": "text",
+                            "attr": "name",
+                            "title": "Name",
+                            "width": "22%",
+                            "default": "",
+                            "tooltip": "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)",
+                            "validator": "/^[A-Za-z0-9_-]{1,32}$/.test(data.name) && !['info', 'apps'].includes(String(data.name).toLowerCase()) && globalData.devices.filter(d => String(d.name).toLowerCase() === String(data.name).toLowerCase()).length === 1",
+                            "validatorErrorText": "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)",
+                            "validatorNoSaveOnError": true
+                        },
+                        {
+                            "type": "text",
+                            "attr": "host",
+                            "title": "IP / Hostname",
+                            "width": "28%",
+                            "default": "",
+                            "tooltip": "IP address or hostname of your Awtrix NG device",
+                            "validator": "(!!data.host && !String(data.host).startsWith('http')) || (!data.host && !!data.deviceId)",
+                            "validatorErrorText": "IP address or device ID required",
+                            "validatorNoSaveOnError": true
+                        },
+                        {
+                            "type": "number",
+                            "attr": "port",
+                            "title": "Port",
+                            "width": "12%",
+                            "default": 80,
+                            "min": 1,
+                            "max": 65535
+                        },
+                        {
+                            "type": "text",
+                            "attr": "deviceId",
+                            "title": "Device ID (MAC)",
+                            "width": "30%",
+                            "default": "",
+                            "tooltip": "Used to find the device again after its IP address has changed",
+                            "validator": "!data.deviceId || /^([0-9a-fA-F]{2}[:-]?){5}[0-9a-fA-F]{2}$/.test(data.deviceId)",
+                            "validatorErrorText": "Invalid device ID",
+                            "validatorNoSaveOnError": true
+                        }
+                    ]
+                }
+            }
+        },
         "_options": {
             "type": "panel",
             "label": "Options",
@@ -19,74 +132,15 @@
                     "lg": 12,
                     "xl": 6
                 },
-                "_discoveredDevice": {
+                "_connectionInfo": {
                     "newLine": true,
-                    "type": "selectSendTo",
-                    "label": "Devices found in the network",
-                    "help": "Select a device to fill in address, port and device ID (the instance has to run, the search takes a few seconds)",
-                    "command": "discover",
-                    "data": { "format": "select" },
-                    "manual": false,
-                    "doNotSave": true,
+                    "type": "staticText",
+                    "text": "Username, password and timeout apply to all devices",
                     "xs": 12,
                     "sm": 12,
-                    "md": 8,
-                    "lg": 8,
-                    "xl": 8
-                },
-                "awtrixIp": {
-                    "newLine": true,
-                    "type": "text",
-                    "label": "IP / Hostname",
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 6,
-                    "lg": 6,
-                    "xl": 6,
-                    "help": "IP address or hostname of your Awtrix NG device",
-                    "validator": "String(data.awtrixIp).length > 0 && !String(data.awtrixIp).startsWith('http')",
-                    "validatorErrorText": "Invalid IP address",
-                    "validatorNoSaveOnError": true,
-                    "onChange": {
-                        "alsoDependsOn": ["_discoveredDevice"],
-                        "calculateFunc": "data._discoveredDevice ? data._discoveredDevice.split('|')[1] : data.awtrixIp",
-                        "ignoreOwnChanges": true
-                    }
-                },
-                "awtrixPort": {
-                    "type": "number",
-                    "label": "Port",
-                    "min": 1,
-                    "max": 65535,
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 2,
-                    "lg": 2,
-                    "xl": 2,
-                    "help": "Port of the web interface (default: 80)",
-                    "onChange": {
-                        "alsoDependsOn": ["_discoveredDevice"],
-                        "calculateFunc": "data._discoveredDevice ? Number(data._discoveredDevice.split('|')[2]) : data.awtrixPort",
-                        "ignoreOwnChanges": true
-                    }
-                },
-                "deviceId": {
-                    "type": "text",
-                    "label": "Device ID (MAC)",
-                    "help": "Set by the selection above - the adapter finds the device again after its IP address has changed (empty: no search)",
-                    "validator": "!data.deviceId || /^([0-9a-fA-F]{2}[:-]?){5}[0-9a-fA-F]{2}$/.test(data.deviceId)",
-                    "validatorErrorText": "Invalid device ID",
-                    "validatorNoSaveOnError": true,
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 4,
-                    "lg": 4,
-                    "xl": 4,
-                    "onChange": {
-                        "alsoDependsOn": ["_discoveredDevice"],
-                        "calculateFunc": "data._discoveredDevice ? data._discoveredDevice.split('|')[0] : data.deviceId",
-                        "ignoreOwnChanges": true
-                    }
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 },
                 "userName": {
                     "newLine": true,
@@ -161,45 +215,7 @@
             "label": "Apps",
             "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1NzYgNTEyIj48IS0tISBGb250IEF3ZXNvbWUgUHJvIDYuNC4yIGJ5IEBmb250YXdlc29tZSAtIGh0dHBzOi8vZm9udGF3ZXNvbWUuY29tIExpY2Vuc2UgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbS9saWNlbnNlIChDb21tZXJjaWFsIExpY2Vuc2UpIENvcHlyaWdodCAyMDIzIEZvbnRpY29ucywgSW5jLiAtLT48cGF0aCBkPSJNNjQgMEMyOC43IDAgMCAyOC43IDAgNjRWMzUyYzAgMzUuMyAyOC43IDY0IDY0IDY0SDI0MGwtMTAuNyAzMkgxNjBjLTE3LjcgMC0zMiAxNC4zLTMyIDMyczE0LjMgMzIgMzIgMzJINDE2YzE3LjcgMCAzMi0xNC4zIDMyLTMycy0xNC4zLTMyLTMyLTMySDM0Ni43TDMzNiA0MTZINTEyYzM1LjMgMCA2NC0yOC43IDY0LTY0VjY0YzAtMzUuMy0yOC43LTY0LTY0LTY0SDY0ek01MTIgNjRWMzUySDY0VjY0SDUxMnoiLz48L3N2Zz4=",
             "items": {
-                "_useOtherInstance": {
-                    "newLine": true,
-                    "type": "header",
-                    "text": "Use settings of other instance",
-                    "size": 2,
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 12,
-                    "lg": 12,
-                    "xl": 12
-                },
-                "foreignSettingsInstance": {
-                    "newLine": true,
-                    "type": "instance",
-                    "label": "Copy app settings of",
-                    "adapter": "awtrix-ng",
-                    "allowDeactivate": true,
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 6,
-                    "lg": 6,
-                    "xl": 6,
-                    "validator": "data.foreignSettingsInstance === '' || data.foreignSettingsInstance !== `awtrix-ng.${_instance}`",
-                    "validatorErrorText": "Select another instance",
-                    "validatorNoSaveOnError": true
-                },
-                "foreignSettingsInstanceActivateApps": {
-                    "hidden": "data.foreignSettingsInstance === '' || data.foreignSettingsInstance === `awtrix-ng.${_instance}`",
-                    "type": "checkbox",
-                    "label": "Follow 'activate' of main instance",
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 6,
-                    "lg": 6,
-                    "xl": 6,
-                    "help": "Apps are brought to front on this device when they are activated in the main instance (no own activate states)"
-                },
                 "_headerCustomApps": {
-                    "hidden": "!!data.foreignSettingsInstance",
                     "newLine": true,
                     "type": "header",
                     "text": "Custom Apps",
@@ -211,7 +227,6 @@
                     "xl": 12
                 },
                 "customApps": {
-                    "hidden": "!!data.foreignSettingsInstance",
                     "newLine": true,
                     "type": "accordion",
                     "titleAttr": "name",
@@ -235,6 +250,21 @@
                             "validator": "/^[A-Za-z0-9_-]{1,32}$/.test(data.name) && !['time', 'date', 'temperature', 'humidity', 'battery', 'status', 'active', 'next', 'prev', 'previous', 'order'].includes(String(data.name).toLowerCase()) && [...globalData.customApps, ...globalData.historyApps, ...globalData.expertApps].filter(app => app.name === data.name).length === 1",
                             "validatorErrorText": "Letters, digits, _ and -, max. 32 characters (unique)",
                             "validatorNoSaveOnError": true
+                        },
+                        {
+                            "type": "selectSendTo",
+                            "attr": "devices",
+                            "label": "Devices",
+                            "multiple": true,
+                            "command": "getDevices",
+                            "jsonData": "{\"devices\": ${JSON.stringify(globalData.devices || [])}}",
+                            "default": [],
+                            "help": "Empty = all devices",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 4,
+                            "lg": 4,
+                            "xl": 4
                         },
                         {
                             "type": "autocompleteSendTo",
@@ -605,7 +635,6 @@
                     ]
                 },
                 "ignoreNewValueForAppInTimeRange": {
-                    "hidden": "!!data.foreignSettingsInstance",
                     "newLine": true,
                     "type": "number",
                     "min": 0,
@@ -652,7 +681,6 @@
                     "help": "Used for values of custom apps"
                 },
                 "_headerHistoryApps": {
-                    "hidden": "!!data.foreignSettingsInstance",
                     "newLine": true,
                     "type": "header",
                     "text": "History Apps",
@@ -664,7 +692,6 @@
                     "xl": 12
                 },
                 "historyApps": {
-                    "hidden": "!!data.foreignSettingsInstance",
                     "newLine": true,
                     "type": "accordion",
                     "titleAttr": "name",
@@ -688,6 +715,21 @@
                             "validator": "/^[A-Za-z0-9_-]{1,32}$/.test(data.name) && !['time', 'date', 'temperature', 'humidity', 'battery', 'status', 'active', 'next', 'prev', 'previous', 'order'].includes(String(data.name).toLowerCase()) && [...globalData.customApps, ...globalData.historyApps, ...globalData.expertApps].filter(app => app.name === data.name).length === 1",
                             "validatorErrorText": "Letters, digits, _ and -, max. 32 characters (unique)",
                             "validatorNoSaveOnError": true
+                        },
+                        {
+                            "type": "selectSendTo",
+                            "attr": "devices",
+                            "label": "Devices",
+                            "multiple": true,
+                            "command": "getDevices",
+                            "jsonData": "{\"devices\": ${JSON.stringify(globalData.devices || [])}}",
+                            "default": [],
+                            "help": "Empty = all devices",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 4,
+                            "lg": 4,
+                            "xl": 4
                         },
                         {
                             "type": "autocompleteSendTo",
@@ -876,7 +918,6 @@
                     ]
                 },
                 "historyAppsRefreshInterval": {
-                    "hidden": "!!data.foreignSettingsInstance",
                     "type": "number",
                     "label": "Refresh interval (in seconds)",
                     "min": 60,
@@ -888,7 +929,6 @@
                     "xl": 4
                 },
                 "_dividerBottom": {
-                    "hidden": "!!data.foreignSettingsInstance",
                     "newLine": true,
                     "type": "divider",
                     "xs": 12,
@@ -898,7 +938,6 @@
                     "xl": 12
                 },
                 "removeAppsOnStop": {
-                    "hidden": "!!data.foreignSettingsInstance",
                     "type": "checkbox",
                     "label": "Delete apps when instance is stopped",
                     "xs": 12,
@@ -916,7 +955,6 @@
             "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48IS0tISBGb250IEF3ZXNvbWUgUHJvIDYuNC4yIGJ5IEBmb250YXdlc29tZSAtIGh0dHBzOi8vZm9udGF3ZXNvbWUuY29tIExpY2Vuc2UgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbS9saWNlbnNlIChDb21tZXJjaWFsIExpY2Vuc2UpIENvcHlyaWdodCAyMDIzIEZvbnRpY29ucywgSW5jLiAtLT48cGF0aCBkPSJNMjU2IDMyYzE0LjIgMCAyNy4zIDcuNSAzNC41IDE5LjhsMjE2IDM2OGM3LjMgMTIuNCA3LjMgMjcuNyAuMiA0MC4xUzQ4Ni4zIDQ4MCA0NzIgNDgwSDQwYy0xNC4zIDAtMjcuNi03LjctMzQuNy0yMC4xcy03LTI3LjggLjItNDAuMWwyMTYtMzY4QzIyOC43IDM5LjUgMjQxLjggMzIgMjU2IDMyem0wIDEyOGMtMTMuMyAwLTI0IDEwLjctMjQgMjRWMjk2YzAgMTMuMyAxMC43IDI0IDI0IDI0czI0LTEwLjcgMjQtMjRWMTg0YzAtMTMuMy0xMC43LTI0LTI0LTI0em0zMiAyMjRhMzIgMzIgMCAxIDAgLTY0IDAgMzIgMzIgMCAxIDAgNjQgMHoiLz48L3N2Zz4=",
             "items": {
                 "_headerExpertApps": {
-                    "hidden": "!!data.foreignSettingsInstance",
                     "newLine": true,
                     "type": "header",
                     "text": "Expert Apps",
@@ -928,7 +966,6 @@
                     "xl": 12
                 },
                 "expertApps": {
-                    "hidden": "!!data.foreignSettingsInstance",
                     "newLine": true,
                     "type": "accordion",
                     "titleAttr": "name",
@@ -952,6 +989,21 @@
                             "validator": "/^[A-Za-z0-9_-]{1,32}$/.test(data.name) && !['time', 'date', 'temperature', 'humidity', 'battery', 'status', 'active', 'next', 'prev', 'previous', 'order'].includes(String(data.name).toLowerCase()) && [...globalData.customApps, ...globalData.historyApps, ...globalData.expertApps].filter(app => app.name === data.name).length === 1",
                             "validatorErrorText": "Letters, digits, _ and -, max. 32 characters (unique)",
                             "validatorNoSaveOnError": true
+                        },
+                        {
+                            "type": "selectSendTo",
+                            "attr": "devices",
+                            "label": "Devices",
+                            "multiple": true,
+                            "command": "getDevices",
+                            "jsonData": "{\"devices\": ${JSON.stringify(globalData.devices || [])}}",
+                            "default": [],
+                            "help": "Empty = all devices",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 4,
+                            "lg": 4,
+                            "xl": 4
                         }
                     ]
                 }

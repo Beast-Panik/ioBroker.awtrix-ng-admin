@@ -1,6 +1,6 @@
-![Logo](../../admin/awtrix-ng.png)
+![Logo](../../admin/awtrix-ng-base.png)
 
-# ioBroker.awtrix-ng
+# ioBroker.awtrix-ng-base
 
 ## Anforderungen
 
@@ -9,26 +9,59 @@
 - Admin Adapter 7.8.23 (oder neuer)
 - _Awtrix NG_ Gerät mit Firmware-Version _1.3.0_ (oder neuer) - z.B. Ulanzi TC001, Ulanzi TC002
 
+Dieser Adapter ist eine eigenständige Weiterentwicklung von [ioBroker.awtrix-ng](https://github.com/klein0r/ioBroker.awtrix-ng) (Matthias Kleine). **Eine Instanz steuert alle Uhren** - jede Uhr bekommt einen eigenen Ordner mit ihren Datenpunkten.
+
 ## Erste Schritte
 
 1. Flashe die Firmware auf das Gerät und füge es zu deinem lokalen Netzwerk per WLAN hinzu - siehe [Dokumentation](https://blueforcer.github.io/awtrix-ng/getting-started/flashing/)
-2. Installiere den awtrix-ng Adapter im ioBroker (und erstelle eine neue Instanz)
-3. Öffne die Instanz-Konfiguration und wähle dein Gerät unter **Im Netzwerk gefundene Uhren** aus - oder hinterlege die IP-Adresse des Gerätes im lokalen Netzwerk (und den Port, falls dieser am Gerät geändert wurde - Standard ist 80)
+2. Installiere den Adapter awtrix-ng-base im ioBroker und erstelle eine Instanz (eine Instanz reicht für alle Uhren)
+3. Öffne die Instanz-Konfiguration, Tab **Uhren**, und klicke auf **Im Netzwerk gefundene Uhren hinzufügen** - oder trage die Uhren von Hand in die Tabelle ein (IP-Adresse und Port, Standard ist 80)
+4. Gib jeder Uhr einen Namen (z.B. `kueche`) und speichere die Konfiguration
 
-Beim Adapterstart wird automatisch nach Firmware-Updates gesucht. Eine manuelle Prüfung lässt sich über `device.firmware.checkUpdate` auslösen. Das Ergebnis wird in `device.firmware.available` und die neueste Version in `device.firmware.latestVersion` angezeigt. `device.firmware.status` zeigt den Prüf- bzw. Installationsstatus und mögliche Fehler. Mit `device.firmware.install` wird ein verfügbares Update heruntergeladen, geprüft und auf dem Gerät installiert. Das Gerät startet anschließend neu.
+Beim Adapterstart wird für jede Uhr automatisch nach Firmware-Updates gesucht. Eine manuelle Prüfung lässt sich über `<uhr>.device.firmware.checkUpdate` auslösen. Das Ergebnis wird in `<uhr>.device.firmware.available` und die neueste Version in `<uhr>.device.firmware.latestVersion` angezeigt. `<uhr>.device.firmware.status` zeigt den Prüf- bzw. Installationsstatus und mögliche Fehler. Mit `<uhr>.device.firmware.install` wird ein verfügbares Update heruntergeladen, geprüft und auf dem Gerät installiert. Das Gerät startet anschließend neu.
 
-## Uhren im Netzwerk finden
+## Uhren
 
-Die Instanz sucht Awtrix-NG-Geräte im lokalen Netzwerk, sobald die Instanz-Konfiguration geöffnet wird (die Instanz muss laufen). Sie nutzt beide Wege, die die Firmware anbietet:
+Die Uhren stehen in der Tabelle im Tab **Uhren** der Instanz-Konfiguration:
+
+| Spalte | Bedeutung |
+|--------|-----------|
+| Aktiv | Ausgeschaltete Uhren behalten ihren Ordner, werden aber nicht angesprochen |
+| Name | Name des Ordners: Buchstaben, Ziffern, `_` und `-`, max. 32 Zeichen, eindeutig. `info` und `apps` sind reserviert |
+| IP / Hostname, Port | Adresse der Uhr im lokalen Netzwerk |
+| Geräte-ID (MAC) | uid / WLAN-MAC der Uhr - damit findet die Instanz die Uhr nach einem Wechsel der IP-Adresse wieder |
+
+Benutzername, Passwort und HTTP-Timeout (Tab Optionen) gelten für alle Uhren.
+
+Wird eine Uhr umbenannt oder aus der Tabelle entfernt, löscht die Instanz beim nächsten Start ihren alten Ordner.
+
+### Datenpunkte
+
+```
+awtrix-ng-base.0.info.connection      true, wenn mindestens eine Uhr verbunden ist
+awtrix-ng-base.0.apps.<Experten-App>  Eingaben der Experten-Apps (gemeinsam für alle Uhren)
+awtrix-ng-base.0.<uhr>.info.connection
+awtrix-ng-base.0.<uhr>.settings.*     Einstellungen der Uhr
+awtrix-ng-base.0.<uhr>.display.*      Display, Helligkeit, Moodlight, Bildschirminhalt
+awtrix-ng-base.0.<uhr>.device.*       Gerät, Firmware, Neustart, Schlafmodus
+awtrix-ng-base.0.<uhr>.indicator.*    die drei Indikator-LEDs
+awtrix-ng-base.0.<uhr>.apps.*         Apps der Uhr (Reihenfolge, aktiviert, in den Vordergrund holen)
+awtrix-ng-base.0.<uhr>.audio.*        Radio, MP3-Dateien, Melodien (falls die Uhr es kann)
+awtrix-ng-base.0.<uhr>.meta.*, .sensor.*, .notification.dismiss
+```
+
+### Uhren im Netzwerk finden
+
+Der Knopf **Im Netzwerk gefundene Uhren hinzufügen** sucht Awtrix-NG-Geräte im lokalen Netzwerk (die Instanz muss laufen). Er nutzt beide Wege, die die Firmware anbietet:
 
 - **mDNS** (Dienst `_awtrixng._tcp`): funktioniert auch über Subnetze hinweg, wenn der Router mDNS weiterleitet
 - **UDP-Broadcast** (`FIND_AWTRIXNG` an Port 4210, Antwort an Port 4211): nur im selben Subnetz, für Netzwerke ohne mDNS
 
-Jedes gefundene Gerät wird mit `GET /api/v1/device` geprüft. Die Liste zeigt Name, Adresse, Board, Firmware-Version und welche Instanz das Gerät bereits verwendet. Die Auswahl eines Gerätes übernimmt Adresse, Port und **Geräte-ID** (uid / WLAN-MAC).
+Jedes gefundene Gerät wird mit `GET /api/v1/device` geprüft. Uhren, die noch nicht in der Tabelle stehen (gleiche Geräte-ID oder gleiche Adresse), werden mit einem Namen aus ihrem Hostnamen ergänzt (z.B. `awtrixng-77b961`) - den Namen kannst du danach ändern. Bei bekannten Uhren werden eine geänderte Adresse oder eine fehlende Geräte-ID nachgetragen. Anschließend die Konfiguration speichern.
 
-Mit einer Geräte-ID prüft die Instanz, ob sie mit dem richtigen Gerät spricht: Antwortet unter der eingestellten Adresse ein anderes Gerät oder gar keines, sucht sie das Gerät im Netzwerk (höchstens alle 5 Minuten). Hat es eine neue IP-Adresse, wird diese in der Instanz-Konfiguration gespeichert und die Instanz startet neu. Ohne Geräte-ID ist das abgeschaltet.
+Mit einer Geräte-ID prüft die Instanz, ob sie mit der richtigen Uhr spricht: Antwortet unter der eingestellten Adresse eine andere Uhr oder gar keine, sucht sie die Uhr im Netzwerk (höchstens alle 5 Minuten). Hat sie eine neue IP-Adresse, wird diese in der Tabelle gespeichert und die Instanz startet neu. Ohne Geräte-ID ist das für diese Uhr abgeschaltet. Steht nur eine Geräte-ID ohne Adresse in der Tabelle, sucht die Instanz die Uhr beim Start.
 
-In Skripten: `sendTo('awtrix-ng.0', 'discover', { timeoutMs: 3000 }, result => ...)` antwortet mit `{ error: null, devices: [...] }`.
+In Skripten: `sendTo('awtrix-ng-base.0', 'discover', { timeoutMs: 3000 }, result => ...)` antwortet mit `{ error: null, devices: [...] }`, `sendTo('awtrix-ng-base.0', 'getDevices', {}, list => ...)` mit den Namen der eingerichteten Uhren.
 
 ## FAQ (häufig gestellte Fragen)
 
@@ -46,29 +79,23 @@ Alle Zustände vom Typ Zahl (common.type `number`) werden in benutzerdefinierten
 - `xxxxx,xx`
 - `xxxxx.xx` (US-Format)
 
-**Kann man den Zugriff auf die Weboberfläche der awtrix-ng beschränken?**
+**Kann man den Zugriff auf die Weboberfläche der Awtrix NG beschränken?**
 
-Ja, der Zugriff kann auf dem Gerät mit einem Benutzernamen und Passwort geschützt werden. Diese Zugangsdaten müssen dann ebenfalls in den Instanz-Einstellungen hinterlegt werden.
+Ja, der Zugriff kann auf dem Gerät mit einem Benutzernamen und Passwort geschützt werden. Diese Zugangsdaten müssen dann ebenfalls in den Instanz-Einstellungen hinterlegt werden. Sie gelten für alle Uhren der Instanz - verwende also auf allen Uhren dieselben Zugangsdaten.
 
 **Wie funktioniert die halten-Option bei Benachrichtigungen?**
 
-Wenn eine Benachrichtigung mit der Option `hold: true` gesendet wird, bleibt der Text auf dem Display so lange stehen, bis die Benachrichtigung bestätigt wird. Das kann entweder über den mittleren Taster auf dem Gerät passieren, oder indem der Zustand `notification.dismiss` auf `true` gesetzt wird.
+Wenn eine Benachrichtigung mit der Option `hold: true` gesendet wird, bleibt der Text auf dem Display so lange stehen, bis die Benachrichtigung bestätigt wird. Das kann entweder über den mittleren Taster auf dem Gerät passieren, oder indem der Zustand `<uhr>.notification.dismiss` auf `true` gesetzt wird.
 
 **Einige Zustandsänderungen werden nicht sofort dargestellt.**
 
 Falls ein Zustand sehr oft geändert wird (z.B. jede Sekunde), werden einige Änderungen ignoriert und nicht übertragen, damit die Last auf dem Gerät gering gehalten wird. Dafür hat jede App eine eigene "Block-Zeit", welche global in den Instanz-Einstellungen konfiguriert werden kann. Die Standard-Zeit ist 3 Sekunden. Es ist nicht empfohlen, ein Wert kleiner als 3 zu setzen.
 
-## Identische Apps auf mehreren Geräten
+## Apps auf mehreren Uhren
 
-Falls mehrere awtrix-ng Geräte mit den gleichen Apps angesteuert werden sollen, **muss eine eigene Instanz für jedes Gerät angelegt werden.** Allerdings kann in den Instanzeinstellungen der weiteren Geräte dann festgelegt werden, dass die Apps aus einer anderen Instanz übernommen werden sollen.
+Benutzerdefinierte Apps, historische Apps und Experten-Apps werden **einmal** in der Instanz-Konfiguration angelegt. In der Spalte **Uhren** jeder App wählst du, auf welchen Uhren sie erscheint - leer bedeutet: auf allen Uhren. Die Auswahl braucht eine laufende Instanz.
 
-Beispiel
-
-1. Konfiguriere alle gewünschten Apps in der Instanz `awtrix-ng.0`
-2. Lege eine weitere Instanz für das zweite Gerät an (`awtrix-ng.1`)
-3. Wähle `awtrix-ng.0` in den Instanz-Einstellungen von `awtrix-ng.1` um die gleichen Apps auf dem zweiten Gerät darzustellen
-
-Die Sichtbarkeit von benutzerdefinierten Apps und alle Inhalte der Experten-Apps werden auch auf andere Geräte übertragen, welche die App-Einstellungen kopieren. Im Beispiel oben werden z.B. die Apps der Instanz `awtrix-ng.1` ebenfalls versteckt, sobald die Sichtbarkeit der App in der Hauptinstanz `awtrix-ng.0` geändert wird. Das gleiche gilt für alle Inhalte der Experten-Apps.
+Jede Uhr hat für jede ihrer Apps eigene Zustände (`<uhr>.apps.<name>.enabled`, `.slot`, `.activate`, ...): Reihenfolge und Sichtbarkeit lassen sich also pro Uhr einstellen.
 
 ## Blockly und JavaScript
 
@@ -77,15 +104,24 @@ Die Sichtbarkeit von benutzerdefinierten Apps und alle Inhalte der Experten-Apps
 - eine einmalige Notification / Benachrichtigung darzustellen (mit Text, Ton, Symbol, ...)
 - einen Ton abzuspielen
 
+Mit dem Parameter `device` wählst du die Uhren: ein Name (`'kueche'`), mehrere Namen durch Komma getrennt (`'kueche,flur'`) oder eine Liste (`['kueche', 'flur']`). Ohne `device` geht die Nachricht an alle aktiven Uhren.
+
+Die Antwort ist `{ error, data, results }`:
+
+- `error` ist `null`, wenn alle Uhren erfolgreich waren - sonst z.B. `"flur: API is not connected (device offline ?)"`. Bei einem unbekannten Namen wird nichts gesendet.
+- `results` enthält die Antwort jeder Uhr: `{ kueche: { error: null, data: {...} }, flur: {...} }`
+- `data` ist die Antwort der Uhr, wenn genau eine Uhr angesprochen wurde
+
 ### Benachrichtigungen
 
-Sende eine einmalige Benachrichtigung an das Gerät:
+Sende eine einmalige Benachrichtigung an die Uhr `kueche`:
 
 ```javascript
 sendTo(
-    'awtrix-ng.0',
+    'awtrix-ng-base.0',
     'notification',
     {
+        device: 'kueche', // optional - ohne device: alle Uhren
         text: 'haus:automation',
         textColor: '#E2671F', // optional
         icon: '37620', // optional
@@ -105,16 +141,16 @@ sendTo(
 
 Das Nachrichten-Objekt unterstützt dabei alle Optionen, welche in der Firmware verfügbar sind. Siehe [Dokumentation](https://blueforcer.github.io/awtrix-ng/reference/payload/) für Details.
 
-*Außerdem kann ein Blockly-Block verwendet werden um die Benachrichtigung zu erstellen (dort werden nicht alle verfügbaren Optionen angeboten).*
+*Außerdem kann ein Blockly-Block verwendet werden um die Benachrichtigung zu erstellen (dort werden nicht alle verfügbaren Optionen angeboten). Im Feld „Uhr“ steht der Name der Uhr - leer bedeutet alle Uhren.*
 
 ### Töne
 
 Töne sind auf dem Gerät gespeicherte MP3-Dateien oder Melodien (RTTTL), die in der Weboberfläche des Gerätes gepflegt werden. Sie werden über ihren Namen abgespielt - ohne Dateiendung.
 
-Um einen (vorher angelegten) Ton namens `beispiel` abzuspielen:
+Um einen (vorher angelegten) Ton namens `beispiel` auf allen Uhren abzuspielen:
 
 ```javascript
-sendTo('awtrix-ng.0', 'audio', { file: 'beispiel' }, (res) => {
+sendTo('awtrix-ng-base.0', 'audio', { file: 'beispiel' }, (res) => {
     if (res && res.error) {
         console.error(res.error);
     }
@@ -125,49 +161,51 @@ Das Nachrichten-Objekt unterstützt dabei alle Optionen, welche in der Firmware 
 
 *Es kann ein Blockly-Block verwendet werden, um diesen Aufruf noch einfacher zu verwenden.*
 
-Um einen eigenen Klingelton abzuspielen:
+Um einen eigenen Klingelton nur auf der Uhr `flur` abzuspielen:
 
 ```javascript
-sendTo('awtrix-ng.0', 'audio', { rtttl: 'beep:d=4,o=5,b=120:c,e,g' }, (res) => {
+sendTo('awtrix-ng-base.0', 'audio', { device: 'flur', rtttl: 'beep:d=4,o=5,b=120:c,e,g' }, (res) => {
     if (res && res.error) {
         console.error(res.error);
     }
 });
 ```
 
+Ein Name oder eine Liste von Alternativen für bestimmte Uhren: `{ device: 'kueche', sound: ['gong', { rtttl: '...' }] }`.
+
 ### Hilfe für Skripte und KI-Agenten
 
-`sendTo('awtrix-ng.0', 'help', {})` antwortet mit `{ help, commands }`: eine Beschreibung aller Nachrichten und Zustände für KI-Agenten (z.B. pi-agent) und Skript-Autoren, sowie die Liste aller Befehle mit `write` (`true`, wenn der Befehl etwas am Gerät verändert). Das funktioniert auch, wenn das Gerät offline ist.
+`sendTo('awtrix-ng-base.0', 'help', {})` antwortet mit `{ help, commands }`: eine Beschreibung aller Nachrichten und Zustände für KI-Agenten (z.B. pi-agent) und Skript-Autoren, sowie die Liste aller Befehle mit `write` (`true`, wenn der Befehl etwas am Gerät verändert). Das funktioniert auch, wenn alle Uhren offline sind.
 
 ## Radio
 
-Geräte mit Internetradio (z.B. Ulanzi TC002) erhalten den Kanal `audio.radio`. Die Funktion wird automatisch erkannt (Capabilities des Gerätes) - auf Geräten ohne Radio (z.B. TC001) werden diese Objekte nicht angelegt.
+Uhren mit Internetradio (z.B. Ulanzi TC002) erhalten den Kanal `<uhr>.audio.radio`. Die Funktion wird automatisch erkannt (Capabilities des Gerätes) - auf Geräten ohne Radio (z.B. TC001) werden diese Objekte nicht angelegt.
 
-- `audio.radio.<Sender>.playing` - `true` spielt den Sender ab, `false` stoppt ihn (falls dieser Sender gerade läuft). Der Zustand zeigt außerdem an, ob der Sender gerade abgespielt wird.
-- `audio.radio.<Sender>.url` - Stream-URL des Senders (nur lesend)
-- `audio.radio.playing` / `audio.radio.station` / `audio.radio.title` - aktueller Wiedergabestatus (nur lesend)
-- `audio.radio.stop` - stoppt das Radio
+- `<uhr>.audio.radio.<Sender>.playing` - `true` spielt den Sender ab, `false` stoppt ihn (falls dieser Sender gerade läuft). Der Zustand zeigt außerdem an, ob der Sender gerade abgespielt wird.
+- `<uhr>.audio.radio.<Sender>.url` - Stream-URL des Senders (nur lesend)
+- `<uhr>.audio.radio.playing` / `<uhr>.audio.radio.station` / `<uhr>.audio.radio.title` - aktueller Wiedergabestatus (nur lesend)
+- `<uhr>.audio.radio.stop` - stoppt das Radio
 
 Die Sender werden in der Weboberfläche des Gerätes gepflegt. Werden dort Sender hinzugefügt oder entfernt, werden die Objekte automatisch angelegt bzw. gelöscht (Prüfung alle 60 Sekunden). In ioBroker können keine Sender hinzugefügt oder entfernt werden.
 
 ## MP3-Dateien
 
-Geräte, die MP3-Dateien abspielen können (z.B. Ulanzi TC002), erhalten den Kanal `audio.mp3`. Die Funktion wird automatisch erkannt (Capabilities des Gerätes).
+Geräte, die MP3-Dateien abspielen können (z.B. Ulanzi TC002), erhalten den Kanal `<uhr>.audio.mp3`. Die Funktion wird automatisch erkannt (Capabilities des Gerätes).
 
-- `audio.mp3.<Datei>.playing` - `true` spielt die Datei ab, `false` stoppt sie (falls diese Datei gerade läuft). Der Zustand zeigt außerdem an, ob die Datei gerade abgespielt wird.
-- `audio.mp3.<Datei>.size` - Dateigröße in Bytes (nur lesend)
-- `audio.mp3.playing` / `audio.mp3.file` - aktueller Wiedergabestatus (nur lesend)
-- `audio.mp3.stop` - stoppt die Wiedergabe
+- `<uhr>.audio.mp3.<Datei>.playing` - `true` spielt die Datei ab, `false` stoppt sie (falls diese Datei gerade läuft). Der Zustand zeigt außerdem an, ob die Datei gerade abgespielt wird.
+- `<uhr>.audio.mp3.<Datei>.size` - Dateigröße in Bytes (nur lesend)
+- `<uhr>.audio.mp3.playing` / `<uhr>.audio.mp3.file` - aktueller Wiedergabestatus (nur lesend)
+- `<uhr>.audio.mp3.stop` - stoppt die Wiedergabe
 
 Die Dateien werden in der Weboberfläche des Gerätes hochgeladen und gelöscht. Die Objekte werden automatisch angelegt bzw. gelöscht (Prüfung alle 60 Sekunden). Töne von Skripten werden nicht aufgelistet.
 
 ## Melodien
 
-Geräte mit Summer erhalten den Kanal `audio.melody` mit allen auf dem Gerät gespeicherten Melodien (RTTTL).
+Geräte mit Summer erhalten den Kanal `<uhr>.audio.melody` mit allen auf dem Gerät gespeicherten Melodien (RTTTL).
 
-- `audio.melody.<Melodie>.play` - spielt die Melodie ab
-- `audio.melody.<Melodie>.rtttl` / `audio.melody.<Melodie>.duration` - RTTTL und Dauer in ms (nur lesend)
-- `audio.melody.stop` - stoppt die Wiedergabe
+- `<uhr>.audio.melody.<Melodie>.play` - spielt die Melodie ab
+- `<uhr>.audio.melody.<Melodie>.rtttl` / `<uhr>.audio.melody.<Melodie>.duration` - RTTTL und Dauer in ms (nur lesend)
+- `<uhr>.audio.melody.stop` - stoppt die Wiedergabe
 
 Das Gerät meldet nicht, ob eine Melodie gerade abgespielt wird - daher gibt es einen Button `play` statt eines Schalters `playing`. Die Melodien werden in der Weboberfläche des Gerätes gepflegt (ungültige Melodien werden nicht aufgelistet). Die Objekte werden automatisch angelegt bzw. gelöscht (Prüfung alle 60 Sekunden).
 
@@ -179,15 +217,15 @@ Das Gerät meldet nicht, ob eine Melodie gerade abgespielt wird - daher gibt es 
 
 Die folgenden Namen sind von internen Apps oder dem Gerät reserviert und können nicht verwendet werden: `Time`, `Date`, `Temperature`, `Humidity`, `Battery`, `Status`, `active`, `next`, `prev`, `previous`, `order`.
 
-Jede App hat die folgenden Zustände:
+Jede App hat auf jeder Uhr, auf der sie läuft, die folgenden Zustände:
 
-- `apps.<name>.enabled` - wenn dieser Zustand auf `false` (falsch) gesetzt wird, wird die App auf dem Gerät deaktiviert und nicht mehr dargestellt. Dies ist nützlich, um bestimmte Apps z.B. nur tagsüber oder in bestimmten Zeiträumen darzustellen.
-- `apps.<name>.slot` - Position der App in der Schleife (0 = erste App). Um die Reihenfolge zu ändern, einfach die neue Position einer App setzen - alle anderen Apps werden automatisch verschoben (wie bei Drag & Drop). Die Positionen aller Apps sind immer fortlaufend nummeriert.
-- `apps.<name>.activate` - holt die App in den Vordergrund. Dieser Zustand hat die Rolle `button` und erlaubt nur den boolschen Wert `true` (andere Werte führen zu einer Warnung im Log)
-- `apps.<name>.present` - `true`, wenn die App auf dem Gerät vorhanden ist (nur lesend)
-- `apps.<name>.lastError` - letzte Fehlermeldung des Gerätes beim Übertragen oder Entfernen der App (nur lesend)
+- `<uhr>.apps.<name>.enabled` - wenn dieser Zustand auf `false` (falsch) gesetzt wird, wird die App auf dem Gerät deaktiviert und nicht mehr dargestellt. Dies ist nützlich, um bestimmte Apps z.B. nur tagsüber oder in bestimmten Zeiträumen darzustellen.
+- `<uhr>.apps.<name>.slot` - Position der App in der Schleife (0 = erste App). Um die Reihenfolge zu ändern, einfach die neue Position einer App setzen - alle anderen Apps werden automatisch verschoben (wie bei Drag & Drop). Die Positionen aller Apps sind immer fortlaufend nummeriert.
+- `<uhr>.apps.<name>.activate` - holt die App in den Vordergrund. Dieser Zustand hat die Rolle `button` und erlaubt nur den boolschen Wert `true` (andere Werte führen zu einer Warnung im Log)
+- `<uhr>.apps.<name>.present` - `true`, wenn die App auf dem Gerät vorhanden ist (nur lesend)
+- `<uhr>.apps.<name>.lastError` - letzte Fehlermeldung des Gerätes beim Übertragen oder Entfernen der App (nur lesend)
 
-Die Reihenfolge und der Aktiviert-Zustand der Apps werden von ioBroker verwaltet. Änderungen am Gerät (z.B. über die Weboberfläche) werden bei der nächsten Synchronisation überschrieben. Die Reihenfolge des Gerätes wird nur für neue Apps verwendet. Instanzen, welche die Einstellungen einer anderen Instanz verwenden, übernehmen deren Reihenfolge.
+Die Reihenfolge und der Aktiviert-Zustand der Apps werden von ioBroker verwaltet. Änderungen am Gerät (z.B. über die Weboberfläche) werden bei der nächsten Synchronisation überschrieben. Die Reihenfolge des Gerätes wird nur für neue Apps verwendet.
 
 Ist die Option "Apps löschen, wenn die Instanz gestoppt wird" aktiviert, werden benutzerdefinierte Apps und Experten-Apps mit einer Lebensdauer übertragen und alle 5 Minuten erneut gesendet. So verschwinden diese Apps auch dann vom Gerät, wenn die Instanz nicht mehr läuft (z.B. nach einem Absturz).
 
@@ -218,10 +256,10 @@ TODO
 Experten-Apps erlauben es, alle Werte manuell über Zustände zu setzen und diese mit eigenen Logiken zu steuern. Um eine neue Experten-App zu erstellen:
 
 - Öffne das Tab Expertenoptionen in den Instanz-Einstellungen
-- Erstelle eine neue Experten-App mit einem frei wählbaren Namen (z.B. `test`)
+- Erstelle eine neue Experten-App mit einem frei wählbaren Namen (z.B. `test`) und wähle optional die Uhren (leer = alle)
 - Speichere die Instanz-Einstellungen
 
-Danach werden alle steuerbaren Zustände der App `test` unter `awtrix-ng.0.apps.test` erstellt. Um die jeweiligen Werte einer App zu verändern, kann einfach der Wert der Zustände `icon`, `text`, usw. mit eigenen Scripts (z.B. JavaScript oder Blockly) gesetzt werden.
+Danach werden alle steuerbaren Zustände der App `test` unter `awtrix-ng-base.0.apps.test` erstellt - **einmal für alle Uhren**. Um die jeweiligen Werte einer App zu verändern, kann einfach der Wert der Zustände `icon`, `text`, usw. mit eigenen Scripts (z.B. JavaScript oder Blockly) gesetzt werden. Jede Uhr, der die App zugeordnet ist, zeigt die neuen Werte. Sichtbarkeit und Position stellst du pro Uhr unter `<uhr>.apps.test.*` ein.
 
 Beispiel: [Wetter-App](weather-app.md) (aktuelles Wetter aus ioBroker.openweathermap)
 

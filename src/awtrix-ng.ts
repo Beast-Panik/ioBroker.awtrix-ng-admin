@@ -3,123 +3,33 @@
  */
 
 import * as utils from '@iobroker/adapter-core';
-import type {
-    AppInfo,
-    AudioPlayRequest,
-    AvailableFirmware,
-    ClassicAppPayload,
-    IndicatorUpdate,
-    MoodlightOptions,
-    NotificationPayload,
-    OkResponse,
-    SettingsUpdate,
-} from 'awtrix-ng-api';
-import {
-    AwtrixApiError,
-    AwtrixClient,
-    AwtrixConnectionError,
-    compareFirmwareVersions,
-    FirmwareUpdater,
-    isValidAppName,
-} from 'awtrix-ng-api';
+import type { AudioPlayRequest, AwtrixClient, ClassicAppPayload, NotificationPayload } from 'awtrix-ng-api';
 
-import type { AppType as AppTypeAbstract } from './lib/app-type/abstract';
-import { AppType as AppTypeBuiltin } from './lib/app-type/builtin';
-import { AppType as AppTypeScript } from './lib/app-type/script';
-import { AppType as AppTypeCustom } from './lib/app-type/user/custom';
+import { AppType as AppTypeAbstract } from './lib/app-type/abstract';
 import { AppType as AppTypeExpert } from './lib/app-type/user/expert';
-import { AppType as AppTypeHistory } from './lib/app-type/user/history';
-import { Melody } from './lib/audio/melody';
-import { Mp3 } from './lib/audio/mp3';
-import { Radio } from './lib/audio/radio';
+import { AwtrixDevice } from './lib/device';
+import type { DeviceConfig } from './lib/device-config';
+import { mergeDiscoveredDevices, resolveTargetDevices, validateDevices } from './lib/device-config';
 import type { DiscoveredDevice } from './lib/discovery';
 import { DEFAULT_DISCOVERY_TIMEOUT_MS, discoverDevices, normalizeDeviceId } from './lib/discovery';
 import { COMMANDS, HELP } from './lib/help';
-import { screenToSvg } from './lib/screen';
 
-/** While the device is not reachable, search it in the network (by its uid) at most this often */
-const RELOCATE_INTERVAL_MS = 5 * 60 * 1000;
+/** Devices which are not reachable search themselves in the network - one search is shared for this time */
+const DISCOVERY_CACHE_MS = 60 * 1000;
 
-type ResyncStep =
-    | 'settings'
-    | 'capabilities'
-    | 'display'
-    | 'audio'
-    | 'apps'
-    | 'indicators'
-    | 'moodlight'
-    | 'screenContent';
+/** Weather overlays for the input states of expert apps (shared by all devices) */
+const DEFAULT_OVERLAYS = ['none', 'rain', 'snow', 'drizzle', 'storm', 'thunder', 'frost'];
 
-/** Features of the connected device (defaults until the capabilities have been loaded) */
-type DeviceCapabilities = {
-    /** capabilities have been loaded from the device */
-    loaded: boolean;
-    effects: Array<string>;
-    overlays: Array<string>;
-    palettes: Array<string>;
-    paletteEffects: Array<string>;
-    transitions: Array<string>;
-    /** internet radio (e.g. TC002) */
-    radio: boolean;
-    /** stored mp3 files (e.g. TC002) */
-    mp3: boolean;
-    /** melodies (RTTTL) via buzzer or speaker */
-    melody: boolean;
-    /** timed deep sleep (ESP32 only - a TC002 would not wake up again) */
-    sleep: boolean;
-};
+/** Answer of a device to a message (notification, audio) */
+type DeviceResult = { error: string | null; data?: unknown };
 
-const DEFAULT_CAPABILITIES: DeviceCapabilities = {
-    loaded: false,
-    effects: [
-        'BrickBreaker',
-        'Checkerboard',
-        'ColorWaves',
-        'Fade',
-        'Fireworks',
-        'LookingEyes',
-        'Matrix',
-        'MovingLine',
-        'Pacifica',
-        'PingPong',
-        'Plasma',
-        'PlasmaCloud',
-        'Radar',
-        'Ripple',
-        'Snake',
-        'SwirlIn',
-        'SwirlOut',
-        'TheaterChase',
-        'TwinklingStars',
-    ],
-    overlays: ['rain', 'snow', 'drizzle', 'storm', 'thunder', 'frost'],
-    palettes: ['Cloud', 'Lava', 'Ocean', 'Forest', 'Stripe', 'Party', 'Heat', 'Rainbow'],
-    paletteEffects: [
-        'Checkerboard',
-        'ColorWaves',
-        'Fade',
-        'Fireworks',
-        'MovingLine',
-        'Pacifica',
-        'Plasma',
-        'PlasmaCloud',
-        'Radar',
-        'Ripple',
-        'Snake',
-        'SwirlIn',
-        'SwirlOut',
-        'TheaterChase',
-        'TwinklingStars',
-    ],
-    transitions: [],
-    radio: false,
-    mp3: false,
-    melody: false,
-    sleep: false,
-};
-
-type NestedObject = {
-    [key: string]: any;
+/** Answer of a message which is sent to one or more devices */
+type MultiDeviceAnswer = {
+    /** null = all devices have been successful */
+    error: string | null;
+    /** answer of the device (just if the message has been sent to exactly one device) */
+    data?: unknown;
+    results: Record<string, DeviceResult>;
 };
 
 // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -176,70 +86,30 @@ namespace NotificationManager {
     }
 }
 
+/**
+ * The adapter instance: manages all configured devices (one AwtrixDevice per device, objects below
+ * <namespace>.<device name>), answers messages and forwards state and object changes to the devices.
+ */
 export class AwtrixNg extends utils.Adapter {
-    private _isMainInstance: boolean;
+    /** Recommended firmware version - a warning is logged for devices with an older version */
+    public readonly supportedVersion: string;
 
-    private currentVersion: string | undefined;
-    private supportedVersion: string;
-    private displayedVersionWarning: boolean;
-
-    private apiClient: AwtrixClient | null;
-    private apiConnected: boolean;
-    private lastConnectionError: string | undefined;
-    private lastUptimeSeconds: number | undefined;
-    private welcomeSent: boolean;
-    private resyncFailedSteps: Set<ResyncStep>;
-    private appOrderLock: Promise<void>;
-    private appOrderSyncTimeout: ioBroker.Timeout | undefined;
-    private radio: Radio | null;
-    private mp3: Mp3 | null;
-    private melody: Melody | null;
-    private capabilities: DeviceCapabilities;
-    private refreshStateTimeout: ioBroker.Timeout | undefined;
-    private downloadScreenContentInterval: ioBroker.Interval | undefined;
-    private firmwareUpdateBusy: boolean;
-    private firmwareUpdateCheckedOnStartup: boolean;
-    private relocateBusy: boolean;
-    private lastRelocateAttempt: number;
-    private wrongDeviceWarned: boolean;
-
-    private apps: Array<AppTypeAbstract.AbstractApp>;
+    private devices: Map<string, AwtrixDevice>;
+    private discoveryCache: { promise: Promise<DiscoveredDevice[]>; ts: number } | undefined;
+    private configLock: Promise<void>;
 
     public constructor(options: Partial<utils.AdapterOptions> = {}) {
         super({
             ...options,
-            name: 'awtrix-ng',
+            name: 'awtrix-ng-base',
             useFormatDate: true,
         });
 
-        this._isMainInstance = true;
-
-        this.currentVersion = undefined;
         this.supportedVersion = '1.3.0';
-        this.displayedVersionWarning = false;
 
-        this.apiClient = null;
-        this.apiConnected = false;
-        this.lastConnectionError = undefined;
-        this.lastUptimeSeconds = undefined;
-        this.welcomeSent = false;
-        this.resyncFailedSteps = new Set();
-        this.appOrderLock = Promise.resolve();
-        this.appOrderSyncTimeout = undefined;
-        this.radio = null;
-        this.mp3 = null;
-        this.melody = null;
-        this.capabilities = { ...DEFAULT_CAPABILITIES };
-
-        this.refreshStateTimeout = undefined;
-        this.downloadScreenContentInterval = undefined;
-        this.firmwareUpdateBusy = false;
-        this.firmwareUpdateCheckedOnStartup = false;
-        this.relocateBusy = false;
-        this.lastRelocateAttempt = 0;
-        this.wrongDeviceWarned = false;
-
-        this.apps = [];
+        this.devices = new Map();
+        this.discoveryCache = undefined;
+        this.configLock = Promise.resolve();
 
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
@@ -249,514 +119,557 @@ export class AwtrixNg extends utils.Adapter {
     }
 
     private async onReady(): Promise<void> {
-        await this.setApiConnected(false);
-        await this.deleteObsoleteSettingsObjects();
+        await this.setState('info.connection', { val: false, ack: true });
+
+        const { devices, errors } = validateDevices(this.config.devices);
+        for (const error of errors) {
+            this.log.error(`Instance configuration: ${error} - device skipped`);
+        }
+        if (devices.length === 0) {
+            this.log.warn('No device configured - add your devices in the instance configuration (tab "Devices")');
+        }
+
+        await this.deleteRemovedDevices(devices);
+        await this.createExpertInputObjects();
 
         await this.subscribeStatesAsync('*');
 
-        if (!this.config.awtrixIp) {
-            if (normalizeDeviceId(this.config.deviceId)) {
-                // The address is saved in the instance configuration if the device is found - the instance restarts then
-                this.log.info(`IP address not configured - searching device ${this.config.deviceId} in the network`);
-                await this.relocateDevice('no IP address configured');
-            } else {
-                this.log.error(`IP address not configured - please check instance configuration and restart`);
-            }
-            return;
+        for (const definition of devices) {
+            this.devices.set(definition.name, new AwtrixDevice(this, definition));
         }
 
-        try {
-            this.apiClient = new AwtrixClient({
-                host: this.config.awtrixIp,
-                port: this.config.awtrixPort || 80,
-                timeout: this.config.httpTimeout * 1000 || 3000,
-                auth: this.config.userName
-                    ? { username: this.config.userName, password: this.config.userPassword }
-                    : undefined,
-            });
-        } catch (error) {
-            this.log.error(`Unable to create API client - please check instance configuration: ${error}`);
-            return;
-        }
-
-        this.log.info(`Starting - connecting to ${this.apiClient.baseUrl}/`);
-
-        this.radio = new Radio(this, this.apiClient);
-        this.mp3 = new Mp3(this, this.apiClient);
-        this.melody = new Melody(this, this.apiClient);
-
-        if (this.config.foreignSettingsInstance !== '' && this.config.foreignSettingsInstance !== this.namespace) {
-            this._isMainInstance = false;
-
-            await this.subscribeForeignObjectsAsync(`system.adapter.${this.config.foreignSettingsInstance}`);
-            await this.importForeignSettings();
-        }
-
-        this.refreshState();
+        // In parallel - a device which is not reachable must not delay the others
+        await Promise.all(
+            [...this.devices.values()].map(device =>
+                device.start().catch(error => {
+                    device.log.error(`Unable to start: ${this.errorToString(error)}`);
+                }),
+            ),
+        );
     }
 
     /**
-     * Objects below settings.* are defined in io-package.json (instanceObjects). Objects which have
-     * been renamed or removed in a newer version are not deleted by js-controller - so delete them here.
+     * Deletes the folders of devices which have been removed from (or renamed in) the instance configuration
+     *
+     * @param devices - configured devices
      */
-    private async deleteObsoleteSettingsObjects(): Promise<void> {
+    private async deleteRemovedDevices(devices: ReadonlyArray<DeviceConfig>): Promise<void> {
         try {
-            const knownIds = new Set(this.ioPack.instanceObjects.map(o => o._id));
+            const names = new Set(devices.map(d => d.name));
+            const folders = await this.getObjectViewAsync('system', 'device', {
+                startkey: `${this.namespace}.`,
+                endkey: `${this.namespace}.香`,
+            });
 
-            const settingsObjects = await this.getForeignObjectsAsync(`${this.namespace}.settings.*`);
-            for (const id of Object.keys(settingsObjects)) {
-                const idNoNamespace = this.removeNamespace(id);
+            for (const row of folders.rows) {
+                const name = row.id.substring(this.namespace.length + 1);
 
-                if (!knownIds.has(idNoNamespace)) {
-                    this.log.info(`[deleteObsoleteSettingsObjects] Deleting obsolete object "${idNoNamespace}"`);
-                    await this.delObjectAsync(idNoNamespace);
+                if (!name.includes('.') && !names.has(name)) {
+                    this.log.info(`Deleting objects of device "${name}" (not configured anymore)`);
+                    await this.delObjectAsync(name, { recursive: true });
                 }
             }
         } catch (error) {
-            this.log.warn(`[deleteObsoleteSettingsObjects] Unable to delete obsolete objects: ${error}`);
+            this.log.warn(`[deleteRemovedDevices] Unable to delete objects of removed devices: ${error}`);
         }
     }
 
-    private async importForeignSettings(): Promise<void> {
+    /**
+     * Input states of expert apps below apps.<app>.* - shared by all devices which show the app.
+     * Channels of removed expert apps are deleted.
+     */
+    private async createExpertInputObjects(): Promise<void> {
+        const keep = new Set<string>();
+
         try {
-            this.log.info(`Using settings of other instance: ${this.config.foreignSettingsInstance}`);
+            await this.extendObject('apps', {
+                type: 'channel',
+                common: {
+                    name: {
+                        en: 'Inputs of expert apps (all devices)',
+                        de: 'Eingaben der Experten-Apps (alle Geräte)',
+                        ru: 'Входные данные экспертных приложений (все устройства)',
+                        pt: 'Entradas das aplicações especializadas (todos os dispositivos)',
+                        nl: 'Invoer van expert-apps (alle apparaten)',
+                        fr: 'Entrées des applications expertes (tous les appareils)',
+                        it: 'Input delle app esperte (tutti i dispositivi)',
+                        es: 'Entradas de las aplicaciones expertas (todos los dispositivos)',
+                        pl: 'Dane wejściowe aplikacji eksperckich (wszystkie urządzenia)',
+                        uk: 'Вхідні дані експертних застосунків (усі пристрої)',
+                        'zh-cn': '专家应用的输入（所有设备）',
+                    },
+                },
+                native: {},
+            });
 
-            const instanceObj = await this.getForeignObjectAsync(
-                `system.adapter.${this.config.foreignSettingsInstance}`,
-            );
-
-            if (instanceObj && instanceObj.native) {
-                if (!instanceObj.native?.foreignSettingsInstance) {
-                    this.config.customApps = instanceObj.native.customApps;
-                    this.config.ignoreNewValueForAppInTimeRange = instanceObj.native.ignoreNewValueForAppInTimeRange;
-                    this.config.historyApps = instanceObj.native.historyApps;
-                    this.config.historyAppsRefreshInterval = instanceObj.native.historyAppsRefreshInterval;
-                    this.config.removeAppsOnStop = instanceObj.native.removeAppsOnStop;
-                    this.config.expertApps = instanceObj.native.expertApps;
-
-                    this.log.debug(
-                        `[importForeignSettings] Copied settings from foreign instance "system.adapter.${this.config.foreignSettingsInstance}"`,
-                    );
-                } else {
-                    throw new Error(
-                        `Foreign instance uses instance settings of ${instanceObj?.native?.foreignSettingsInstance} - (nothing imported)`,
-                    );
+            for (const app of this.config.expertApps ?? []) {
+                const appNameC = AppTypeAbstract.cleanAppName(String(app?.name ?? ''), this.FORBIDDEN_CHARS);
+                if (!appNameC || keep.has(appNameC)) {
+                    continue;
                 }
-            } else {
-                throw new Error(
-                    `Unable to load instance settings of ${instanceObj?.native?.foreignSettingsInstance} (nothing imported)`,
-                );
+                keep.add(appNameC);
+
+                await this.extendObject(`apps.${appNameC}`, {
+                    type: 'channel',
+                    common: { name: `Expert app ${app.name}` },
+                    native: {},
+                });
+                await AppTypeExpert.Expert.createInputObjects(this, appNameC, DEFAULT_OVERLAYS);
             }
-        } catch (err) {
-            this.log.error(`Unable to import settings of other instance: ${err}`);
+
+            const channels = await this.getObjectViewAsync('system', 'channel', {
+                startkey: `${this.namespace}.apps.`,
+                endkey: `${this.namespace}.apps.香`,
+            });
+            for (const row of channels.rows) {
+                const appNameC = row.id.substring(`${this.namespace}.apps.`.length);
+
+                if (!appNameC.includes('.') && !keep.has(appNameC)) {
+                    this.log.debug(`[createExpertInputObjects] Deleting inputs of removed expert app "${appNameC}"`);
+                    await this.delObjectAsync(`apps.${appNameC}`, { recursive: true });
+                }
+            }
+        } catch (error) {
+            this.log.warn(`[createExpertInputObjects] Unable to create input states of expert apps: ${error}`);
         }
-    }
-
-    public isMainInstance(): boolean {
-        return this._isMainInstance;
-    }
-
-    public isApiConnected(): boolean {
-        return this.apiConnected;
     }
 
     private async onStateChange(id: string, state: ioBroker.State | null | undefined): Promise<void> {
-        if (id && state && !state.ack) {
-            const idNoNamespace = this.removeNamespace(id);
+        if (!id) {
+            return;
+        }
 
-            this.log.debug(`state ${idNoNamespace} changed: ${state.val}`);
-
-            if (this.apiClient && this.apiConnected) {
-                if (idNoNamespace.startsWith('settings.')) {
-                    this.log.debug(`changing setting ${idNoNamespace} power to ${state.val}`);
-
-                    const settingsObj = await this.getObjectAsync(idNoNamespace);
-                    if (settingsObj && settingsObj.native?.settingsKey) {
-                        // settings key to nested object
-                        const settingsKey: string = settingsObj.native.settingsKey;
-                        const settingsUpdate = settingsKey
-                            .split('.')
-                            .reduceRight<unknown>((acc, key) => ({ [key]: acc }), state.val) as SettingsUpdate;
-
-                        this.apiClient.settings
-                            .update(settingsUpdate)
-                            .then(async () => {
-                                await this.setState(idNoNamespace, { val: state.val, ack: true });
-                                await this.refreshSettings();
-                            })
-                            .catch(error => {
-                                this.log.warn(`(settings) Unable to execute action: ${error}`);
-                            });
-                    } else {
-                        this.log.warn(`Unable to change setting of ${id} - settingsKey not found`);
-                    }
-                } else if (idNoNamespace === 'display.power') {
-                    this.log.debug(`changing display power to ${state.val}`);
-
-                    this.apiClient.display
-                        .setPower(!!state.val)
-                        .then(async () => {
-                            await this.setState(idNoNamespace, { val: state.val, ack: true });
-                        })
-                        .catch(error => {
-                            this.log.warn(`(power) Unable to execute action: ${error}`);
-                        });
-                } else if (idNoNamespace === 'display.overlay') {
-                    const overlay = state.val ? String(state.val) : 'none';
-                    this.log.debug(`changing global weather overlay to ${overlay}`);
-
-                    (overlay === 'none'
-                        ? this.apiClient.display.clearOverlay()
-                        : this.apiClient.display.setOverlay(overlay)
-                    )
-                        .then(async () => {
-                            await this.setState(idNoNamespace, { val: overlay, ack: true });
-                        })
-                        .catch(error => {
-                            this.log.warn(`(overlay) Unable to execute action: ${error}`);
-                        });
-                } else if (idNoNamespace === 'device.sleep') {
-                    if (!this.capabilities.sleep) {
-                        this.log.warn(
-                            `(device/sleep) Sleep mode is not supported by this device (it would not wake up again) - use display.power instead`,
-                        );
-                        await this.setState(idNoNamespace, { val: 0, ack: true, c: 'not supported' });
-                        return;
-                    }
-
-                    this.log.debug(`enable sleep mode of device for ${state.val} ms`);
-
-                    this.apiClient.device
-                        .sleep(Number(state.val))
-                        .then(async () => {
-                            await this.setState(idNoNamespace, { val: state.val, ack: true });
-                            await this.setApiConnected(false);
-                        })
-                        .catch(error => {
-                            this.log.warn(`(device/sleep) Unable to execute action: ${error}`);
-                        });
-                } else if (idNoNamespace.startsWith('display.moodlight.')) {
-                    this.updateMoodlightByStates()
-                        .then(async () => {
-                            await this.setState(idNoNamespace, { val: state.val, ack: true });
-                        })
-                        .catch(error => {
-                            this.log.warn(`(moodlight) Unable to execute action: ${error}`);
-                        });
-                } else if (idNoNamespace.startsWith('audio.radio.')) {
-                    this.radio!.onStateChange(idNoNamespace, state).catch(error => {
-                        this.log.warn(`(radio) Unable to execute action: ${error}`);
-                    });
-                } else if (idNoNamespace.startsWith('audio.mp3.')) {
-                    this.mp3!.onStateChange(idNoNamespace, state).catch(error => {
-                        this.log.warn(`(mp3) Unable to execute action: ${error}`);
-                    });
-                } else if (idNoNamespace.startsWith('audio.melody.')) {
-                    this.melody!.onStateChange(idNoNamespace, state).catch(error => {
-                        this.log.warn(`(melody) Unable to execute action: ${error}`);
-                    });
-                } else if (idNoNamespace === 'device.reboot') {
-                    this.apiClient.device
-                        .reboot()
-                        .then(async () => {
-                            this.log.info('rebooting device');
-
-                            await this.setState(idNoNamespace, { val: state.val, ack: true });
-                            await this.setApiConnected(false);
-                        })
-                        .catch(error => {
-                            this.log.warn(`(device/reboot) Unable to execute action: ${error}`);
-                        });
-                } else if (idNoNamespace === 'notification.dismiss') {
-                    this.apiClient.notifications
-                        .dismiss()
-                        .then(async () => {
-                            this.log.info('dismissed notifications');
-
-                            await this.setState(idNoNamespace, { val: state.val, ack: true });
-                        })
-                        .catch(error => {
-                            this.log.warn(`(notifications/active) Unable to execute action: ${error}`);
-                        });
-                } else if (idNoNamespace === 'apps.next') {
-                    this.log.debug('switching to next app');
-
-                    this.apiClient.apps
-                        .next()
-                        .then(async () => {
-                            await this.setState(idNoNamespace, { val: state.val, ack: true });
-                        })
-                        .catch(error => {
-                            this.log.warn(`(apps/next) Unable to execute action: ${error}`);
-                        });
-                } else if (idNoNamespace === 'apps.prev') {
-                    this.log.debug('switching to previous app');
-
-                    this.apiClient.apps
-                        .previous()
-                        .then(async () => {
-                            await this.setState(idNoNamespace, { val: state.val, ack: true });
-                        })
-                        .catch(error => {
-                            this.log.warn(`(apps/previous) Unable to execute action: ${error}`);
-                        });
-                } else if (idNoNamespace.match(/indicator\.[0-9]{1}\..*$/g)) {
-                    const matches = idNoNamespace.match(/indicator\.([0-9]{1})\.(.*)$/);
-                    const indicatorNo = matches ? parseInt(matches[1]) : undefined;
-                    const action = matches ? matches[2] : undefined;
-
-                    this.log.debug(`Changed indicator ${indicatorNo} with action ${action}`);
-
-                    if (indicatorNo === 1 || indicatorNo === 2 || indicatorNo === 3) {
-                        this.updateIndicatorByStates(indicatorNo)
-                            .then(async () => {
-                                await this.setState(idNoNamespace, { val: state.val, ack: true });
-                            })
-                            .catch(error => {
-                                this.log.warn(`(indicator) Unable to perform action: ${error}`);
-                            });
-                    }
-                } else if (idNoNamespace === 'device.firmware.checkUpdate') {
-                    this.checkFirmwareUpdate().catch(async error => {
-                        this.log.warn(`(firmware/update-check) Unable to check for updates: ${error}`);
-                        await this.setState('device.firmware.status', {
-                            val: `Check failed: ${error instanceof Error ? error.message : String(error)}`,
-                            ack: true,
-                        });
-                        await this.setState(idNoNamespace, { val: true, ack: true });
-                    });
-                } else if (idNoNamespace === 'device.firmware.install') {
-                    this.installFirmwareUpdate().catch(async error => {
-                        this.log.warn(`(firmware/update) Unable to install update: ${error}`);
-                        await this.setState('device.firmware.status', {
-                            val: `Install failed: ${error instanceof Error ? error.message : String(error)}`,
-                            ack: true,
-                        });
-                        await this.setState(idNoNamespace, { val: true, ack: true });
-                    });
-                }
-            } else {
-                this.log.warn(
-                    `Unable to perform action for ${idNoNamespace} - API is not connected (device not reachable?)`,
-                );
+        for (const device of this.devices.values()) {
+            try {
+                await device.handleStateChange(id, state);
+            } catch (error) {
+                device.log.warn(`[onStateChange] Unable to handle change of ${id}: ${error}`);
             }
         }
-    }
 
-    /* eslint-disable @typescript-eslint/no-unused-vars */
-    private async onObjectChange(id: string, obj: ioBroker.Object | null | undefined): Promise<void> {
-        // Imported settings changed
-        if (!this.isMainInstance() && id && id == `system.adapter.${this.config.foreignSettingsInstance}`) {
-            await this.importForeignSettings();
-            this.restart();
+        if (state && !state.ack && id.startsWith(`${this.namespace}.apps.`)) {
+            await this.acknowledgeExpertInput(id, state);
         }
     }
 
-    public getWeatherOverlays(): Array<string> {
-        return ['none', ...this.capabilities.overlays];
+    /**
+     * Input states of expert apps are acknowledged once (the devices just read the value)
+     *
+     * @param id - full id
+     * @param state - new value (ack: false)
+     */
+    private async acknowledgeExpertInput(id: string, state: ioBroker.State): Promise<void> {
+        try {
+            const obj = await this.getForeignObjectAsync(id);
+
+            if (obj?.native?.isBaseObject) {
+                try {
+                    JSON.parse(state.val as string);
+                } catch (error) {
+                    this.log.error(`Invalid base object for expert app (${id}): ${state.val} (${error})`);
+                    return;
+                }
+            } else if (!obj?.native?.attribute) {
+                return;
+            }
+
+            await this.setForeignStateAsync(id, { val: state.val, ack: true, c: 'onStateChange' });
+        } catch (error) {
+            this.log.warn(`[acknowledgeExpertInput] Unable to acknowledge ${id}: ${error}`);
+        }
     }
 
-    public getPalettes(): Array<string> {
-        return ['none', ...this.capabilities.palettes];
+    private onObjectChange(id: string, obj: ioBroker.Object | null | undefined): void {
+        for (const device of this.devices.values()) {
+            device.handleObjectChange(id, obj);
+        }
     }
 
-    public getPaletteEffects(): Array<string> {
-        return ['none', ...this.capabilities.paletteEffects];
+    /**
+     * info.connection of the instance: at least one device is connected
+     */
+    public async updateConnectionState(): Promise<void> {
+        const connected = [...this.devices.values()].some(device => device.isApiConnected());
+
+        try {
+            await this.setStateChangedAsync('info.connection', { val: connected, ack: true });
+        } catch (error) {
+            this.log.debug(`[updateConnectionState] Unable to update info.connection: ${error}`);
+        }
+    }
+
+    /**
+     * Searches devices in the network for devices which are not reachable anymore. Several devices
+     * share one search (the result is reused for a minute).
+     */
+    public findDevicesInNetwork(): Promise<DiscoveredDevice[]> {
+        if (this.discoveryCache && Date.now() - this.discoveryCache.ts < DISCOVERY_CACHE_MS) {
+            return this.discoveryCache.promise;
+        }
+
+        const promise = discoverDevices({ auth: this.getAuth(), log: this.log });
+        this.discoveryCache = { promise, ts: Date.now() };
+        promise.catch(() => {
+            this.discoveryCache = undefined;
+        });
+
+        return promise;
+    }
+
+    /**
+     * Saves the new address of a device in the instance configuration - the instance restarts then
+     *
+     * @param name - name of the device
+     * @param host - new address
+     * @param port - new port
+     */
+    public async saveDeviceAddress(name: string, host: string, port: number): Promise<void> {
+        const run = this.configLock.then(async () => {
+            const instanceObj = await this.getForeignObjectAsync(`system.adapter.${this.namespace}`);
+            const rows: unknown[] = Array.isArray(instanceObj?.native?.devices) ? instanceObj.native.devices : [];
+            const index = rows.findIndex(row => (row as DeviceConfig | null)?.name === name);
+
+            if (!instanceObj || index < 0) {
+                this.log.warn(`[saveDeviceAddress] Device "${name}" not found in the instance configuration`);
+                return;
+            }
+
+            rows[index] = { ...(rows[index] as DeviceConfig), host, port };
+            instanceObj.native.devices = rows;
+
+            await this.setForeignObjectAsync(`system.adapter.${this.namespace}`, instanceObj);
+        });
+        this.configLock = run.catch(() => undefined);
+
+        return run;
+    }
+
+    private getAuth(): { username: string; password: string } | undefined {
+        return this.config.userName
+            ? { username: this.config.userName, password: this.config.userPassword }
+            : undefined;
     }
 
     private onMessage(obj: ioBroker.Message): void {
         this.log.debug(`[onMessage] received command "${obj.command}" with message: ${JSON.stringify(obj.message)}`);
 
-        if (obj.command === 'help') {
-            // A description of all commands for AI agents and script authors, also while the device is offline
-            if (obj.callback) {
-                this.sendTo(obj.from, obj.command, { help: HELP, commands: COMMANDS }, obj.callback);
-            }
-            return;
-        }
-
-        if (obj.command === 'discover') {
-            // Search devices in the network - works without a configured (or reachable) device
-            const options: Record<string, unknown> =
-                obj.message && typeof obj.message === 'object' ? (obj.message as Record<string, unknown>) : {};
-            this.discover(options)
-                .then(result => {
-                    if (obj.callback) {
-                        this.sendTo(obj.from, obj.command, result, obj.callback);
-                    }
-                })
-                .catch(error => {
-                    this.log.warn(`[onMessage <discover>] Search failed: ${error}`);
-                    if (obj.callback) {
-                        this.sendTo(
-                            obj.from,
-                            obj.command,
-                            options.format === 'select' ? [] : { error: this.errorToString(error) },
-                            obj.callback,
-                        );
-                    }
-                });
-            return;
-        }
-
-        if (obj && obj.message) {
-            if (obj.command === 'getBackgroundEffects') {
-                this.sendTo(
-                    obj.from,
-                    obj.command,
-                    this.capabilities.effects.map(v => ({ value: v, label: v })),
-                    obj.callback,
-                );
-            } else if (obj.command === 'getIcons') {
-                // Icons stored on the device (admin selection) - value without extension (device looks for .gif, then .jpg)
-                this.getIconList()
-                    .then(icons => {
-                        this.sendTo(obj.from, obj.command, icons, obj.callback);
-                    })
-                    .catch(error => {
-                        this.log.debug(`[onMessage <getIcons>] Unable to get icons: ${error}`);
-                        this.sendTo(obj.from, obj.command, [], obj.callback);
-                    });
-            } else if (obj.command === 'notification' && typeof obj.message === 'object') {
-                // Notification
-                if (this.apiClient && this.apiConnected) {
-                    const msgFiltered: Record<string, any> = Object.fromEntries(
-                        Object.entries(obj.message).filter(([_, v]) => v !== null),
-                    );
-
-                    // Remove repeat if <= 0
-                    if (msgFiltered.repeat !== undefined && msgFiltered.repeat <= 0) {
-                        delete msgFiltered.repeat;
-                    }
-
-                    // Remove duration if <= 0
-                    if (msgFiltered.durationMs !== undefined) {
-                        if (msgFiltered.durationMs <= 0) {
-                            delete msgFiltered.durationMs;
-                        } else if (msgFiltered.durationMs <= 500) {
-                            this.log.warn(
-                                `[onMessage <notification>] Very short duration detected: ${msgFiltered.durationMs} ms`,
-                            );
-                        }
-                    }
-
-                    // Icons must be a string
-                    if (msgFiltered.icon && typeof msgFiltered.icon !== 'string') {
-                        msgFiltered.icon = String(msgFiltered.icon);
-                    }
-
-                    this.apiClient.notifications
-                        .send(msgFiltered as NotificationPayload)
-                        .then(data => {
-                            this.sendTo(obj.from, obj.command, { error: null, data }, obj.callback);
-                        })
-                        .catch(error => {
-                            this.sendTo(obj.from, obj.command, { error: this.errorToString(error) }, obj.callback);
-                        });
-                } else {
-                    this.sendTo(
-                        obj.from,
-                        obj.command,
-                        { error: 'API is not connected (device offline ?)' },
-                        obj.callback,
-                    );
+        this.handleMessage(obj)
+            .then(answer => {
+                if (obj.callback) {
+                    this.sendTo(obj.from, obj.command, answer, obj.callback);
                 }
-            } else if (
-                obj.command === 'audio' &&
-                (typeof obj.message === 'object' || typeof obj.message === 'string')
-            ) {
-                // Audio (generic): stored name, sound object or list of alternatives
-                if (this.apiClient && this.apiConnected) {
-                    let request: AudioPlayRequest;
-
-                    if (typeof obj.message === 'string' || Array.isArray(obj.message)) {
-                        request = obj.message as AudioPlayRequest;
-                    } else {
-                        const msgFiltered: Record<string, any> = Object.fromEntries(
-                            Object.entries(obj.message).filter(([_, v]) => v !== null),
-                        );
-
-                        const sources = Object.keys(msgFiltered).filter(k =>
-                            ['file', 'rtttl', 'song', 'speech', 'track', 'station'].includes(k),
-                        );
-                        if (sources.length > 1) {
-                            this.log.warn(
-                                `[onMessage <audio>] Received multiple sources for audio - just use one: ${JSON.stringify(sources)}`,
-                            );
-                        }
-
-                        request = msgFiltered as AudioPlayRequest;
-                    }
-
-                    this.apiClient.audio
-                        .play(request)
-                        .then(data => {
-                            this.sendTo(obj.from, obj.command, { error: null, data }, obj.callback);
-                        })
-                        .catch(error => {
-                            this.sendTo(obj.from, obj.command, { error: this.errorToString(error) }, obj.callback);
-                        });
-                } else {
-                    this.sendTo(
-                        obj.from,
-                        obj.command,
-                        { error: 'API is not connected (device offline ?)' },
-                        obj.callback,
-                    );
-                }
-            } else if (obj.command === 'sendNotification' && typeof obj.message === 'object') {
-                if (this.apiClient && this.apiConnected) {
-                    const notification: NotificationManager.LocalizedNotification = obj.message;
-
-                    const { instances } = notification.category;
-
-                    const messages = Object.entries(instances)
-                        .map(([, entry]) => entry.messages.map(m => m.message))
-                        .join(', ');
-
-                    const notificationApp: ClassicAppPayload = {
-                        text: messages,
-                    };
-
-                    this.apiClient.notifications
-                        .send(notificationApp)
-                        .then(() => {
-                            this.sendTo(obj.from, obj.command, { error: null, sent: true }, obj.callback);
-                        })
-                        .catch(error => {
-                            this.sendTo(
-                                obj.from,
-                                obj.command,
-                                { error: this.errorToString(error), sent: false },
-                                obj.callback,
-                            );
-                        });
-                } else {
-                    this.sendTo(
-                        obj.from,
-                        obj.command,
-                        { error: 'API is not connected (device offline ?)', sent: false },
-                        obj.callback,
-                    );
-                }
-            } else {
-                this.log.error(`[onMessage] Received incomplete message via "sendTo"`);
+            })
+            .catch(error => {
+                this.log.warn(`[onMessage <${obj.command}>] ${this.errorToString(error)}`);
 
                 if (obj.callback) {
-                    this.sendTo(obj.from, obj.command, { error: 'Incomplete message' }, obj.callback);
+                    this.sendTo(obj.from, obj.command, { error: this.errorToString(error) }, obj.callback);
                 }
-            }
-        } else if (obj.callback) {
-            this.sendTo(obj.from, obj.command, { error: 'Invalid message' }, obj.callback);
+            });
+    }
+
+    private async handleMessage(obj: ioBroker.Message): Promise<any> {
+        const message: unknown = obj.message;
+        const options: Record<string, any> =
+            message && typeof message === 'object' && !Array.isArray(message) ? (message as Record<string, any>) : {};
+
+        switch (obj.command) {
+            case 'help':
+                // A description of all commands for AI agents and script authors, also while the devices are offline
+                return { help: HELP, commands: COMMANDS };
+
+            case 'discover':
+                // Search devices in the network - works without a configured (or reachable) device
+                try {
+                    return await this.discover(options);
+                } catch (error) {
+                    this.log.warn(`[onMessage <discover>] Search failed: ${error}`);
+                    return options.format === 'select' ? [] : { error: this.errorToString(error) };
+                }
+
+            case 'getDevices':
+                return this.getDeviceSelectList(options);
+
+            case 'addDiscoveredDevices':
+                return this.addDiscoveredDevices(options);
+
+            case 'getBackgroundEffects':
+                return this.getBackgroundEffects(options);
+
+            case 'getIcons':
+                return this.getIcons(options);
+
+            case 'notification':
+                return this.sendNotificationToDevices(message);
+
+            case 'audio':
+                return this.playAudio(message);
+
+            case 'sendNotification':
+                return this.handleNotificationManager(message);
+
+            default:
+                this.log.error(`[onMessage] Received unknown command "${obj.command}" via "sendTo"`);
+                return { error: `Unknown command "${obj.command}" - send "help" for a list of all commands` };
         }
     }
 
     /**
-     * Message "discover": searches Awtrix NG devices in the network.
-     * Answers {error: null, devices} - or with format "select" a list for selectSendTo in the instance settings,
-     * value "<uid>|<host>|<port>" (split by onChange of awtrixIp, awtrixPort and deviceId).
+     * Sends a message to the selected devices in parallel
      *
-     * @param options timeoutMs (1000 - 10000), format
+     * @param selector - parameter "device" of the message (empty = all enabled devices)
+     * @param action - request to the device
+     */
+    private async runOnDevices(
+        selector: unknown,
+        action: (client: AwtrixClient, device: AwtrixDevice) => Promise<unknown>,
+    ): Promise<MultiDeviceAnswer> {
+        const { targets, error } = resolveTargetDevices(
+            selector,
+            [...this.devices.values()].map(device => device.definition),
+        );
+        if (error) {
+            return { error, results: {} };
+        }
+
+        const results: Record<string, DeviceResult> = {};
+        await Promise.all(
+            targets.map(async name => {
+                const device = this.devices.get(name)!;
+                const client = device.getConnectedClient();
+
+                if (!client) {
+                    results[name] = { error: 'API is not connected (device offline ?)' };
+                    return;
+                }
+
+                try {
+                    results[name] = { error: null, data: await action(client, device) };
+                } catch (err) {
+                    results[name] = { error: this.errorToString(err) };
+                }
+            }),
+        );
+
+        const failed = targets.filter(name => results[name].error);
+        const answer: MultiDeviceAnswer = {
+            error: failed.length > 0 ? failed.map(name => `${name}: ${results[name].error}`).join('; ') : null,
+            // same order as requested
+            results: Object.fromEntries(targets.map(name => [name, results[name]])),
+        };
+        if (targets.length === 1) {
+            answer.data = results[targets[0]].data;
+        }
+
+        return answer;
+    }
+
+    /**
+     * Message "notification": shows a notification on the selected devices
+     *
+     * @param message - notification (+ optional device)
+     */
+    private async sendNotificationToDevices(message: unknown): Promise<MultiDeviceAnswer | { error: string }> {
+        if (!message || typeof message !== 'object' || Array.isArray(message)) {
+            return { error: 'Invalid message - expected an object' };
+        }
+
+        const { device: selector, ...notification } = message as Record<string, any>;
+        const msgFiltered: Record<string, any> = Object.fromEntries(
+            Object.entries(notification).filter(([, v]) => v !== null),
+        );
+
+        // Remove repeat if <= 0
+        if (msgFiltered.repeat !== undefined && msgFiltered.repeat <= 0) {
+            delete msgFiltered.repeat;
+        }
+
+        // Remove duration if <= 0
+        if (msgFiltered.durationMs !== undefined) {
+            if (msgFiltered.durationMs <= 0) {
+                delete msgFiltered.durationMs;
+            } else if (msgFiltered.durationMs <= 500) {
+                this.log.warn(`[onMessage <notification>] Very short duration detected: ${msgFiltered.durationMs} ms`);
+            }
+        }
+
+        // Icons must be a string
+        if (msgFiltered.icon && typeof msgFiltered.icon !== 'string') {
+            msgFiltered.icon = String(msgFiltered.icon);
+        }
+
+        return this.runOnDevices(selector, client => client.notifications.send(msgFiltered as NotificationPayload));
+    }
+
+    /**
+     * Message "audio": stored name, sound object or list of alternatives - for the selected devices
+     * as { device, sound: <name, object or list> } or { device, file: ... }
+     *
+     * @param message - audio request (+ optional device)
+     */
+    private async playAudio(message: unknown): Promise<MultiDeviceAnswer | { error: string }> {
+        let selector: unknown = undefined;
+        let request: AudioPlayRequest;
+
+        if (typeof message === 'string' || Array.isArray(message)) {
+            request = message as AudioPlayRequest;
+        } else if (message && typeof message === 'object') {
+            const { device, sound, ...rest } = message as Record<string, any>;
+            selector = device;
+
+            if (sound !== undefined && sound !== null) {
+                request = sound as AudioPlayRequest;
+            } else {
+                const msgFiltered: Record<string, any> = Object.fromEntries(
+                    Object.entries(rest).filter(([, v]) => v !== null),
+                );
+
+                const sources = Object.keys(msgFiltered).filter(k =>
+                    ['file', 'rtttl', 'song', 'speech', 'track', 'station'].includes(k),
+                );
+                if (sources.length > 1) {
+                    this.log.warn(
+                        `[onMessage <audio>] Received multiple sources for audio - just use one: ${JSON.stringify(sources)}`,
+                    );
+                }
+
+                request = msgFiltered as AudioPlayRequest;
+            }
+        } else {
+            return { error: 'Invalid message - expected a name, an object or a list' };
+        }
+
+        return this.runOnDevices(selector, client => client.audio.play(request));
+    }
+
+    /**
+     * Message "sendNotification" of the notification manager: text on all enabled devices
+     *
+     * @param message - localized notification
+     */
+    private async handleNotificationManager(message: unknown): Promise<{ error: string | null; sent: boolean }> {
+        if (!message || typeof message !== 'object') {
+            return { error: 'Invalid message', sent: false };
+        }
+
+        const notification = message as NotificationManager.LocalizedNotification;
+        const { instances } = notification.category;
+
+        const messages = Object.entries(instances)
+            .map(([, entry]) => entry.messages.map(m => m.message))
+            .join(', ');
+
+        const notificationApp: ClassicAppPayload = {
+            text: messages,
+        };
+
+        const answer = await this.runOnDevices(undefined, client => client.notifications.send(notificationApp));
+
+        return {
+            error: answer.error,
+            sent: Object.values(answer.results).some(result => !result.error),
+        };
+    }
+
+    /**
+     * Message "getDevices": device names for a selection in the instance configuration
+     *
+     * @param options - devices (current table of the admin, optional)
+     */
+    private getDeviceSelectList(
+        options: Record<string, any>,
+    ): Array<{ value: string; label: string; noTranslation: boolean }> {
+        const { devices } = validateDevices(Array.isArray(options.devices) ? options.devices : this.config.devices);
+
+        return devices.map(device => ({ value: device.name, label: device.name, noTranslation: true }));
+    }
+
+    /**
+     * Message "addDiscoveredDevices" (button in the instance configuration): adds devices found in the
+     * network to the given device table. The admin takes the answer (native) into the configuration.
+     *
+     * @param options - devices (current table of the admin), timeoutMs
+     */
+    private async addDiscoveredDevices(options: Record<string, any>): Promise<Record<string, unknown>> {
+        const timeoutMs = Math.min(Math.max(Number(options.timeoutMs) || DEFAULT_DISCOVERY_TIMEOUT_MS, 1000), 10000);
+        const found = await discoverDevices({ timeoutMs, auth: this.getAuth(), log: this.log });
+        this.log.debug(`[addDiscoveredDevices] found ${found.length} device(s): ${JSON.stringify(found)}`);
+
+        if (found.length === 0) {
+            return { result: 'noDevicesFound' };
+        }
+
+        const rows = Array.isArray(options.devices) ? options.devices : this.config.devices;
+        const { devices, added, updated } = mergeDiscoveredDevices(rows, found);
+
+        if (added.length === 0 && updated.length === 0) {
+            return { result: 'noNewDevices' };
+        }
+
+        return {
+            native: { devices },
+            result: 'devicesAdded',
+            args: [added.join(', ') || '-', updated.join(', ') || '-'],
+        };
+    }
+
+    /**
+     * Message "getBackgroundEffects": effects of all devices (admin selection)
+     *
+     * @param options - device (optional)
+     */
+    private getBackgroundEffects(options: Record<string, any>): Array<{ value: string; label: string }> {
+        const effects = new Set<string>();
+
+        for (const device of this.getSelectedDevices(options.device)) {
+            device.getEffects().forEach(effect => effects.add(effect));
+        }
+
+        return [...effects].sort((a, b) => a.localeCompare(b)).map(v => ({ value: v, label: v }));
+    }
+
+    /**
+     * Message "getIcons": icons stored on the connected devices (admin selection) - value without extension
+     * (the device looks for .gif, then .jpg)
+     *
+     * @param options - device (optional)
+     */
+    private async getIcons(options: Record<string, any>): Promise<Array<{ value: string; label: string }>> {
+        const lists = await Promise.allSettled(this.getSelectedDevices(options.device).map(d => d.getIconList()));
+        const icons = new Set<string>();
+
+        for (const list of lists) {
+            if (list.status === 'fulfilled') {
+                list.value.forEach(icon => icons.add(icon.value));
+            } else {
+                this.log.debug(`[onMessage <getIcons>] Unable to get icons: ${list.reason}`);
+            }
+        }
+
+        return [...icons]
+            .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+            .map(name => ({ value: name, label: name }));
+    }
+
+    /**
+     * Devices of the optional parameter "device" (all devices if empty or unknown)
+     *
+     * @param selector - name, comma separated names or a list of names
+     */
+    private getSelectedDevices(selector: unknown): AwtrixDevice[] {
+        const { targets, error } = resolveTargetDevices(
+            selector,
+            [...this.devices.values()].map(device => device.definition),
+        );
+
+        return (error ? [] : targets).map(name => this.devices.get(name)!).filter(Boolean);
+    }
+
+    /**
+     * Message "discover": searches Awtrix NG devices in the network.
+     * Answers {error: null, devices} - or with format "select" a list for selectSendTo, value "<uid>|<host>|<port>".
+     *
+     * @param options - timeoutMs (1000 - 10000), format
      */
     private async discover(
         options: Record<string, unknown>,
@@ -765,13 +678,7 @@ export class AwtrixNg extends utils.Adapter {
         | Array<{ value: string; label: string; description?: string; noTranslation: boolean }>
     > {
         const timeoutMs = Math.min(Math.max(Number(options.timeoutMs) || DEFAULT_DISCOVERY_TIMEOUT_MS, 1000), 10000);
-        const devices = await discoverDevices({
-            timeoutMs,
-            auth: this.config.userName
-                ? { username: this.config.userName, password: this.config.userPassword }
-                : undefined,
-            log: this.log,
-        });
+        const devices = await discoverDevices({ timeoutMs, auth: this.getAuth(), log: this.log });
         this.log.debug(`[discover] found ${devices.length} device(s): ${JSON.stringify(devices)}`);
 
         if (options.format !== 'select') {
@@ -785,38 +692,42 @@ export class AwtrixNg extends utils.Adapter {
             return [{ value: '', label: t('No device found', 'Keine Uhr gefunden'), noTranslation: true }];
         }
 
-        // Which instance uses which device
+        // Which instance (and device name) uses which device
         const usedBy = new Map<string, string>();
         const instances = await this.getObjectViewAsync('system', 'instance', {
             startkey: `system.adapter.${this.name}.`,
-            endkey: `system.adapter.${this.name}.\u9999`,
+            endkey: `system.adapter.${this.name}.香`,
         });
         for (const row of instances.rows) {
-            const native = row.value?.native ?? {};
             const instance = row.id.replace('system.adapter.', '');
-            if (native.deviceId) {
-                usedBy.set(normalizeDeviceId(native.deviceId), instance);
-            }
-            if (native.awtrixIp) {
-                usedBy.set(`${native.awtrixIp}:${native.awtrixPort || 80}`, instance);
+            const rows: unknown[] = Array.isArray(row.value?.native?.devices) ? row.value.native.devices : [];
+
+            for (const entry of rows) {
+                const device = entry as Partial<DeviceConfig> | null;
+                if (!device?.name) {
+                    continue;
+                }
+                const label = `${instance}.${device.name}`;
+                if (device.deviceId) {
+                    usedBy.set(normalizeDeviceId(device.deviceId), label);
+                }
+                if (device.host) {
+                    usedBy.set(`${device.host}:${device.port || 80}`, label);
+                }
             }
         }
 
         const boardNames: Record<string, string> = { tc002: 'TC002', awtrixng: 'ESP32', linux: 'Linux' };
 
         return devices.map(device => {
-            const instance = (device.id && usedBy.get(device.id)) || usedBy.get(`${device.host}:${device.port}`);
+            const used = (device.id && usedBy.get(device.id)) || usedBy.get(`${device.host}:${device.port}`);
             const details = [
                 device.boardType ? boardNames[device.boardType] || device.boardType : undefined,
                 device.version ? `Firmware ${device.version}` : undefined,
                 device.id || undefined,
                 !device.reachable ? t('not reachable', 'nicht erreichbar') : undefined,
                 device.authRequired ? t('username / password required', 'Benutzername / Passwort nötig') : undefined,
-                instance === this.namespace
-                    ? t('this instance', 'diese Instanz')
-                    : instance
-                      ? t(`used by ${instance}`, `verwendet von ${instance}`)
-                      : undefined,
+                used ? t(`configured as ${used}`, `eingerichtet als ${used}`) : undefined,
             ].filter(Boolean);
 
             return {
@@ -828,1024 +739,19 @@ export class AwtrixNg extends utils.Adapter {
         });
     }
 
-    /**
-     * The configured device is not reachable (or another one answers at its address): search it by its uid
-     * (config deviceId) and save the new address in the instance configuration - the instance restarts with it.
-     *
-     * @param reason for the log
-     */
-    private async relocateDevice(reason: string): Promise<void> {
-        const deviceId = normalizeDeviceId(this.config.deviceId);
-        if (!deviceId || this.relocateBusy || Date.now() - this.lastRelocateAttempt < RELOCATE_INTERVAL_MS) {
-            return;
-        }
-
-        this.relocateBusy = true;
-        this.lastRelocateAttempt = Date.now();
-        try {
-            this.log.debug(`[relocate] ${reason} - searching device ${deviceId} in the network`);
-
-            const devices = await discoverDevices({
-                auth: this.config.userName
-                    ? { username: this.config.userName, password: this.config.userPassword }
-                    : undefined,
-                log: this.log,
-            });
-            const device = devices.find(d => d.id === deviceId && d.reachable);
-            if (!device) {
-                this.log.debug(
-                    `[relocate] device ${deviceId} not found (next search in ${RELOCATE_INTERVAL_MS / 60000} min)`,
-                );
-                return;
-            }
-
-            const port = this.config.awtrixPort || 80;
-            if (device.host === this.config.awtrixIp && device.port === port) {
-                this.log.debug(`[relocate] device ${deviceId} is still at ${device.host}:${device.port}`);
-                return;
-            }
-
-            this.log.info(
-                `Found device ${deviceId} at ${device.host}:${device.port} (configured: ${this.config.awtrixIp || '-'}:${port}) - saving the new address, the instance restarts`,
-            );
-            await this.extendForeignObjectAsync(`system.adapter.${this.namespace}`, {
-                native: { awtrixIp: device.host, awtrixPort: device.port },
-            });
-        } catch (error) {
-            this.log.warn(`[relocate] Search for device ${deviceId} failed: ${error}`);
-        } finally {
-            this.relocateBusy = false;
-        }
-    }
-
-    /**
-     * Icons stored on the device (folder /ICONS) for the admin selection
-     */
-    private async getIconList(): Promise<Array<{ value: string; label: string }>> {
-        if (!this.apiClient || !this.apiConnected) {
-            return [];
-        }
-
-        const fileList = await this.apiClient.files.list('/ICONS');
-
-        // same icon as .gif and .jpg is just listed once
-        const names = new Set(
-            fileList.files.filter(f => /\.(gif|jpg)$/i.test(f.name)).map(f => f.name.replace(/\.(gif|jpg)$/i, '')),
-        );
-
-        return [...names]
-            .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-            .map(name => ({ value: name, label: name }));
-    }
-
-    private async setApiConnected(connection: boolean): Promise<void> {
-        if (connection !== this.apiConnected) {
-            await this.setStateChangedAsync('info.connection', { val: connection, ack: true });
-            this.apiConnected = connection;
-
-            if (connection) {
-                // API was offline - refresh all states
-                this.log.debug('API is online');
-
-                await this.resyncDevice();
-            } else {
-                if (this.downloadScreenContentInterval) {
-                    this.clearInterval(this.downloadScreenContentInterval);
-                    this.downloadScreenContentInterval = undefined;
-                }
-
-                this.lastUptimeSeconds = undefined;
-                this.resyncFailedSteps.clear(); // full resync on reconnect
-
-                this.log.debug('API is offline');
-            }
-        }
-    }
-
-    /**
-     * Transfers everything the device should know (settings, apps, app order, indicators, ...).
-     * Called when the device comes online and when a reboot was detected (pushed apps are held in RAM only).
-     * Each step is executed on its own - failed steps are retried with the next state refresh.
-     *
-     * @param onlySteps - just execute these steps (retry of failed steps)
-     */
-    private async resyncDevice(onlySteps?: ReadonlySet<ResyncStep>): Promise<void> {
-        if (!onlySteps) {
-            this.sendWelcomeNotification();
-        }
-
-        const steps: Array<[ResyncStep, () => Promise<unknown>]> = [
-            ['settings', () => this.refreshSettings()],
-            ['capabilities', () => this.refreshCapabilities()],
-            ['display', () => this.refreshDisplay()],
-            ['audio', () => this.refreshAudio(true)],
-            ['apps', () => this.createAppObjects()],
-            ['indicators', () => this.updateAllIndicatorsByStates()],
-            ['moodlight', () => this.updateMoodlightByStates()],
-            ['screenContent', () => this.initScreenContentDownload()],
-        ];
-
-        const failedSteps = new Set<ResyncStep>();
-
-        for (const [step, fn] of steps) {
-            if (onlySteps && !onlySteps.has(step)) {
-                continue;
-            }
-
-            try {
-                await fn();
-            } catch (error) {
-                failedSteps.add(step);
-                this.log.debug(`[resyncDevice] Step "${step}" failed: ${error}`);
-
-                if (!this.apiConnected) {
-                    break; // device went offline - full resync on reconnect
-                }
-            }
-        }
-
-        if (failedSteps.size > 0) {
-            const msg = `[resyncDevice] Unable to transfer ${[...failedSteps].join(', ')} - retrying with next refresh`;
-
-            // avoid spamming the log if a step fails repeatedly
-            if (this.resyncFailedSteps.size === 0) {
-                this.log.warn(msg);
-            } else {
-                this.log.debug(msg);
-            }
-        } else if (this.resyncFailedSteps.size > 0) {
-            this.log.info('[resyncDevice] Transferred all remaining data successfully');
-        }
-
-        this.resyncFailedSteps = failedSteps;
-    }
-
-    private sendWelcomeNotification(): void {
-        // welcome (ioBroker icon and adapter version) - just once after adapter start
-        if (!this.welcomeSent) {
-            this.apiClient!.notifications.send({
-                durationMs: 2000,
-                draw: [
-                    ['circle', 3, 4, 3, '#164477'], // ["circle", cx, cy, r, color]
-                    ['line', 3, 3, 3, 8, '#3399cc'], // ["line", x1, y1, x2, y2, color]
-                    ['pixel', 3, 1, '#3399cc'], // ["pixel", x, y, color]
-                    ['text', 10, 2, this.version ?? '', '#164477'], // ["text", x, y, "HI", color]
-                ],
-            })
-                .then(() => {
-                    this.welcomeSent = true;
-                })
-                .catch(error => {
-                    this.log.warn(`(welcome notification) Unable to send: ${error}`);
-                });
-        }
-    }
-
-    private async initScreenContentDownload(): Promise<void> {
-        if (this.config.downloadScreenContent) {
-            if (!this.downloadScreenContentInterval) {
-                this.log.debug(
-                    `[initScreenContentDownload] Downloading screen contents every ${this.config.downloadScreenContentInterval} seconds`,
-                );
-
-                const downloadInterval =
-                    Math.min(Math.max(this.config.downloadScreenContentInterval, 5), 86_400) * 1_000;
-
-                this.downloadScreenContentInterval = this.setInterval(() => {
-                    if (this.apiClient && this.apiConnected) {
-                        this.apiClient.display
-                            .getScreen()
-                            .then(async screen => {
-                                // just write if the content has changed (e.g. static screen)
-                                await this.setStateChangedAsync('display.content', {
-                                    val: screenToSvg(screen),
-                                    ack: true,
-                                });
-                            })
-                            .catch(error => {
-                                this.log.debug(`(display/screen) received error: ${error}`);
-                            });
-                    }
-                }, downloadInterval);
-            }
-        } else {
-            await this.setState('display.content', {
-                val: `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="160"/>`,
-                ack: true,
-                c: 'Feature disabled',
-                q: 0x01,
-            });
-        }
-    }
-
-    private async getFirmwareUpdateInfo(): Promise<AvailableFirmware | null> {
-        await this.setStateChangedAsync('device.firmware.available', { val: false, ack: true });
-        const result = await new FirmwareUpdater(this.apiClient!).check({ timeout: 10_000 });
-        this.currentVersion = result.currentVersion;
-
-        await this.setStateChangedAsync('device.firmware.latestVersion', { val: result.latestVersion, ack: true });
-        await this.setStateChangedAsync('device.firmware.available', { val: result.available, ack: true });
-        return result.available ? result.update : null;
-    }
-
-    private async checkFirmwareUpdate(): Promise<void> {
-        if (this.firmwareUpdateBusy) {
-            return;
-        }
-
-        this.firmwareUpdateBusy = true;
-        await this.setState('device.firmware.status', { val: 'Checking for firmware updates', ack: true });
-        try {
-            const update = await this.getFirmwareUpdateInfo();
-            await this.setState('device.firmware.checkUpdate', { val: true, ack: true });
-            if (update) {
-                await this.setState('device.firmware.status', {
-                    val: `Update ${update.version} is available`,
-                    ack: true,
-                });
-                this.log.info(`Firmware update ${update.version} is available`);
-            } else {
-                await this.setState('device.firmware.status', {
-                    val: 'No firmware update available',
-                    ack: true,
-                });
-                this.log.info('No firmware update is available');
-            }
-        } finally {
-            this.firmwareUpdateBusy = false;
-        }
-    }
-
-    private async installFirmwareUpdate(): Promise<void> {
-        if (this.firmwareUpdateBusy) {
-            return;
-        }
-
-        this.firmwareUpdateBusy = true;
-        await this.setState('device.firmware.status', { val: 'Preparing firmware update', ack: true });
-        try {
-            const update = await this.getFirmwareUpdateInfo();
-            if (!update) {
-                await this.setState('device.firmware.status', {
-                    val: 'No firmware update available',
-                    ack: true,
-                });
-                this.log.info('No firmware update is available to install');
-                return;
-            }
-
-            const updater = new FirmwareUpdater(this.apiClient!);
-            await this.setState('device.firmware.status', {
-                val: `Downloading firmware ${update.version}`,
-                ack: true,
-            });
-            const firmware = await updater.download(update);
-
-            await this.setState('device.firmware.status', {
-                val: `Installing firmware ${update.version}`,
-                ack: true,
-            });
-            await this.apiClient!.system.updateFirmware(firmware, update.image);
-            await this.setState('device.firmware.install', { val: true, ack: true });
-            await this.setState('device.firmware.status', { val: 'Device is rebooting', ack: true });
-            this.log.info(`Installing firmware update ${update.version}`);
-            await this.setApiConnected(false);
-        } finally {
-            this.firmwareUpdateBusy = false;
-        }
-    }
-
-    private refreshState(): void {
-        this.log.debug('refreshing device state');
-
-        this.apiClient!.device.get()
-            .then(async content => {
-                this.lastConnectionError = undefined;
-
-                // The address may belong to another device now (e.g. new address from DHCP) - do not touch that one
-                const expectedId = normalizeDeviceId(this.config.deviceId);
-                if (expectedId && content.uid && normalizeDeviceId(content.uid) !== expectedId) {
-                    if (!this.wrongDeviceWarned) {
-                        this.log.warn(
-                            `Another device answers at ${this.apiClient!.baseUrl} (uid ${content.uid}, expected ${expectedId}) - searching the configured device in the network`,
-                        );
-                        this.wrongDeviceWarned = true;
-                    }
-                    await this.setApiConnected(false);
-                    await this.relocateDevice('another device answers');
-                    return;
-                }
-                this.wrongDeviceWarned = false;
-
-                // uptime decreased since last request -> device was rebooted between two requests
-                const rebootDetected =
-                    this.apiConnected &&
-                    this.lastUptimeSeconds !== undefined &&
-                    content.uptimeSeconds < this.lastUptimeSeconds;
-                this.lastUptimeSeconds = content.uptimeSeconds;
-
-                if (rebootDetected) {
-                    this.log.info('Device was rebooted - transferring apps and settings again');
-                    await this.resyncDevice();
-                } else if (this.apiConnected && this.resyncFailedSteps.size > 0) {
-                    await this.resyncDevice(new Set(this.resyncFailedSteps));
-                } else {
-                    await this.setApiConnected(true);
-                }
-
-                this.currentVersion = String(content.version);
-
-                if (!this.firmwareUpdateCheckedOnStartup) {
-                    this.firmwareUpdateCheckedOnStartup = true;
-                    this.checkFirmwareUpdate().catch(async error => {
-                        this.log.warn(`(firmware/update-check) Startup check failed: ${error}`);
-                        await this.setState('device.firmware.status', {
-                            val: `Check failed: ${error instanceof Error ? error.message : String(error)}`,
-                            ack: true,
-                        });
-                    });
-                }
-
-                if (
-                    this.currentVersion &&
-                    compareFirmwareVersions(this.supportedVersion, this.currentVersion) > 0 &&
-                    !this.displayedVersionWarning
-                ) {
-                    this.log.warn(
-                        `You should update your Awtrix NG firmware - supported version of this adapter is ${this.supportedVersion} (or later). Your current version is ${this.currentVersion}`,
-                    );
-                    this.displayedVersionWarning = true; // Just show once
-                }
-
-                await this.setStateChangedAsync('meta.uid', { val: content.uid, ack: true });
-                await this.setStateChangedAsync('meta.version', { val: content.version, ack: true });
-                await this.setStateChangedAsync('meta.boardType', { val: content.boardType, ack: true });
-                await this.setStateChangedAsync('meta.soc', { val: content.soc, ack: true });
-
-                await this.setStateChangedAsync('sensor.lux', { val: content.lightLevel ?? null, ack: true });
-                await this.setStateChangedAsync('sensor.temp', { val: content.temperature ?? null, ack: true });
-                await this.setStateChangedAsync('sensor.humidity', { val: content.humidity ?? null, ack: true });
-
-                await this.setStateChangedAsync('display.brightness', { val: content.brightness, ack: true });
-
-                await this.setStateChangedAsync('device.battery', { val: content.batteryPercent ?? null, ack: true });
-                await this.setStateChangedAsync('device.usbPower', { val: content.usbPower ?? null, ack: true });
-                await this.setStateChangedAsync('device.ipAddress', { val: content.ipAddress, ack: true });
-                await this.setStateChangedAsync('device.wifiSignal', { val: content.wifiRssi, ack: true });
-                await this.setStateChangedAsync('device.freeRAM', { val: content.freeHeapBytes, ack: true });
-                await this.setStateChangedAsync('device.uptime', { val: content.uptimeSeconds, ack: true });
-
-                // Audio: playback state and radio stations / mp3 files (may be changed in the web interface)
-                if (this.capabilities.loaded && !this.resyncFailedSteps.has('audio')) {
-                    await this.refreshAudio(false).catch(error => {
-                        this.log.debug(`[refreshState] Unable to refresh audio: ${error}`);
-                    });
-                }
-            })
-            .catch(error => {
-                this.currentVersion = undefined;
-
-                this.logRequestError(error);
-
-                this.log.debug(`(stats) received error - API is now offline: ${error}`);
-                this.setApiConnected(false).catch(error => {
-                    this.log.warn(`[refreshState] Set API connected to false failed`);
-                });
-
-                // No answer at all: maybe the device got a new IP address
-                if (error instanceof AwtrixConnectionError) {
-                    this.relocateDevice('device not reachable').catch(error => {
-                        this.log.debug(`[refreshState] Search for device failed: ${error}`);
-                    });
-                }
-            });
-
-        this.log.debug('re-creating refresh state timeout');
-        this.refreshStateTimeout =
-            this.refreshStateTimeout ||
-            this.setTimeout(() => {
-                this.refreshStateTimeout = undefined;
-                this.refreshState();
-            }, 60 * 1000);
-    }
-
-    private flattenObject(obj: NestedObject, prefix = ''): Record<string, any> {
-        return Object.keys(obj).reduce<Record<string, any>>((acc, key) => {
-            const newPath = prefix ? `${prefix}.${key}` : key;
-            const value = obj[key];
-
-            if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-                Object.assign(acc, this.flattenObject(value as NestedObject, newPath));
-            } else {
-                acc[newPath] = value;
-            }
-
-            return acc;
-        }, {});
-    }
-
-    private async refreshSettings(): Promise<void> {
-        try {
-            const content = this.flattenObject(await this.apiClient!.settings.get());
-
-            const settingsStates = await this.getObjectViewAsync('system', 'state', {
-                startkey: `${this.namespace}.settings.`,
-                endkey: `${this.namespace}.settings.\u9999`,
-            });
-
-            // Find all available settings objects with settingsKey
-            const knownSettings: { [key: string]: { id: string; role: string } } = {};
-            for (const settingsObj of settingsStates.rows) {
-                if (settingsObj.value?.native?.settingsKey) {
-                    knownSettings[settingsObj.value.native.settingsKey] = {
-                        id: this.removeNamespace(settingsObj.id),
-                        role: settingsObj.value.common.role,
-                    };
-                }
-            }
-
-            const unknownSettings = [];
-
-            for (const [settingsKey, val] of Object.entries(content)) {
-                if (Object.prototype.hasOwnProperty.call(knownSettings, settingsKey)) {
-                    this.log.debug(
-                        `[refreshSettings] updating settings value "${knownSettings[settingsKey].id}" to ${String(val)}`,
-                    );
-
-                    await this.setStateChangedAsync(knownSettings[settingsKey].id, {
-                        val: val as string | number,
-                        ack: true,
-                        c: 'Updated from API',
-                    });
-                } else {
-                    unknownSettings.push(settingsKey);
-                }
-            }
-
-            this.log.debug(`[refreshSettings] Missing setting objects for keys: ${JSON.stringify(unknownSettings)}`);
-        } catch (error) {
-            this.log.debug(`(settings) Received error: ${error}`);
-            throw error;
-        }
-    }
-
-    private async refreshCapabilities(): Promise<void> {
-        const capabilities = await this.apiClient!.device.capabilities();
-
-        this.log.debug(`[refreshCapabilities] Existing capabilities "${JSON.stringify(capabilities)}"`);
-
-        this.capabilities = {
-            loaded: true,
-            effects: capabilities.effects ?? DEFAULT_CAPABILITIES.effects,
-            overlays: capabilities.overlays ?? DEFAULT_CAPABILITIES.overlays,
-            palettes: capabilities.palettes ?? DEFAULT_CAPABILITIES.palettes,
-            paletteEffects: capabilities.paletteEffects ?? DEFAULT_CAPABILITIES.paletteEffects,
-            transitions: capabilities.transitions ?? DEFAULT_CAPABILITIES.transitions,
-            radio: capabilities.audio?.radio === true,
-            mp3: capabilities.audio?.mp3 === true,
-            melody: capabilities.audio?.rtttl === true,
-            // platform is missing on older firmware (ESP32 only)
-            sleep: !capabilities.platform || capabilities.platform.id === 'esp32',
-        };
-
-        // Transistions
-        const states: { [key: string]: string } = {};
-        for (const transition of this.capabilities.transitions) {
-            states[transition] = transition;
-        }
-
-        await this.extendObject('settings.apps.transitionEffect', { common: { states } });
-
-        // Weather overlays (global)
-        const overlayStates: { [key: string]: string } = {};
-        for (const overlay of this.getWeatherOverlays()) {
-            overlayStates[overlay] = overlay;
-        }
-
-        await this.extendObject('display.overlay', { common: { states: overlayStates } });
-    }
-
-    /**
-     * State of the display which is not part of GET device (e.g. global weather overlay)
-     */
-    private async refreshDisplay(): Promise<void> {
-        const display = await this.apiClient!.display.get();
-
-        await this.setStateChangedAsync('display.overlay', { val: display.overlay || 'none', ack: true });
-    }
-
-    /**
-     * Radio stations, mp3 files, melodies and playback state (just if supported by the device).
-     * Objects of unsupported features are deleted.
-     *
-     * @param forceObjectSync - create / check objects even if the lists are unchanged
-     */
-    private async refreshAudio(forceObjectSync: boolean): Promise<void> {
-        if (!this.capabilities.loaded) {
-            throw new Error('capabilities of device unknown');
-        }
-
-        const players: Array<[Radio | Mp3 | Melody, boolean]> = [
-            [this.radio!, this.capabilities.radio],
-            [this.mp3!, this.capabilities.mp3],
-            [this.melody!, this.capabilities.melody],
-        ];
-
-        // one request for all players
-        const audioState = players.some(([, supported]) => supported)
-            ? await this.apiClient!.audio.getState()
-            : undefined;
-
-        const errors: Array<string> = [];
-
-        for (const [player, supported] of players) {
-            try {
-                if (supported) {
-                    await player.refresh(forceObjectSync, audioState);
-                } else {
-                    await player.remove();
-                }
-            } catch (error) {
-                errors.push(this.errorToString(error));
-            }
-        }
-
-        if (errors.length > 0) {
-            throw new Error(errors.join(', '));
-        }
-    }
-
-    private isValidUserAppName(name: string): boolean {
-        // same list as the validator in admin/jsonConfig.json
-        const reservedNames = [
-            // builtin apps
-            'time',
-            'date',
-            'temperature',
-            'humidity',
-            'battery',
-            'status',
-            // reserved by the device (routes)
-            'active',
-            'next',
-            'previous',
-            'order',
-            // would collide with the state apps.prev
-            'prev',
-        ];
-
-        return isValidAppName(name) && !reservedNames.includes(name.toLowerCase());
-    }
-
-    private findAppWithName(name: string): AppTypeAbstract.AbstractApp | undefined {
-        return this.apps.find(app => app.getName() === name);
-    }
-
-    private async createAppObjects(): Promise<number> {
-        if (!this.apiClient || !this.apiConnected) {
-            throw new Error('API_OFFLINE');
-        }
-
-        const apiClient = this.apiClient;
-
-        let content: AppInfo[];
-        try {
-            content = await apiClient.apps.list();
-        } catch (error) {
-            this.log.debug(`[createAppObjects] received error: ${error}`);
-            throw error;
-        }
-
-        const builtinApps = content.filter(a => a.origin === 'builtin').map(a => a.name);
-        const scriptApps = content.filter(a => a.origin === 'script').map(a => a.name);
-
-        // Remove builtin / script apps which are not present on the device anymore (e.g. deleted script)
-        for (const app of [...this.apps]) {
-            const vanished =
-                (app instanceof AppTypeBuiltin.Builtin && !builtinApps.includes(app.getName())) ||
-                (app instanceof AppTypeScript.Script && !scriptApps.includes(app.getName()));
-
-            if (vanished) {
-                this.log.debug(`[createAppObjects] app "${app.getName()}" is not present on the device anymore`);
-
-                await app.unloadAsync(false);
-                this.apps.splice(this.apps.indexOf(app), 1);
-            }
-        }
-
-        // Init all apps
-        for (const builtinAppName of builtinApps) {
-            if (!this.findAppWithName(builtinAppName)) {
-                this.apps.push(new AppTypeBuiltin.Builtin(apiClient, this, builtinAppName));
-            }
-        }
-
-        for (const scriptAppName of scriptApps) {
-            if (!this.findAppWithName(scriptAppName)) {
-                this.apps.push(new AppTypeScript.Script(apiClient, this, scriptAppName));
-            }
-        }
-
-        for (const customApp of this.config.customApps) {
-            if (!this.isValidUserAppName(customApp.name)) {
-                this.log.warn(
-                    `App name "${customApp.name}" is invalid or reserved (allowed: A-Z, a-z, 0-9, _ and -, max. 32 characters). Skipping custom app!`,
-                );
-            } else if (!this.findAppWithName(customApp.name)) {
-                this.apps.push(new AppTypeCustom.Custom(apiClient, this, customApp));
-            } else {
-                this.log.warn(`App with name ${customApp.name} already exists. Skipping custom app!`);
-            }
-        }
-
-        for (const historyApp of this.config.historyApps) {
-            if (!this.isValidUserAppName(historyApp.name)) {
-                this.log.warn(
-                    `App name "${historyApp.name}" is invalid or reserved (allowed: A-Z, a-z, 0-9, _ and -, max. 32 characters). Skipping history app!`,
-                );
-            } else if (!this.findAppWithName(historyApp.name)) {
-                this.apps.push(new AppTypeHistory.History(apiClient, this, historyApp));
-            } else {
-                this.log.warn(`App with name ${historyApp.name} already exists. Skipping history app!`);
-            }
-        }
-
-        for (const expertApp of this.config.expertApps) {
-            if (!this.isValidUserAppName(expertApp.name)) {
-                this.log.warn(
-                    `App name "${expertApp.name}" is invalid or reserved (allowed: A-Z, a-z, 0-9, _ and -, max. 32 characters). Skipping expert app!`,
-                );
-            } else if (!this.findAppWithName(expertApp.name)) {
-                this.apps.push(new AppTypeExpert.Expert(apiClient, this, expertApp));
-            } else {
-                this.log.warn(`App with name ${expertApp.name} already exists. Skipping expert app!`);
-            }
-        }
-
-        const customApps = this.config.customApps.map(a => a.name);
-        const historyApps = this.config.historyApps.map(a => a.name);
-        const expertApps = this.config.expertApps.map(a => a.name);
-        const allApps = [...builtinApps, ...scriptApps, ...customApps, ...historyApps, ...expertApps];
-
-        const appsAll = [];
-        const appsKeep = [];
-        const failedApps: Array<string> = [];
-
-        // Collect all existing apps from objects
-        const existingChannels = await this.getChannelsOfAsync('apps');
-        if (existingChannels) {
-            for (const existingChannel of existingChannels) {
-                const id = this.removeNamespace(existingChannel._id);
-
-                // Check if the state is a direct child (e.g. apps.temp)
-                if (id.split('.').length === 2) {
-                    appsAll.push(id);
-                }
-            }
-        }
-
-        // Create new app structure for all existing apps and apps of instance configuration
-        for (const name of allApps) {
-            const isBuiltinApp = builtinApps.includes(name);
-            const isScriptApp = scriptApps.includes(name);
-            const isCustomApp = customApps.includes(name);
-            const isHistoryApp = historyApps.includes(name);
-            const isExpertApp = expertApps.includes(name);
-
-            const app = this.findAppWithName(name);
-
-            if (app) {
-                this.log.debug(`[createAppObjects] found (keep): apps.${app.getNameClean()}`);
-
-                appsKeep.push(`apps.${app.getNameClean()}`);
-
-                try {
-                    await this.extendObject(`apps.${app.getNameClean()}`, {
-                        type: 'channel',
-                        common: {
-                            name: `App ${name}`,
-                            desc: `${app.getDescription()} app`,
-                            icon: app.getIconForObjectTree(),
-                        },
-                        native: {
-                            isBuiltinApp,
-                            isScriptApp,
-                            isCustomApp,
-                            isHistoryApp,
-                            isExpertApp,
-                        },
-                    });
-
-                    const appInfo = content.find(a => a.name === app.getName());
-
-                    await app.createObjects();
-                    await app.init(appInfo);
-                    await app.refresh();
-                } catch (error) {
-                    failedApps.push(name);
-                    this.log.warn(`[createAppObjects] Unable to initialize app "${name}": ${error}`);
-                }
-            }
-        }
-
-        // Delete non existent app objects
-        for (const app of appsAll) {
-            if (!appsKeep.includes(app)) {
-                await this.delObjectAsync(app, { recursive: true });
-                this.log.debug(`[createAppObjects] deleted: ${app}`);
-            }
-        }
-
-        // Assign positions to new apps, remove gaps and transfer the order (ioBroker is leading)
-        await this.runAppOrderExclusive(() => this.normalizeAppOrder());
-        await this.sendAppOrder();
-
-        if (failedApps.length > 0) {
-            throw new Error(`Unable to initialize apps: ${failedApps.join(', ')}`);
-        }
-
-        return appsKeep.length;
-    }
-
-    public async refreshAppOrder(): Promise<void> {
-        if (this.apiClient && this.apiConnected) {
-            try {
-                await this.sendAppOrder();
-            } catch (err) {
-                this.log.error(`[refreshAppOrder] Failed to change app order: ${err}`);
-            }
-        }
-    }
-
-    /**
-     * Operations on the app order are executed one after another (e.g. multiple slot changes at once)
-     *
-     * @param fn - operation
-     */
-    private async runAppOrderExclusive(fn: () => Promise<void>): Promise<void> {
-        const result = this.appOrderLock.then(fn);
-        this.appOrderLock = result.catch(() => undefined);
-
-        return result;
-    }
-
-    /**
-     * All apps sorted by their current position (apps without position at the end)
-     */
-    private getAppsSortedBySlot(): Array<AppTypeAbstract.AbstractApp> {
-        return [...this.apps].sort(
-            (a, b) =>
-                (a.getSlot() ?? Number.MAX_SAFE_INTEGER) - (b.getSlot() ?? Number.MAX_SAFE_INTEGER) ||
-                a.getName().localeCompare(b.getName()),
-        );
-    }
-
-    /**
-     * Brings the positions of all apps into a dense order (0 ... n-1). Apps without a position
-     * (new apps or first start) are appended - sorted by their position on the device.
-     */
-    private async normalizeAppOrder(): Promise<void> {
-        const appsWithSlot = this.apps.filter(a => a.getSlot() !== null);
-        const appsWithoutSlot = this.apps
-            .filter(a => a.getSlot() === null)
-            .sort(
-                (a, b) =>
-                    (a.getDeviceSlot() ?? Number.MAX_SAFE_INTEGER) - (b.getDeviceSlot() ?? Number.MAX_SAFE_INTEGER) ||
-                    a.getName().localeCompare(b.getName()),
-            );
-
-        const sorted = [
-            ...appsWithSlot.sort((a, b) => a.getSlot()! - b.getSlot()! || a.getName().localeCompare(b.getName())),
-            ...appsWithoutSlot,
-        ];
-
-        await this.applyAppSlots(sorted);
-    }
-
-    /**
-     * Sets the position of each app to its index in the given list and updates the slot states
-     *
-     * @param sorted - all apps in the new order
-     * @param movedApp - app which has been moved by the user (state is acknowledged even if unchanged)
-     */
-    private async applyAppSlots(
-        sorted: Array<AppTypeAbstract.AbstractApp>,
-        movedApp?: AppTypeAbstract.AbstractApp,
-    ): Promise<void> {
-        for (const [index, app] of sorted.entries()) {
-            const changed = app.getSlot() !== index;
-            app.setSlot(index);
-
-            if (changed || app === movedApp) {
-                await this.setState(`apps.${app.getNameClean()}.slot`, { val: index, ack: true, c: 'app order' });
-            } else {
-                await this.setStateChangedAsync(`apps.${app.getNameClean()}.slot`, { val: index, ack: true });
-            }
-        }
-    }
-
-    /**
-     * Moves the app to the given position - all other apps are shifted (main instance only)
-     *
-     * @param app - app to move
-     * @param position - new position (0 = first)
-     */
-    public async moveApp(app: AppTypeAbstract.AbstractApp, position: number): Promise<void> {
-        await this.runAppOrderExclusive(async () => {
-            const sorted = this.getAppsSortedBySlot().filter(a => a !== app);
-            const index = Math.max(0, Math.min(Math.round(position), sorted.length));
-
-            sorted.splice(index, 0, app);
-
-            await this.applyAppSlots(sorted, app);
-        });
-
-        await this.refreshAppOrder();
-    }
-
-    /**
-     * Follow the order of the main instance (other instances only) - debounced, because a move
-     * in the main instance changes the slots of multiple apps
-     */
-    public scheduleAppOrderSync(): void {
-        if (this.appOrderSyncTimeout) {
-            this.clearTimeout(this.appOrderSyncTimeout);
-        }
-
-        this.appOrderSyncTimeout = this.setTimeout(async () => {
-            this.appOrderSyncTimeout = undefined;
-
-            try {
-                await this.runAppOrderExclusive(async () => {
-                    for (const app of this.apps) {
-                        const slotState = await this.getForeignStateAsync(
-                            `${this.config.foreignSettingsInstance}.apps.${app.getNameClean()}.slot`,
-                        );
-                        app.setSlot(slotState && typeof slotState.val === 'number' ? slotState.val : null);
-                    }
-
-                    await this.normalizeAppOrder();
-                });
-
-                await this.refreshAppOrder();
-            } catch (error) {
-                this.log.warn(`[scheduleAppOrderSync] Unable to apply app order of main instance: ${error}`);
-            }
-        }, 500);
-    }
-
-    /**
-     * Transfers the order of all apps. Disabled apps are part of the order too (and listed in disabled),
-     * so they keep their place on the device and apps.setEnabled() switches them on at the right position.
-     * The device switches on every app which is not listed in disabled - so always send all disabled apps.
-     */
-    private async sendAppOrder(): Promise<void> {
-        await this.apiClient!.apps.setOrder({
-            order: this.getAppsSortedBySlot().map(a => a.getName()),
-            disabled: this.apps.filter(a => !a.enabled()).map(a => a.getName()),
-        });
-    }
-
-    private async updateAllIndicatorsByStates(): Promise<void> {
-        const errors: Array<string> = [];
-
-        for (const i of [1, 2, 3] as const) {
-            try {
-                await this.updateIndicatorByStates(i);
-            } catch (error) {
-                errors.push(`indicator ${i}: ${this.errorToString(error)}`);
-            }
-        }
-
-        if (errors.length > 0) {
-            throw new Error(errors.join(', '));
-        }
-    }
-
-    private async updateIndicatorByStates(index: 1 | 2 | 3): Promise<OkResponse> {
-        this.log.debug(`Updating indicator with index ${index}`);
-
-        const indicatorStates = await this.getStatesAsync(`indicator.${index}.*`);
-        const indicatorValues: { [key: string]: ioBroker.StateValue } = Object.entries(indicatorStates).reduce(
-            (acc, [objId, state]) => ({
-                ...acc,
-                [this.removeNamespace(objId)]: state.val,
-            }),
-            {},
-        );
-
-        if (indicatorValues[`indicator.${index}.active`]) {
-            const indicator: IndicatorUpdate = {
-                color: indicatorValues[`indicator.${index}.color`] as string,
-            };
-
-            if (indicator.color !== '0') {
-                const blink = indicatorValues[`indicator.${index}.blink`] as number;
-                if (blink > 0) {
-                    indicator.blinkMs = blink;
-                } else {
-                    const fade = indicatorValues[`indicator.${index}.fade`] as number;
-                    indicator.fadeMs = fade;
-                }
-            }
-
-            return this.apiClient!.indicators.set(index, indicator);
-        }
-
-        return this.apiClient!.indicators.clear(index);
-    }
-
-    private async updateMoodlightByStates(): Promise<OkResponse> {
-        this.log.debug(`Updating moodlight`);
-
-        const moodlightStates = await this.getStatesAsync('display.moodlight.*');
-        const moodlightValues: { [key: string]: ioBroker.StateValue } = Object.entries(moodlightStates).reduce(
-            (acc, [objId, state]) => ({
-                ...acc,
-                [this.removeNamespace(objId)]: state.val,
-            }),
-            {},
-        );
-
-        if (moodlightValues['display.moodlight.active']) {
-            const moodlight: MoodlightOptions = {
-                brightness: moodlightValues['display.moodlight.brightness'] as number,
-                color: String(moodlightValues['display.moodlight.color']).toUpperCase(),
-            };
-
-            return this.apiClient!.display.setMoodlight(moodlight);
-        }
-
-        return this.apiClient!.display.disableMoodlight();
-    }
-
     private errorToString(error: unknown): string {
         return error instanceof Error ? error.message : String(error);
     }
 
-    private logRequestError(error: unknown): void {
-        if (error instanceof AwtrixApiError) {
-            if (error.isUnauthorized) {
-                this.log.warn(
-                    'Unable to perform request. Looks like the device is protected with username / password. Check instance configuration!',
-                );
-            } else {
-                this.log.warn(`received error response: ${error.message}`);
-            }
-        } else if (error instanceof AwtrixConnectionError) {
-            // avoid spamming of the same error when stuck in a reconnection loop
-            const connectionError = error.code ?? error.kind;
-            if (connectionError === this.lastConnectionError) {
-                this.log.debug(error.message);
-            } else {
-                this.log.info(`error ${connectionError}: ${error.message}`);
-                this.lastConnectionError = connectionError;
-            }
-        } else {
-            this.log.error(this.errorToString(error));
-        }
-    }
-
-    public removeNamespace(id: string): string {
-        const re = new RegExp(`${this.namespace}*\\.`, 'g');
-        return id.replace(re, '');
-    }
-
     private async onUnload(callback: () => void): Promise<void> {
         try {
-            // Just try to remove apps if the device is reachable (avoids timeouts for each app)
-            const removeFromDevice = this.apiConnected;
-            if (!removeFromDevice && this.config.removeAppsOnStop) {
-                this.log.info('[onUnload] Device is not reachable - unable to remove apps');
-            }
+            await Promise.allSettled([...this.devices.values()].map(device => device.unload()));
+            this.devices.clear();
 
-            // Parallel - the instance has limited time to stop
-            await Promise.allSettled(this.apps.map(app => app.unloadAsync(removeFromDevice)));
-            this.apps = [];
-
-            await this.setApiConnected(false);
-
-            if (this.refreshStateTimeout) {
-                this.log.debug('clearing refresh state timeout');
-                this.clearTimeout(this.refreshStateTimeout);
-            }
-
-            if (this.downloadScreenContentInterval) {
-                this.clearInterval(this.downloadScreenContentInterval);
-                this.downloadScreenContentInterval = undefined;
-            }
-
-            if (this.appOrderSyncTimeout) {
-                this.clearTimeout(this.appOrderSyncTimeout);
-                this.appOrderSyncTimeout = undefined;
-            }
-
-            this.radio?.unload();
-            this.mp3?.unload();
-            this.melody?.unload();
-
-            callback();
-        } catch (e) {
+            await this.setState('info.connection', { val: false, ack: true });
+        } catch {
+            // the instance has to stop anyway
+        } finally {
             callback();
         }
     }

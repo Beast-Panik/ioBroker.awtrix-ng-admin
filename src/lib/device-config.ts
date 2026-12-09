@@ -1,0 +1,235 @@
+import type { DiscoveredDevice } from './discovery';
+import { normalizeDeviceId } from './discovery';
+
+/** One configured device (row of the table "devices" in the instance configuration) */
+export type DeviceConfig = {
+    enabled: boolean;
+    /** Name of the folder below the instance, e.g. "kitchen" -> awtrix-ng-base.0.kitchen.*/
+    name: string;
+    host: string;
+    port: number;
+    /** uid (Wi-Fi MAC) of the device - used to find it again after its address has changed */
+    deviceId: string;
+};
+
+/** Same rule as the validator of the table in admin/jsonConfig.json */
+export const DEVICE_NAME_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
+
+/** Names used by objects directly below the instance */
+export const RESERVED_DEVICE_NAMES: ReadonlyArray<string> = ['info', 'apps'];
+
+const DEFAULT_PORT = 80;
+
+/**
+ * Checks the name of a device (folder below the instance)
+ *
+ * @param name - name of the device
+ * @returns error message or null (valid)
+ */
+export function checkDeviceName(name: unknown): string | null {
+    if (typeof name !== 'string' || !name) {
+        return 'name is missing';
+    }
+    if (!DEVICE_NAME_PATTERN.test(name)) {
+        return `name "${name}" is invalid (allowed: A-Z, a-z, 0-9, _ and -, max. 32 characters)`;
+    }
+    if (RESERVED_DEVICE_NAMES.includes(name.toLowerCase())) {
+        return `name "${name}" is reserved`;
+    }
+    return null;
+}
+
+/**
+ * Normalizes the device table of the instance configuration. Rows with an invalid or duplicate name
+ * (case is ignored) are skipped and reported.
+ *
+ * @param rows - native.devices
+ */
+export function validateDevices(rows: unknown): { devices: DeviceConfig[]; errors: string[] } {
+    const devices: DeviceConfig[] = [];
+    const errors: string[] = [];
+    const names = new Set<string>();
+
+    for (const [index, row] of (Array.isArray(rows) ? rows : []).entries()) {
+        if (!row || typeof row !== 'object') {
+            continue;
+        }
+        const entry = row as Record<string, unknown>;
+        const name = typeof entry.name === 'string' ? entry.name.trim() : '';
+
+        const nameError = checkDeviceName(name);
+        if (nameError) {
+            errors.push(`device ${index + 1}: ${nameError}`);
+            continue;
+        }
+        if (names.has(name.toLowerCase())) {
+            errors.push(`device ${index + 1}: name "${name}" is used more than once`);
+            continue;
+        }
+        names.add(name.toLowerCase());
+
+        const port = Number(entry.port);
+        devices.push({
+            enabled: entry.enabled !== false,
+            name,
+            host: typeof entry.host === 'string' ? entry.host.trim() : '',
+            port: Number.isInteger(port) && port > 0 && port < 65536 ? port : DEFAULT_PORT,
+            deviceId: typeof entry.deviceId === 'string' ? entry.deviceId.trim() : '',
+        });
+    }
+
+    return { devices, errors };
+}
+
+/**
+ * Suggests a free name for a device found in the network, e.g. "awtrixng-77b961"
+ *
+ * @param device - found device (name from mDNS / hostname)
+ * @param taken - names which are already used
+ */
+export function suggestDeviceName(device: Pick<DiscoveredDevice, 'name' | 'id'>, taken: Iterable<string>): string {
+    const used = new Set([...taken].map(n => n.toLowerCase()));
+
+    let base = String(device.name || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, '_')
+        .replace(/_{2,}/g, '_')
+        .replace(/^[_-]+|[_-]+$/g, '');
+    if (!base) {
+        base = device.id ? `clock_${device.id.slice(-6)}` : 'clock';
+    }
+    if (RESERVED_DEVICE_NAMES.includes(base)) {
+        base = `clock_${base}`;
+    }
+    base = base.slice(0, 32);
+
+    let name = base;
+    for (let i = 2; used.has(name.toLowerCase()); i++) {
+        const suffix = `_${i}`;
+        name = `${base.slice(0, 32 - suffix.length)}${suffix}`;
+    }
+
+    return name;
+}
+
+/**
+ * Adds devices found in the network to the device table. A device is known if its uid or its address
+ * (host and port) is already in the table. Known devices get the uid (if missing) and a changed address
+ * (if found by uid).
+ *
+ * @param rows - current table (may contain unsaved changes of the admin)
+ * @param found - result of the search
+ */
+export function mergeDiscoveredDevices(
+    rows: unknown,
+    found: ReadonlyArray<DiscoveredDevice>,
+): { devices: DeviceConfig[]; added: string[]; updated: string[] } {
+    // keep all rows (also invalid ones - the admin shows the error), just fill in defaults
+    const devices: DeviceConfig[] = (Array.isArray(rows) ? rows : [])
+        .filter(row => row && typeof row === 'object')
+        .map(row => {
+            const entry = row as Record<string, unknown>;
+            const port = Number(entry.port);
+            return {
+                ...entry,
+                enabled: entry.enabled !== false,
+                name: typeof entry.name === 'string' ? entry.name : '',
+                host: typeof entry.host === 'string' ? entry.host : '',
+                port: Number.isInteger(port) && port > 0 ? port : DEFAULT_PORT,
+                deviceId: typeof entry.deviceId === 'string' ? entry.deviceId : '',
+            };
+        });
+
+    const added: string[] = [];
+    const updated: string[] = [];
+
+    for (const device of found) {
+        const byId = device.id ? devices.find(d => normalizeDeviceId(d.deviceId) === device.id) : undefined;
+        const byAddress = devices.find(d => d.host === device.host && d.port === device.port);
+
+        if (byId) {
+            if (byId.host !== device.host || byId.port !== device.port) {
+                byId.host = device.host;
+                byId.port = device.port;
+                updated.push(byId.name || device.name);
+            }
+        } else if (byAddress) {
+            if (device.id && !normalizeDeviceId(byAddress.deviceId)) {
+                byAddress.deviceId = device.id;
+                updated.push(byAddress.name || device.name);
+            }
+        } else {
+            const name = suggestDeviceName(
+                device,
+                devices.map(d => d.name),
+            );
+            devices.push({ enabled: true, name, host: device.host, port: device.port, deviceId: device.id });
+            added.push(name);
+        }
+    }
+
+    return { devices, added, updated };
+}
+
+/**
+ * Resolves the optional parameter "device" of a message (name, comma separated names or a list of names)
+ *
+ * @param selector - parameter "device" (empty = all enabled devices)
+ * @param devices - configured devices
+ */
+export function resolveTargetDevices(
+    selector: unknown,
+    devices: ReadonlyArray<Pick<DeviceConfig, 'name' | 'enabled'>>,
+): { targets: string[]; error: string | null } {
+    let names: string[];
+
+    if (selector === undefined || selector === null || selector === '') {
+        names = [];
+    } else if (typeof selector === 'string') {
+        names = selector.split(',');
+    } else if (Array.isArray(selector) && selector.every(n => typeof n === 'string')) {
+        names = selector;
+    } else {
+        return { targets: [], error: 'Parameter "device" must be a name or a list of names' };
+    }
+
+    names = [...new Set(names.map(n => n.trim()).filter(Boolean))];
+
+    if (names.length === 0) {
+        const targets = devices.filter(d => d.enabled).map(d => d.name);
+        return { targets, error: targets.length === 0 ? 'No enabled device configured' : null };
+    }
+
+    const unknown = names.filter(n => !devices.some(d => d.name === n));
+    if (unknown.length > 0) {
+        return {
+            targets: [],
+            error: `Unknown device: ${unknown.join(', ')} (configured: ${devices.map(d => d.name).join(', ') || '-'})`,
+        };
+    }
+
+    const disabled = names.filter(n => devices.some(d => d.name === n && !d.enabled));
+    if (disabled.length > 0) {
+        return { targets: [], error: `Device is disabled: ${disabled.join(', ')}` };
+    }
+
+    return { targets: names, error: null };
+}
+
+/**
+ * An app of the instance configuration is shown on the device if its list of devices is empty or contains the device
+ *
+ * @param app - row of customApps, historyApps or expertApps
+ * @param app.devices - names of the devices (empty = all)
+ * @param deviceName - name of the device
+ */
+export function appMatchesDevice(app: { devices?: unknown }, deviceName: string): boolean {
+    // a single name (configuration edited by hand) is accepted as well
+    const names = (
+        typeof app.devices === 'string' ? app.devices.split(',') : Array.isArray(app.devices) ? app.devices : []
+    )
+        .map(name => String(name).trim())
+        .filter(Boolean);
+
+    return names.length === 0 || names.includes(deviceName);
+}

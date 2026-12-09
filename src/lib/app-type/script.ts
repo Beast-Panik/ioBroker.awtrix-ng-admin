@@ -1,12 +1,12 @@
-import type { AwtrixNg } from '../../awtrix-ng';
+import type { AwtrixDevice } from '../device';
 import type { AwtrixClient } from 'awtrix-ng-api';
 import { AppType as AbstractAppType } from './abstract';
 
 // eslint-disable-next-line @typescript-eslint/no-namespace
 export namespace AppType {
     export class Script extends AbstractAppType.AbstractApp {
-        public constructor(apiClient: AwtrixClient, adapter: AwtrixNg, name: string) {
-            super(apiClient, adapter, name);
+        public constructor(apiClient: AwtrixClient, device: AwtrixDevice, name: string) {
+            super(apiClient, device, name);
         }
 
         public override getDescription(): string {

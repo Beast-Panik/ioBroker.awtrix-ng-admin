@@ -1,6 +1,6 @@
-![Logo](../../admin/awtrix-ng.png)
+![Logo](../../admin/awtrix-ng-base.png)
 
-# ioBroker.awtrix-ng
+# ioBroker.awtrix-ng-base
 
 ## Requirements
 
@@ -9,26 +9,59 @@
 - Admin Adapter 7.8.23 (or later)
 - _Awtrix NG_ device with firmware _1.3.0_ (or later) - e.g. Ulanzi TC001, Ulanzi TC002
 
+This adapter is an independent further development of [ioBroker.awtrix-ng](https://github.com/klein0r/ioBroker.awtrix-ng) (Matthias Kleine). **One instance controls all devices** - each device gets its own folder with its states.
+
 ## Getting started
 
 1. Flash the firmware on your device and add it to your WiFi network - see [documentation](https://blueforcer.github.io/awtrix-ng/getting-started/flashing/)
-2. Install the awtrix-ng adapter in ioBroker (and add a new instance)
-3. Open the instance configuration and select your device in **Devices found in the network** - or enter the IP address of the device in your local network (and the port, if you changed it on the device - default is 80)
+2. Install the adapter awtrix-ng-base in ioBroker and add an instance (one instance is enough for all devices)
+3. Open the instance configuration, tab **Devices**, and click **Add devices found in the network** - or enter your devices in the table (IP address and port, default is 80)
+4. Give each device a name (e.g. `kitchen`) and save the configuration
 
-The adapter automatically checks for firmware updates at startup. A manual check can be triggered with `device.firmware.checkUpdate`. The result is shown in `device.firmware.available`, and the latest version in `device.firmware.latestVersion`. `device.firmware.status` reports check/install progress and errors. Use `device.firmware.install` to download, verify, and install an available update. The device will reboot afterwards.
+The adapter automatically checks for firmware updates of each device at startup. A manual check can be triggered with `<device>.device.firmware.checkUpdate`. The result is shown in `<device>.device.firmware.available`, and the latest version in `<device>.device.firmware.latestVersion`. `<device>.device.firmware.status` reports check/install progress and errors. Use `<device>.device.firmware.install` to download, verify, and install an available update. The device will reboot afterwards.
 
-## Find devices in the network
+## Devices
 
-The instance searches Awtrix NG devices in the local network when the instance configuration is opened (the instance has to run). It uses both ways the firmware offers:
+The devices are listed in the table of the tab **Devices** of the instance configuration:
+
+| Column | Meaning |
+|--------|---------|
+| Active | Disabled devices keep their folder, but are not contacted |
+| Name | Name of the folder: letters, digits, `_` and `-`, max. 32 characters, unique. `info` and `apps` are reserved |
+| IP / Hostname, Port | Address of the device in the local network |
+| Device ID (MAC) | uid / Wi-Fi MAC of the device - used to find the device again after its IP address has changed |
+
+Username, password and HTTP timeout (tab Options) apply to all devices.
+
+If a device is renamed or removed from the table, the instance deletes its old folder on the next start.
+
+### States
+
+```
+awtrix-ng-base.0.info.connection         true if at least one device is connected
+awtrix-ng-base.0.apps.<expert app>       inputs of expert apps (shared by all devices)
+awtrix-ng-base.0.<device>.info.connection
+awtrix-ng-base.0.<device>.settings.*     settings of the device
+awtrix-ng-base.0.<device>.display.*      display, brightness, mood light, screen content
+awtrix-ng-base.0.<device>.device.*       device, firmware, reboot, sleep
+awtrix-ng-base.0.<device>.indicator.*    the three indicator LEDs
+awtrix-ng-base.0.<device>.apps.*         apps of the device (order, enabled, bring to front)
+awtrix-ng-base.0.<device>.audio.*        radio, MP3 files, melodies (if supported by the device)
+awtrix-ng-base.0.<device>.meta.*, .sensor.*, .notification.dismiss
+```
+
+### Find devices in the network
+
+The button **Add devices found in the network** searches Awtrix NG devices in the local network (the instance has to run). It uses both ways the firmware offers:
 
 - **mDNS** (service `_awtrixng._tcp`): also works across subnets if the router forwards mDNS
 - **UDP broadcast** (`FIND_AWTRIXNG` to port 4210, answer to port 4211): only within the same subnet, for networks without mDNS
 
-Each device found is checked with `GET /api/v1/device`. The list shows name, address, board, firmware version and which instance already uses the device. Selecting a device fills in address, port and **device ID** (uid / Wi-Fi MAC).
+Each device found is checked with `GET /api/v1/device`. Devices which are not in the table yet (same device ID or same address) are added with a name from their hostname (e.g. `awtrixng-77b961`) - you can change the name afterwards. For known devices, a changed address or a missing device ID is filled in. Save the configuration afterwards.
 
-With a device ID, the instance checks that it talks to the right device: if another device answers at the configured address, or no device answers at all, it searches the device in the network (at most every 5 minutes). If the device has a new IP address, it is saved in the instance configuration and the instance restarts. Leave the device ID empty to switch this off.
+With a device ID, the instance checks that it talks to the right device: if another device answers at the configured address, or no device answers at all, it searches the device in the network (at most every 5 minutes). If the device has a new IP address, it is saved in the table and the instance restarts. Leave the device ID empty to switch this off for the device. If the table contains just a device ID without address, the instance searches the device on startup.
 
-In scripts: `sendTo('awtrix-ng.0', 'discover', { timeoutMs: 3000 }, result => ...)` answers `{ error: null, devices: [...] }`.
+In scripts: `sendTo('awtrix-ng-base.0', 'discover', { timeoutMs: 3000 }, result => ...)` answers `{ error: null, devices: [...] }`, `sendTo('awtrix-ng-base.0', 'getDevices', {}, list => ...)` the names of the configured devices.
 
 ## FAQ
 
@@ -48,27 +81,21 @@ All states (of common.type `number`) are formatted in custom apps as configured 
 
 **Is it possible to protect web ui of the device?**
 
-Yes, access can be protected with a user name and a password on the device. These credentials must then also be entered in the instance configuration.
+Yes, access can be protected with a user name and a password on the device. These credentials must then also be entered in the instance configuration. They apply to all devices of the instance - so use the same credentials on all devices.
 
 **How does the hold option in notifications work?**
 
-When sending a notification with `hold: true`, the text will stay on the display until the notification will be confirmed. This can either happen with a press on the middle button of the device, or by setting the state `notification.dismiss` to `true`.
+When sending a notification with `hold: true`, the text will stay on the display until the notification will be confirmed. This can either happen with a press on the middle button of the device, or by setting the state `<device>.notification.dismiss` to `true`.
 
 **Some state changes are not displayed immediately.**
 
 If your states changes very often (like every second), some changes will be ignored to prevent frequent requests to the device. Each app has a global "block time" which is configurable in the instance configuration. The default block time is 3 seconds. It is not recommended to set a lower value than 3.
 
-## Same apps on multiple devices
+## Apps on several devices
 
-If you have multiple awtrix-ng devices, **it is required to create a new instance for each device.** But it is possible to copy all app settings of another instance if you want to display the same information on all devices. Just select the other instance in the app configuration tab.
+Custom apps, history apps and expert apps are created **once** in the instance configuration. In the column **Devices** of each app you choose the devices which show it - empty means: all devices. The selection needs a running instance.
 
-Example:
-
-1. Configure all apps in instance `awtrix-ng.0`
-2. Create a new instance for the second device (`awtrix-ng.1`)
-3. Choose `awtrix-ng.0` in the instance configuration of `awtrix-ng.1` to use the same apps on the second device
-
-The visibility of custom apps and contents of expert apps are also applied to other devices (when app settings are copied). In the example above the apps of `awtrix-ng.1` will be hidden automatically if the visibility state of an app in instance `awtrix-ng.0` changes.
+Each device has its own states for each of its apps (`<device>.apps.<name>.enabled`, `.slot`, `.activate`, ...): order and visibility can be set per device.
 
 ## Blockly and JavaScript
 
@@ -77,15 +104,24 @@ The visibility of custom apps and contents of expert apps are also applied to ot
 - send one time notifications (with text, sound, icon, ...)
 - play a custom sound
 
+The parameter `device` selects the devices: a name (`'kitchen'`), several names separated by commas (`'kitchen,hall'`) or a list (`['kitchen', 'hall']`). Without `device` the message goes to all enabled devices.
+
+The answer is `{ error, data, results }`:
+
+- `error` is `null` if all devices succeeded - otherwise e.g. `"hall: API is not connected (device offline ?)"`. Nothing is sent if a name is unknown.
+- `results` contains the answer of each device: `{ kitchen: { error: null, data: {...} }, hall: {...} }`
+- `data` is the answer of the device if exactly one device was addressed
+
 ### Notifications
 
-Send a "one time" notification to your device:
+Send a "one time" notification to the device `kitchen`:
 
 ```javascript
 sendTo(
-    'awtrix-ng.0',
+    'awtrix-ng-base.0',
     'notification',
     {
+        device: 'kitchen', // optional - without device: all devices
         text: 'haus:automation',
         textColor: '#E2671F', // optional
         icon: '37620', // optional
@@ -105,16 +141,16 @@ sendTo(
 
 The message object supports all available options of the firmware. See [documentation](https://blueforcer.github.io/awtrix-ng/reference/payload/) for details.
 
-*You can also use a Blockly block to send a notification (doesn't provide all available options).*
+*You can also use a Blockly block to send a notification (doesn't provide all available options). The field "Device" takes the name of the device - empty means all devices.*
 
 ### Sounds
 
 Sounds are MP3 files or melodies (RTTTL) stored on the device (maintained in the web interface of the device). They are played by their name - without file extension.
 
-To play a (previously created) sound with the name `example`:
+To play a (previously created) sound with the name `example` on all devices:
 
 ```javascript
-sendTo('awtrix-ng.0', 'audio', { file: 'example' }, (res) => {
+sendTo('awtrix-ng-base.0', 'audio', { file: 'example' }, (res) => {
     if (res && res.error) {
         console.error(res.error);
     }
@@ -125,49 +161,51 @@ The message object supports all available options of the firmware. See [document
 
 *You can also use a Blockly block to play a sound.*
 
-To play a custom ringtone:
+To play a custom ringtone on the device `hall` only:
 
 ```javascript
-sendTo('awtrix-ng.0', 'audio', { rtttl: 'beep:d=4,o=5,b=120:c,e,g' }, (res) => {
+sendTo('awtrix-ng-base.0', 'audio', { device: 'hall', rtttl: 'beep:d=4,o=5,b=120:c,e,g' }, (res) => {
     if (res && res.error) {
         console.error(res.error);
     }
 });
 ```
 
+A name or a list of alternatives for selected devices: `{ device: 'kitchen', sound: ['gong', { rtttl: '...' }] }`.
+
 ### Help for scripts and AI agents
 
-`sendTo('awtrix-ng.0', 'help', {})` answers `{ help, commands }`: a description of all messages and states for AI agents (e.g. pi-agent) and script authors, and the list of all commands with `write` (`true` if the command has an effect on the device). This also works while the device is offline.
+`sendTo('awtrix-ng-base.0', 'help', {})` answers `{ help, commands }`: a description of all messages and states for AI agents (e.g. pi-agent) and script authors, and the list of all commands with `write` (`true` if the command has an effect on the device). This also works while all devices are offline.
 
 ## Radio
 
-Devices with internet radio (e.g. Ulanzi TC002) get the channel `audio.radio`. The feature is detected automatically (capabilities of the device) - on devices without radio (e.g. TC001), these objects are not created.
+Devices with internet radio (e.g. Ulanzi TC002) get the channel `<device>.audio.radio`. The feature is detected automatically (capabilities of the device) - on devices without radio (e.g. TC001), these objects are not created.
 
-- `audio.radio.<station>.playing` - `true` plays the station, `false` stops it (if this station is playing). The state also shows if the station is currently playing.
-- `audio.radio.<station>.url` - stream URL of the station (read only)
-- `audio.radio.playing` / `audio.radio.station` / `audio.radio.title` - current playback state (read only)
-- `audio.radio.stop` - stops the radio
+- `<device>.audio.radio.<station>.playing` - `true` plays the station, `false` stops it (if this station is playing). The state also shows if the station is currently playing.
+- `<device>.audio.radio.<station>.url` - stream URL of the station (read only)
+- `<device>.audio.radio.playing` / `<device>.audio.radio.station` / `<device>.audio.radio.title` - current playback state (read only)
+- `<device>.audio.radio.stop` - stops the radio
 
 The stations are maintained in the web interface of the device. The objects are created and deleted automatically when stations are added or removed there (checked every 60 seconds). Stations cannot be added or removed in ioBroker.
 
 ## MP3 files
 
-Devices which can play MP3 files (e.g. Ulanzi TC002) get the channel `audio.mp3`. The feature is detected automatically (capabilities of the device).
+Devices which can play MP3 files (e.g. Ulanzi TC002) get the channel `<device>.audio.mp3`. The feature is detected automatically (capabilities of the device).
 
-- `audio.mp3.<file>.playing` - `true` plays the file, `false` stops it (if this file is playing). The state also shows if the file is currently playing.
-- `audio.mp3.<file>.size` - file size in bytes (read only)
-- `audio.mp3.playing` / `audio.mp3.file` - current playback state (read only)
-- `audio.mp3.stop` - stops the playback
+- `<device>.audio.mp3.<file>.playing` - `true` plays the file, `false` stops it (if this file is playing). The state also shows if the file is currently playing.
+- `<device>.audio.mp3.<file>.size` - file size in bytes (read only)
+- `<device>.audio.mp3.playing` / `<device>.audio.mp3.file` - current playback state (read only)
+- `<device>.audio.mp3.stop` - stops the playback
 
 The files are uploaded and deleted in the web interface of the device. The objects are created and deleted automatically (checked every 60 seconds). Sounds of scripts are not listed.
 
 ## Melodies
 
-Devices with a buzzer get the channel `audio.melody` with all melodies (RTTTL) stored on the device.
+Devices with a buzzer get the channel `<device>.audio.melody` with all melodies (RTTTL) stored on the device.
 
-- `audio.melody.<melody>.play` - plays the melody
-- `audio.melody.<melody>.rtttl` / `audio.melody.<melody>.duration` - RTTTL and duration in ms (read only)
-- `audio.melody.stop` - stops the playback
+- `<device>.audio.melody.<melody>.play` - plays the melody
+- `<device>.audio.melody.<melody>.rtttl` / `<device>.audio.melody.<melody>.duration` - RTTTL and duration in ms (read only)
+- `<device>.audio.melody.stop` - stops the playback
 
 The device does not report if a melody is playing - that's why there is a button `play` instead of a switch `playing`. The melodies are maintained in the web interface of the device (invalid melodies are not listed). The objects are created and deleted automatically (checked every 60 seconds).
 
@@ -179,15 +217,15 @@ The device does not report if a melody is playing - that's why there is a button
 
 The following names are used by internal apps or the device and cannot be used: `Time`, `Date`, `Temperature`, `Humidity`, `Battery`, `Status`, `active`, `next`, `prev`, `previous`, `order`.
 
-Each app has the following states:
+Each app has the following states on each device which shows it:
 
-- `apps.<name>.enabled` - if set to `false`, the app is disabled on the device and will not be displayed anymore. This is useful, if a certain app should only be displayed during day time or in a given time range.
-- `apps.<name>.slot` - position of the app in the loop (0 = first app). To change the order, just set the new position of an app - all other apps are shifted automatically (like drag and drop). The positions of all apps are always numbered consecutively.
-- `apps.<name>.activate` - bring that app to front. This state has the role `button` and allows just the value `true` (other values will raise a warning)
-- `apps.<name>.present` - `true` if the app exists on the device (read only)
-- `apps.<name>.lastError` - last error message of the device when transferring or removing the app (read only)
+- `<device>.apps.<name>.enabled` - if set to `false`, the app is disabled on the device and will not be displayed anymore. This is useful, if a certain app should only be displayed during day time or in a given time range.
+- `<device>.apps.<name>.slot` - position of the app in the loop (0 = first app). To change the order, just set the new position of an app - all other apps are shifted automatically (like drag and drop). The positions of all apps are always numbered consecutively.
+- `<device>.apps.<name>.activate` - bring that app to front. This state has the role `button` and allows just the value `true` (other values will raise a warning)
+- `<device>.apps.<name>.present` - `true` if the app exists on the device (read only)
+- `<device>.apps.<name>.lastError` - last error message of the device when transferring or removing the app (read only)
 
-The order and the enabled state of the apps are managed by ioBroker. Changes made on the device (e.g. via web interface) are overwritten with the next synchronization. The order of the device is just used for new apps. Instances which use the settings of another instance follow the order of that instance.
+The order and the enabled state of the apps are managed by ioBroker. Changes made on the device (e.g. via web interface) are overwritten with the next synchronization. The order of the device is just used for new apps.
 
 If the option "Delete apps when instance is stopped" is enabled, custom and expert apps are transferred with a lifetime and are transferred again every 5 minutes. So these apps will also disappear from the device if the instance is not running anymore (e.g. after a crash).
 
@@ -218,10 +256,10 @@ TODO
 Expert apps allow to set all values manually and to implement your own logic by controlling all data via states. To create a new expert app
 
 - Go to expert options in instance settings
-- Create a new expert app by choosing a name (e.g. `test`)
+- Create a new expert app by choosing a name (e.g. `test`) and optionally the devices (empty = all)
 - Save and close the instance settings
 
-After that, all controllable states for the app name `test` will be created in `awtrix-ng.0.apps.test`. Just set values of `icon`, `text` and other states by using your own scripts and logic (e.g. JavaScript or Blockly).
+After that, all controllable states for the app name `test` will be created in `awtrix-ng-base.0.apps.test` - **once for all devices**. Just set values of `icon`, `text` and other states by using your own scripts and logic (e.g. JavaScript or Blockly). Each device the app is assigned to shows the new values. Visibility and position are set per device in `<device>.apps.test.*`.
 
 Example: [Weather app](weather-app.md) (current weather of ioBroker.openweathermap)
 

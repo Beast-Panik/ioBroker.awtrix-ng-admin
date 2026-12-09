@@ -1,5 +1,5 @@
 import type { AppInfo, AwtrixClient, ClassicAppPayload } from 'awtrix-ng-api';
-import type { AwtrixNg } from '../../../awtrix-ng';
+import type { AwtrixDevice } from '../../device';
 import type { CustomApp } from '../../adapter-config';
 import { AppType as UserAppType } from '../user';
 
@@ -19,8 +19,8 @@ export namespace AppType {
         private isBackgroundOnly: boolean;
         private cooldownTimeout: ioBroker.Timeout | undefined;
 
-        public constructor(apiClient: AwtrixClient, adapter: AwtrixNg, definition: CustomApp) {
-            super(apiClient, adapter, definition);
+        public constructor(apiClient: AwtrixClient, device: AwtrixDevice, definition: CustomApp) {
+            super(apiClient, device, definition);
 
             this.appDefinition = definition;
             this.objCache = undefined;
@@ -44,9 +44,9 @@ export namespace AppType {
                 if (this.appDefinition.objId && text.includes('%s')) {
                     try {
                         const objId = this.appDefinition.objId;
-                        const obj = await this.adapter.getForeignObjectAsync(objId);
+                        const obj = await this.device.getForeignObjectAsync(objId);
                         if (obj && obj.type === 'state') {
-                            const state = await this.adapter.getForeignStateAsync(objId);
+                            const state = await this.device.getForeignStateAsync(objId);
 
                             this.isStaticText = false;
                             this.objCache = {
@@ -58,51 +58,51 @@ export namespace AppType {
 
                             const supportedTypes = ['string', 'number', 'mixed'];
                             if (obj?.common.type && !supportedTypes.includes(obj.common.type)) {
-                                this.adapter.log.warn(
+                                this.device.log.warn(
                                     `[initCustomApp] Object of app "${this.appDefinition.name}" with objId "${objId}" has invalid type: ${obj.common.type} instead of ${supportedTypes.join(', ')}`,
                                 );
                             }
 
                             if (text.includes('%u') && !obj?.common?.unit) {
-                                this.adapter.log.warn(
+                                this.device.log.warn(
                                     `[initCustomApp] Object of app "${this.appDefinition.name}" (${objId}) has no unit - remove "%u" from text or define unit in object (common.unit)`,
                                 );
                             }
 
                             if (state && !state.ack) {
-                                this.adapter.log.info(
+                                this.device.log.info(
                                     `[initCustomApp] State value of app "${this.appDefinition.name}" (${objId}) is not acknowledged (ack: false) - waiting for new value`,
                                 );
                             }
 
-                            await this.adapter.subscribeForeignStatesAsync(objId);
-                            await this.adapter.subscribeForeignObjectsAsync(objId);
+                            await this.device.subscribeForeignStatesAsync(objId);
+                            await this.device.subscribeForeignObjectsAsync(objId);
 
-                            this.adapter.log.debug(
+                            this.device.log.debug(
                                 `[initCustomApp] Init app "${this.appDefinition.name}" (${obj.common.type}) with objId "${objId}" - subscribed to changes`,
                             );
                         } else {
-                            this.adapter.log.warn(
+                            this.device.log.warn(
                                 `[initCustomApp] App "${this.appDefinition.name}" was configured with invalid objId "${objId}": Invalid type ${obj?.type}`,
                             );
                         }
                     } catch (error) {
-                        this.adapter.log.error(
+                        this.device.log.error(
                             `[initCustomApp] Unable to get object information for app "${this.appDefinition.name}": ${error}`,
                         );
                     }
                 } else {
-                    this.adapter.log.debug(`[initCustomApp] Init app "${this.appDefinition.name}" with static text`);
+                    this.device.log.debug(`[initCustomApp] Init app "${this.appDefinition.name}" with static text`);
                     this.isStaticText = true;
                 }
             } else if (
                 (this.appDefinition.useBackgroundEffect && this.appDefinition.backgroundEffect) ||
                 (!this.appDefinition.useBackgroundEffect && this.appDefinition.backgroundColor)
             ) {
-                this.adapter.log.debug(`[initCustomApp] Init app "${this.appDefinition.name}" with background only`);
+                this.device.log.debug(`[initCustomApp] Init app "${this.appDefinition.name}" with background only`);
                 this.isBackgroundOnly = true;
             } else {
-                this.adapter.log.warn(
+                this.device.log.warn(
                     `[initCustomApp] App "${this.appDefinition.name}" has no text and no background - nothing to display`,
                 );
             }
@@ -158,7 +158,7 @@ export namespace AppType {
             // Thresholds
             if (typeof val === 'number') {
                 if (this.appDefinition.thresholdLtActive && val < this.appDefinition.thresholdLtValue) {
-                    this.adapter.log.debug(
+                    this.device.log.debug(
                         `[createAppRequestObj] LT < custom app "${this.appDefinition.name}" has a value (${val}) less than ${this.appDefinition.thresholdLtValue} - overriding values`,
                     );
 
@@ -176,7 +176,7 @@ export namespace AppType {
                         }
                     }
                 } else if (this.appDefinition.thresholdGtActive && val > this.appDefinition.thresholdGtValue) {
-                    this.adapter.log.debug(
+                    this.device.log.debug(
                         `[createAppRequestObj] GT > custom app "${this.appDefinition.name}" has a value (${val}) greater than ${this.appDefinition.thresholdGtValue} - overriding values`,
                     );
 
@@ -195,7 +195,7 @@ export namespace AppType {
                     }
                 }
             } else if (this.appDefinition.thresholdLtActive || this.appDefinition.thresholdGtActive) {
-                this.adapter.log.warn(
+                this.device.log.warn(
                     `[createAppRequestObj] Found enabled thresholds for custom app "${this.appDefinition.name}" - data type is invalid (${typeof val})`,
                 );
             }
@@ -210,7 +210,7 @@ export namespace AppType {
                 const text = String(this.appDefinition.text).trim();
 
                 if (this.objCache && !this.isStaticText) {
-                    this.adapter.log.debug(
+                    this.device.log.debug(
                         `[refreshCustomApp] Refreshing custom app "${this.appDefinition.name}" with icon "${this.appDefinition.icon}" and text "${this.appDefinition.text}"`,
                     );
 
@@ -232,7 +232,7 @@ export namespace AppType {
                                     const countDigits = valParts[0].length;
                                     let countDecimals = valParts[1].length || 3;
 
-                                    this.adapter.log.debug(
+                                    this.device.log.debug(
                                         `[refreshCustomApp] value of objId "${this.appDefinition.objId}" has ${countDigits} digits and ${countDecimals} decimals`,
                                     );
 
@@ -240,7 +240,7 @@ export namespace AppType {
                                         countDecimals = decimals; // limit
                                     }
 
-                                    const numFormat = this.adapter.config.numberFormat;
+                                    const numFormat = this.device.config.numberFormat;
 
                                     // Dynamic round
                                     if (this.appDefinition.dynamicRound) {
@@ -268,16 +268,16 @@ export namespace AppType {
                                     }
 
                                     if (numFormat === 'system') {
-                                        newVal = this.adapter.formatValue(realVal, countDecimals);
+                                        newVal = this.device.formatValue(realVal, countDecimals);
                                     } else if (['.,', ',.'].includes(numFormat)) {
-                                        newVal = this.adapter.formatValue(realVal, countDecimals, numFormat);
+                                        newVal = this.device.formatValue(realVal, countDecimals, numFormat);
                                     } else if (numFormat === '.') {
                                         newVal = realVal.toFixed(countDecimals);
                                     } else if (numFormat === ',') {
                                         newVal = realVal.toFixed(countDecimals).replace('.', ',');
                                     }
 
-                                    this.adapter.log.debug(
+                                    this.device.log.debug(
                                         `[refreshCustomApp] value (formatted) of objId "${this.appDefinition.objId}" from ${realVal} to ${newVal} (${countDecimals} decimals) with "${numFormat}"`,
                                     );
                                 }
@@ -299,18 +299,18 @@ export namespace AppType {
                             await this.removeApp('no state data');
                         }
                     } catch (error) {
-                        this.adapter.log.error(
+                        this.device.log.error(
                             `[refreshCustomApp] Unable to refresh app "${this.appDefinition.name}": ${error}`,
                         );
                     }
                 } else if (this.isStaticText) {
                     // App with static text (no %s specified)
-                    this.adapter.log.debug(
+                    this.device.log.debug(
                         `[refreshCustomApp] Creating app "${this.appDefinition.name}" with icon "${this.appDefinition.icon}" and static text "${this.appDefinition.text}"`,
                     );
 
                     if (this.appDefinition.objId) {
-                        this.adapter.log.warn(
+                        this.device.log.warn(
                             `[refreshCustomApp] App "${this.appDefinition.name}" was defined with objId "${this.appDefinition.objId}" but "%s" is not used in the text - state changes will be ignored`,
                         );
                     }
@@ -346,7 +346,7 @@ export namespace AppType {
                     if (state.ack) {
                         // Just refresh if value has changed
                         if (state.val !== this.objCache.val) {
-                            this.adapter.log.debug(
+                            this.device.log.debug(
                                 `[onStateChange] "${this.appDefinition.name}" received state change of objId "${id}" from ${this.objCache.val} to ${state.val} (ts: ${state.ts})`,
                             );
 
@@ -357,15 +357,15 @@ export namespace AppType {
                                 this.clearCooldownTimeout();
                                 await this.refresh();
                             } else {
-                                this.adapter.log.debug(
+                                this.device.log.debug(
                                     `[onStateChange] "${this.appDefinition.name}" ignoring customApps state change of objId "${id}" to ${state.val} - refreshes too fast (within ${
                                         this.ignoreNewValueForAppInTimeRange
-                                    } seconds) - Last update: ${this.adapter.formatDate(this.objCache.ts, 'YYYY-MM-DD hh:mm:ss.sss')}`,
+                                    } seconds) - Last update: ${this.device.formatDate(this.objCache.ts, 'YYYY-MM-DD hh:mm:ss.sss')}`,
                                 );
 
                                 // Set this value as the new value if no new value arrives
                                 this.clearCooldownTimeout();
-                                this.cooldownTimeout = this.adapter.setTimeout(
+                                this.cooldownTimeout = this.device.setTimeout(
                                     async () => {
                                         this.cooldownTimeout = undefined;
 
@@ -382,7 +382,7 @@ export namespace AppType {
                             }
                         }
                     } else {
-                        this.adapter.log.debug(
+                        this.device.log.debug(
                             `[onStateChange] "${this.appDefinition.name}" ignoring state change of "${id}" to ${state.val} - ack is false`,
                         );
                     }
@@ -407,15 +407,15 @@ export namespace AppType {
 
         private clearCooldownTimeout(): void {
             if (this.cooldownTimeout) {
-                this.adapter.clearTimeout(this.cooldownTimeout);
+                this.device.clearTimeout(this.cooldownTimeout);
                 this.cooldownTimeout = undefined;
             }
         }
 
         public override async unloadAsync(removeFromDevice: boolean): Promise<void> {
             if (this.cooldownTimeout) {
-                this.adapter.log.debug(`clearing custom app cooldown timeout for "${this.getName()}"`);
-                this.adapter.clearTimeout(this.cooldownTimeout);
+                this.device.log.debug(`clearing custom app cooldown timeout for "${this.getName()}"`);
+                this.device.clearTimeout(this.cooldownTimeout);
                 this.cooldownTimeout = undefined;
             }
 

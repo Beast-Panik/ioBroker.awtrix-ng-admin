@@ -1,5 +1,5 @@
 import type { AppInfo, AwtrixClient, ClassicAppPayload } from 'awtrix-ng-api';
-import type { AwtrixNg } from '../../../awtrix-ng';
+import type { AwtrixDevice } from '../../device';
 import type { HistoryApp } from '../../adapter-config';
 import { AppType as UserAppType } from '../user';
 
@@ -23,8 +23,8 @@ export namespace AppType {
         private isValidObjId: boolean;
         private refreshTimeout: ioBroker.Timeout | undefined;
 
-        public constructor(apiClient: AwtrixClient, adapter: AwtrixNg, definition: HistoryApp) {
-            super(apiClient, adapter, definition);
+        public constructor(apiClient: AwtrixClient, device: AwtrixDevice, definition: HistoryApp) {
+            super(apiClient, device, definition);
 
             this.appDefinition = definition;
             this.isValidSourceInstance = false;
@@ -52,25 +52,25 @@ export namespace AppType {
          * Warnings are just logged on init - later checks (on every refresh while invalid) log as debug.
          */
         private async validateSource(isInit: boolean): Promise<void> {
-            const logWarn = (msg: string): void => (isInit ? this.adapter.log.warn(msg) : this.adapter.log.debug(msg));
-            const logInfo = (msg: string): void => (isInit ? this.adapter.log.info(msg) : this.adapter.log.debug(msg));
+            const logWarn = (msg: string): void => (isInit ? this.device.log.warn(msg) : this.device.log.debug(msg));
+            const logInfo = (msg: string): void => (isInit ? this.device.log.info(msg) : this.device.log.debug(msg));
 
             this.isValidSourceInstance = false;
             this.isValidObjId = false;
 
             try {
                 if (this.appDefinition.sourceInstance) {
-                    const sourceInstanceObj = await this.adapter.getForeignObjectAsync(
+                    const sourceInstanceObj = await this.device.getForeignObjectAsync(
                         `system.adapter.${this.appDefinition.sourceInstance}`,
                     );
 
                     if (sourceInstanceObj && sourceInstanceObj.common?.getHistory) {
-                        const sourceInstanceAliveState = await this.adapter.getForeignStateAsync(
+                        const sourceInstanceAliveState = await this.device.getForeignStateAsync(
                             `system.adapter.${this.appDefinition.sourceInstance}.alive`,
                         );
 
                         if (sourceInstanceAliveState && sourceInstanceAliveState.val) {
-                            this.adapter.log.debug(
+                            this.device.log.debug(
                                 `[initHistoryApp] Found valid source instance for history data: ${this.appDefinition.sourceInstance}`,
                             );
 
@@ -88,12 +88,12 @@ export namespace AppType {
                 }
 
                 if (this.appDefinition.objId) {
-                    this.adapter.log.debug(
+                    this.device.log.debug(
                         `[initHistoryApp] getting history data for app "${this.appDefinition.name}" of "${this.appDefinition.objId}" from ${this.appDefinition.sourceInstance}`,
                     );
 
                     if (this.isValidSourceInstance) {
-                        const sourceObj = await this.adapter.getForeignObjectAsync(this.appDefinition.objId);
+                        const sourceObj = await this.device.getForeignObjectAsync(this.appDefinition.objId);
 
                         if (
                             sourceObj &&
@@ -115,7 +115,7 @@ export namespace AppType {
                     }
                 }
             } catch (error) {
-                this.adapter.log.error(
+                this.device.log.error(
                     `[initHistoryApp] Unable to get data for app "${this.appDefinition.name}" of "${this.appDefinition.objId}": ${error}`,
                 );
             }
@@ -136,23 +136,23 @@ export namespace AppType {
                     }
                 }
             } catch (error) {
-                this.adapter.log.warn(
+                this.device.log.warn(
                     `[refreshHistoryApp] Unable to refresh app "${this.appDefinition.name}": ${error}`,
                 );
             }
 
             // Always schedule the next refresh (even after errors)
-            this.adapter.log.debug(
-                `re-creating history apps timeout (${this.adapter.config.historyAppsRefreshInterval ?? 300} seconds)`,
+            this.device.log.debug(
+                `re-creating history apps timeout (${this.device.config.historyAppsRefreshInterval ?? 300} seconds)`,
             );
             this.refreshTimeout =
                 this.refreshTimeout ||
-                this.adapter.setTimeout(
+                this.device.setTimeout(
                     async () => {
                         this.refreshTimeout = undefined;
                         await this.refresh();
                     },
-                    this.adapter.config.historyAppsRefreshInterval * 1000 || 5 * 60 * 1000,
+                    this.device.config.historyAppsRefreshInterval * 1000 || 5 * 60 * 1000,
                 );
 
             return refreshed;
@@ -179,11 +179,11 @@ export namespace AppType {
                 options.aggregate = 'none';
             }
 
-            this.adapter.log.debug(
+            this.device.log.debug(
                 `[refreshHistoryApp] Getting history for app "${this.appDefinition.name}" of "${this.appDefinition.objId}" with options: ${JSON.stringify(options)}`,
             );
 
-            const historyData = await this.adapter.sendToAsync(
+            const historyData = await this.device.sendToAsync(
                 this.appDefinition.sourceInstance,
                 'getHistory',
                 {
@@ -199,7 +199,7 @@ export namespace AppType {
                 .map(state => Math.round(state.val as number))
                 .slice(itemCount * -1);
 
-            this.adapter.log.debug(
+            this.device.log.debug(
                 `[refreshHistoryApp] Data for app "${this.appDefinition.name}" of "${this.appDefinition.objId}": ${JSON.stringify(historyData)} - filtered: ${JSON.stringify(graphData)}`,
             );
 
@@ -229,7 +229,7 @@ export namespace AppType {
                         backgroundColor: this.appDefinition.backgroundColor || '#000000',
                         chartAutoscale: true,
                         icon: this.appDefinition.icon,
-                        lifetimeMs: (this.adapter.config.historyAppsRefreshInterval + 60) * 1000, // Remove app if there is no update in configured interval (+ buffer)
+                        lifetimeMs: (this.device.config.historyAppsRefreshInterval + 60) * 1000, // Remove app if there is no update in configured interval (+ buffer)
                         ...moreOptions,
                     },
                     'history data',
@@ -245,8 +245,8 @@ export namespace AppType {
 
         public override async unloadAsync(removeFromDevice: boolean): Promise<void> {
             if (this.refreshTimeout) {
-                this.adapter.log.debug(`clearing history app timeout for "${this.getName()}"`);
-                this.adapter.clearTimeout(this.refreshTimeout);
+                this.device.log.debug(`clearing history app timeout for "${this.getName()}"`);
+                this.device.clearTimeout(this.refreshTimeout);
                 this.refreshTimeout = undefined;
             }
 
