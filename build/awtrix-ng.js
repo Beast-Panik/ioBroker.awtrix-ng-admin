@@ -41,8 +41,10 @@ var import_history = require("./lib/app-type/user/history");
 var import_melody = require("./lib/audio/melody");
 var import_mp3 = require("./lib/audio/mp3");
 var import_radio = require("./lib/audio/radio");
+var import_discovery = require("./lib/discovery");
 var import_help = require("./lib/help");
 var import_screen = require("./lib/screen");
+const RELOCATE_INTERVAL_MS = 5 * 60 * 1e3;
 const DEFAULT_CAPABILITIES = {
   loaded: false,
   effects: [
@@ -112,6 +114,9 @@ class AwtrixNg extends utils.Adapter {
   downloadScreenContentInterval;
   firmwareUpdateBusy;
   firmwareUpdateCheckedOnStartup;
+  relocateBusy;
+  lastRelocateAttempt;
+  wrongDeviceWarned;
   apps;
   constructor(options = {}) {
     super({
@@ -139,6 +144,9 @@ class AwtrixNg extends utils.Adapter {
     this.downloadScreenContentInterval = void 0;
     this.firmwareUpdateBusy = false;
     this.firmwareUpdateCheckedOnStartup = false;
+    this.relocateBusy = false;
+    this.lastRelocateAttempt = 0;
+    this.wrongDeviceWarned = false;
     this.apps = [];
     this.on("ready", this.onReady.bind(this));
     this.on("stateChange", this.onStateChange.bind(this));
@@ -151,7 +159,12 @@ class AwtrixNg extends utils.Adapter {
     await this.deleteObsoleteSettingsObjects();
     await this.subscribeStatesAsync("*");
     if (!this.config.awtrixIp) {
-      this.log.error(`IP address not configured - please check instance configuration and restart`);
+      if ((0, import_discovery.normalizeDeviceId)(this.config.deviceId)) {
+        this.log.info(`IP address not configured - searching device ${this.config.deviceId} in the network`);
+        await this.relocateDevice("no IP address configured");
+      } else {
+        this.log.error(`IP address not configured - please check instance configuration and restart`);
+      }
       return;
     }
     try {
@@ -393,6 +406,25 @@ class AwtrixNg extends utils.Adapter {
       }
       return;
     }
+    if (obj.command === "discover") {
+      const options = obj.message && typeof obj.message === "object" ? obj.message : {};
+      this.discover(options).then((result) => {
+        if (obj.callback) {
+          this.sendTo(obj.from, obj.command, result, obj.callback);
+        }
+      }).catch((error) => {
+        this.log.warn(`[onMessage <discover>] Search failed: ${error}`);
+        if (obj.callback) {
+          this.sendTo(
+            obj.from,
+            obj.command,
+            options.format === "select" ? [] : { error: this.errorToString(error) },
+            obj.callback
+          );
+        }
+      });
+      return;
+    }
     if (obj && obj.message) {
       if (obj.command === "getBackgroundEffects") {
         this.sendTo(
@@ -507,6 +539,107 @@ class AwtrixNg extends utils.Adapter {
       }
     } else if (obj.callback) {
       this.sendTo(obj.from, obj.command, { error: "Invalid message" }, obj.callback);
+    }
+  }
+  /**
+   * Message "discover": searches Awtrix NG devices in the network.
+   * Answers {error: null, devices} - or with format "select" a list for selectSendTo in the instance settings,
+   * value "<uid>|<host>|<port>" (split by onChange of awtrixIp, awtrixPort and deviceId).
+   *
+   * @param options timeoutMs (1000 - 10000), format
+   */
+  async discover(options) {
+    var _a, _b, _c, _d;
+    const timeoutMs = Math.min(Math.max(Number(options.timeoutMs) || import_discovery.DEFAULT_DISCOVERY_TIMEOUT_MS, 1e3), 1e4);
+    const devices = await (0, import_discovery.discoverDevices)({
+      timeoutMs,
+      auth: this.config.userName ? { username: this.config.userName, password: this.config.userPassword } : void 0,
+      log: this.log
+    });
+    this.log.debug(`[discover] found ${devices.length} device(s): ${JSON.stringify(devices)}`);
+    if (options.format !== "select") {
+      return { error: null, devices };
+    }
+    const german = ((_b = (_a = await this.getForeignObjectAsync("system.config")) == null ? void 0 : _a.common) == null ? void 0 : _b.language) === "de";
+    const t = (en, de) => german ? de : en;
+    if (devices.length === 0) {
+      return [{ value: "", label: t("No device found", "Keine Uhr gefunden"), noTranslation: true }];
+    }
+    const usedBy = /* @__PURE__ */ new Map();
+    const instances = await this.getObjectViewAsync("system", "instance", {
+      startkey: `system.adapter.${this.name}.`,
+      endkey: `system.adapter.${this.name}.\u9999`
+    });
+    for (const row of instances.rows) {
+      const native = (_d = (_c = row.value) == null ? void 0 : _c.native) != null ? _d : {};
+      const instance = row.id.replace("system.adapter.", "");
+      if (native.deviceId) {
+        usedBy.set((0, import_discovery.normalizeDeviceId)(native.deviceId), instance);
+      }
+      if (native.awtrixIp) {
+        usedBy.set(`${native.awtrixIp}:${native.awtrixPort || 80}`, instance);
+      }
+    }
+    const boardNames = { tc002: "TC002", awtrixng: "ESP32", linux: "Linux" };
+    return devices.map((device) => {
+      const instance = device.id && usedBy.get(device.id) || usedBy.get(`${device.host}:${device.port}`);
+      const details = [
+        device.boardType ? boardNames[device.boardType] || device.boardType : void 0,
+        device.version ? `Firmware ${device.version}` : void 0,
+        device.id || void 0,
+        !device.reachable ? t("not reachable", "nicht erreichbar") : void 0,
+        device.authRequired ? t("username / password required", "Benutzername / Passwort n\xF6tig") : void 0,
+        instance === this.namespace ? t("this instance", "diese Instanz") : instance ? t(`used by ${instance}`, `verwendet von ${instance}`) : void 0
+      ].filter(Boolean);
+      return {
+        value: `${device.id}|${device.host}|${device.port}`,
+        label: `${device.name} (${device.host}${device.port !== 80 ? `:${device.port}` : ""})`,
+        description: details.join(" \xB7 "),
+        noTranslation: true
+      };
+    });
+  }
+  /**
+   * The configured device is not reachable (or another one answers at its address): search it by its uid
+   * (config deviceId) and save the new address in the instance configuration - the instance restarts with it.
+   *
+   * @param reason for the log
+   */
+  async relocateDevice(reason) {
+    const deviceId = (0, import_discovery.normalizeDeviceId)(this.config.deviceId);
+    if (!deviceId || this.relocateBusy || Date.now() - this.lastRelocateAttempt < RELOCATE_INTERVAL_MS) {
+      return;
+    }
+    this.relocateBusy = true;
+    this.lastRelocateAttempt = Date.now();
+    try {
+      this.log.debug(`[relocate] ${reason} - searching device ${deviceId} in the network`);
+      const devices = await (0, import_discovery.discoverDevices)({
+        auth: this.config.userName ? { username: this.config.userName, password: this.config.userPassword } : void 0,
+        log: this.log
+      });
+      const device = devices.find((d) => d.id === deviceId && d.reachable);
+      if (!device) {
+        this.log.debug(
+          `[relocate] device ${deviceId} not found (next search in ${RELOCATE_INTERVAL_MS / 6e4} min)`
+        );
+        return;
+      }
+      const port = this.config.awtrixPort || 80;
+      if (device.host === this.config.awtrixIp && device.port === port) {
+        this.log.debug(`[relocate] device ${deviceId} is still at ${device.host}:${device.port}`);
+        return;
+      }
+      this.log.info(
+        `Found device ${deviceId} at ${device.host}:${device.port} (configured: ${this.config.awtrixIp || "-"}:${port}) - saving the new address, the instance restarts`
+      );
+      await this.extendForeignObjectAsync(`system.adapter.${this.namespace}`, {
+        native: { awtrixIp: device.host, awtrixPort: device.port }
+      });
+    } catch (error) {
+      this.log.warn(`[relocate] Search for device ${deviceId} failed: ${error}`);
+    } finally {
+      this.relocateBusy = false;
     }
   }
   /**
@@ -713,6 +846,19 @@ class AwtrixNg extends utils.Adapter {
     this.apiClient.device.get().then(async (content) => {
       var _a, _b, _c, _d, _e;
       this.lastConnectionError = void 0;
+      const expectedId = (0, import_discovery.normalizeDeviceId)(this.config.deviceId);
+      if (expectedId && content.uid && (0, import_discovery.normalizeDeviceId)(content.uid) !== expectedId) {
+        if (!this.wrongDeviceWarned) {
+          this.log.warn(
+            `Another device answers at ${this.apiClient.baseUrl} (uid ${content.uid}, expected ${expectedId}) - searching the configured device in the network`
+          );
+          this.wrongDeviceWarned = true;
+        }
+        await this.setApiConnected(false);
+        await this.relocateDevice("another device answers");
+        return;
+      }
+      this.wrongDeviceWarned = false;
       const rebootDetected = this.apiConnected && this.lastUptimeSeconds !== void 0 && content.uptimeSeconds < this.lastUptimeSeconds;
       this.lastUptimeSeconds = content.uptimeSeconds;
       if (rebootDetected) {
@@ -766,6 +912,11 @@ class AwtrixNg extends utils.Adapter {
       this.setApiConnected(false).catch((error2) => {
         this.log.warn(`[refreshState] Set API connected to false failed`);
       });
+      if (error instanceof import_awtrix_ng_api.AwtrixConnectionError) {
+        this.relocateDevice("device not reachable").catch((error2) => {
+          this.log.debug(`[refreshState] Search for device failed: ${error2}`);
+        });
+      }
     });
     this.log.debug("re-creating refresh state timeout");
     this.refreshStateTimeout = this.refreshStateTimeout || this.setTimeout(() => {
