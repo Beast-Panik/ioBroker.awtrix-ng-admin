@@ -30,7 +30,7 @@ Independent further development of [ioBroker.awtrix-ng](https://github.com/klein
 * (@Beast-Panik) The table "Saved devices" shows status (online / offline), model and firmware of each device live from the device (new state `<device>.meta.model`, e.g. TC002); the search shows model and firmware of found devices and names them in its message, e.g. "kitchen (TC002, 1.3.0)"
 * (@Beast-Panik) Tab "Devices": the search ("Search devices in the network") lists new devices separately under "Found devices" (not saved) - checked ones are moved to the table "Saved devices" with "Adopt selected devices"; saved devices just get their current address, model and firmware. Messages `findDevices` and `adoptDevices` replace `addDiscoveredDevices`
 * (@Beast-Panik) Each device has a button to open its web interface
-* (@Beast-Panik) The tables of the tab "Devices" fit into the design of the admin (no grey background)
+* (@Beast-Panik) The tables of the tab "Devices" and the app lists of the tabs "Apps" and "Expert options" fit into the design of the admin (no grey background, separator lines instead of boxes)
 * (@Beast-Panik) The folder of a device is created when the device was reached for the first time - devices which have never answered do not appear in the object tree anymore (such folders of older versions are deleted on start); `all.*` goes to enabled devices with a folder
 
 ### 0.1.0 (2026-12-09)
