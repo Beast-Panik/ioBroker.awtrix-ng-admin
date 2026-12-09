@@ -29,7 +29,7 @@ describe('discovery', () => {
 
         it('calculates the broadcast address of other networks', () => {
             assert.equal(directedBroadcast('172.22.0.138', '255.255.252.0'), '172.22.3.255');
-            assert.equal(directedBroadcast('192.168.77.6', '255.0.0.0'), '10.255.255.255');
+            assert.equal(directedBroadcast('10.20.30.6', '255.0.0.0'), '10.255.255.255');
         });
 
         it('returns the address itself for a /32 network', () => {
