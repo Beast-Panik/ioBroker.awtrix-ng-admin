@@ -34,7 +34,7 @@ __export(device_config_exports, {
 module.exports = __toCommonJS(device_config_exports);
 var import_discovery = require("./discovery");
 const DEVICE_NAME_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
-const RESERVED_DEVICE_NAMES = ["info", "apps"];
+const RESERVED_DEVICE_NAMES = ["info", "apps", "all"];
 const DEFAULT_PORT = 80;
 function checkDeviceName(name) {
   if (typeof name !== "string" || !name) {
