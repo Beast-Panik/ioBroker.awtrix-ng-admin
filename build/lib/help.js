@@ -30,7 +30,8 @@ const COMMANDS = [
   { command: "getBackgroundEffects", write: false },
   { command: "getIcons", write: false },
   { command: "discover", write: false },
-  { command: "addDiscoveredDevices", write: false }
+  { command: "findDevices", write: false },
+  { command: "adoptDevices", write: false }
 ];
 const HELP = `ioBroker.awtrix-ng-base: controls Awtrix NG pixel clocks (e.g. Ulanzi TC001 / TC002, 32 x 8 pixels) over HTTP.
 One instance controls all devices of the instance configuration; each device has a name and its own folder of states
@@ -65,9 +66,13 @@ addressed.
   host, port, version, boardType, reachable, authRequired, sources}]}. Takes timeoutMs (default 3000, 1000-10000)
   plus up to 2 s and works without a configured or reachable device. With format "select": a list [{value, label,
   description}].
-- addDiscoveredDevices {devices}: used by the instance settings - searches the network and answers the given device
-  table with the missing devices added and model / firmware of all found devices filled in ({native: {devices}, result,
-  args}; args name the devices with model and firmware, e.g. "kitchen (TC002, 1.3.0)"); does not change the configuration.
+- findDevices {devices}: used by the instance settings - searches the network and answers {native: {devices, _found},
+  result, args}: the given device table with model / firmware and a changed address or uid of the known devices filled
+  in, and the devices which are not in the table as list _found (rows {adopt, name, host, port, deviceId, model,
+  firmware}, suggested name); args name the devices with model and firmware, e.g. "kitchen (TC002, 1.3.0)".
+- adoptDevices {devices, found}: used by the instance settings - moves the rows of found with adopt true to the device
+  table and answers {native: {devices, _found}, result, args}, or {error: "invalidDeviceNames", args} if a name is
+  invalid or used twice. Both commands do not change the configuration (the admin takes the answer into the form).
 An unknown command answers {error: "Unknown command ..."}, a message of the wrong type {error: "Invalid message ..."}.
 
 States below awtrix-ng-base.0.<device>, written with ack false:
