@@ -35,7 +35,7 @@ const COMMANDS = [
 ];
 const HELP = `ioBroker.awtrix-ng-base: controls Awtrix NG pixel clocks (e.g. Ulanzi TC001 / TC002, 32 x 8 pixels) over HTTP.
 One instance controls all devices of the instance configuration; each device has a name and its own folder of states
-(awtrix-ng-base.0.<device>.*). A clock shows apps in turn. An agent can show a one-time notification with text, icon
+(awtrix-ng-base.0.<device>.*), created when the device was reached for the first time. A clock shows apps in turn. An agent can show a one-time notification with text, icon
 and sound, play sounds (stored files, melodies, radio), and switch the display, its brightness, the mood light and
 the three indicator LEDs by states.
 
@@ -88,12 +88,12 @@ States below awtrix-ng-base.0.<device>, written with ack false:
   audio.radio.stop, audio.mp3.stop, audio.melody.stop (true): only if the device supports it.
 - device.reboot (true), device.firmware.checkUpdate / install (true), device.sleep (seconds): only on the user's
   request.
-- read-only: info.connection, sensor.temp, sensor.humidity, sensor.lux, display.brightness, device.battery,
+- read-only: info.connection, meta.model (e.g. TC002), meta.version (firmware), sensor.temp, sensor.humidity, sensor.lux, display.brightness, device.battery,
   device.firmware.available, device.firmware.latestVersion, display.content (screen as SVG, if enabled).
 Below the instance: info.connection (true if at least one device is connected) and apps.<expert app>.* (text, icon,
 textColor, backgroundColor, durationMs, overlay, scrollSpeed, progress.*, baseObject): the inputs of an expert app,
 shown on all devices the app is assigned to.
-Below the instance, folder all (write with ack false, goes to all enabled devices): all.<id> for every writable state
+Below the instance, folder all (write with ack false, goes to all enabled devices with a folder): all.<id> for every writable state
 of a device except device.firmware.* (e.g. all.display.power, all.settings.brightness.brightness, all.indicator.1.*,
 all.notification.dismiss) - the value is written to <device>.<id> of each enabled device; all.notification.text (text:
 notification on all enabled devices with the options all.notification.icon / textColor / durationMs / hold / wakeup /

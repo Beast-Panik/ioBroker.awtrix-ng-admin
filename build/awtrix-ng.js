@@ -277,7 +277,9 @@ class AwtrixNg extends utils.Adapter {
       if (!(0, import_all_devices.mirroredObjects)().some((o) => o.type === "state" && o._id === id)) {
         return;
       }
-      const targets = [...this.devices.values()].filter((device) => device.definition.enabled);
+      const targets = [...this.devices.values()].filter(
+        (device) => device.definition.enabled && device.hasObjects()
+      );
       this.log.debug(
         `[${import_all_devices.ALL_FOLDER}.${id}] ${JSON.stringify(state.val)} -> ${targets.map((d) => d.name).join(", ")}`
       );
