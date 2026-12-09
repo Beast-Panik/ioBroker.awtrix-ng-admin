@@ -25,6 +25,7 @@ Independent further development of [ioBroker.awtrix-ng](https://github.com/klein
 -->
 ### **WORK IN PROGRESS**
 
+* (@Beast-Panik) Documentation of the history apps (requirements, settings, modes, refresh)
 * (@Beast-Panik) New folder `all`: writes there go to all enabled devices - a mirror of the writable states of a device (except the firmware) and `all.notification.text` / `all.notification.json` for a notification on all devices; `all` is reserved as device name
 * (@Beast-Panik) Each device can have its own username and password (columns of the device table, the password is stored encrypted); empty = credentials of the tab Options
 * (@Beast-Panik) The table "Saved devices" shows status (online / offline), model and firmware of each device live from the device (new state `<device>.meta.model`, e.g. TC002); the search shows model and firmware of found devices and names them in its message, e.g. "kitchen (TC002, 1.3.0)"

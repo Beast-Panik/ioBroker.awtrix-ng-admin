@@ -263,11 +263,49 @@ Die folgenden Kombinationen führen zu einer Warnung im Log:
 - Eine benutzerdefinierte App mit einer gewählten Objekt-ID enthält nicht den Platzhalter `%s` im Text (Zustandsänderungen werden dann ignoriert)
 - Eine benutzerdefinierte App wird mit einer gewählten Objekt-ID ohne Einheit in `common.unit` angelegt, aber `%u` ist im Text enthalten
 
-### Historische Apps / Graphen
+### Verlaufs-Apps / Diagramme
 
-TODO
+Eine Verlaufs-App zeigt die letzten Werte eines Datenpunkts als kleines Linien- oder Balkendiagramm, z. B. den Temperaturverlauf der letzten Stunden. Die Werte kommen nicht direkt vom Datenpunkt, sondern aus der Aufzeichnung eines Verlaufsadapters, z. B. [History](https://github.com/ioBroker/ioBroker.history), [InfluxDB](https://github.com/ioBroker/ioBroker.influxdb) oder [SQL](https://github.com/ioBroker/ioBroker.sql).
 
-**In den Graphen werden nur bestätigte Werte dargestellt. Steuere-Werte mit `ack: false` werden gefiltert und ignoriert!**
+**Voraussetzungen:**
+
+- Eine Instanz eines Verlaufsadapters läuft.
+- Für den Datenpunkt ist die Aufzeichnung in genau dieser Instanz eingeschaltet (im Reiter Objekte über das Zahnrad des Datenpunkts).
+- Der Datenpunkt liefert Zahlen. Andere Werte werden übersprungen.
+
+Fehlt eine Voraussetzung, steht beim Start eine Meldung im Log. Der Adapter prüft bei jeder Aktualisierung erneut. Sobald alles passt, erscheint die App ohne Neustart der Instanz.
+
+**Einstellungen** (Reiter Apps, Bereich Verlaufs-Apps):
+
+| Feld | Bedeutung |
+|------|-----------|
+| Name | Name der App (siehe Regeln oben) |
+| Uhren | Uhren, die die App zeigen (leer = alle) |
+| Symbol | Optionales Symbol links. Mit Symbol passen 11 Werte ins Diagramm, ohne Symbol 16 |
+| Dauer (in Sekunden) | Anzeigedauer in der App-Schleife (0 = Vorgabe der Uhr) |
+| Wiederholungen | Wie oft die App wiederholt wird (0 = Vorgabe der Uhr) |
+| Datenquelle (Instanz) | Instanz des Verlaufsadapters, z. B. `history.0` |
+| Objekt | Datenpunkt, dessen Verlauf gezeigt wird |
+| Diagrammfarbe | Farbe der Linie bzw. Balken (Vorgabe Rot `#FF0000`) |
+| Hintergrundfarbe | Hintergrund der App (Vorgabe Schwarz `#000000`) |
+| Darstellen als | Linie oder Balken |
+| Modus | Letzte Werte oder Aggregierte Werte (siehe unten) |
+| Aggregieren nach | Nur bei „Aggregierte Werte“: Durchschnitt, Minimal, Maximal oder Anzahl |
+| Schrittweite | Nur bei „Aggregierte Werte“: Länge eines Schritts in Sekunden (Vorgabe 3600 = 1 Stunde) |
+
+**Modus:**
+
+- **Letzte Werte:** die zuletzt gespeicherten Einzelwerte, so wie der Verlaufsadapter sie aufgezeichnet hat. Welche Zeit das Diagramm abdeckt, hängt davon ab, wie oft gespeichert wird.
+- **Aggregierte Werte:** Die Zeit wird in Schritte der eingestellten Schrittweite geteilt, und jeder Schritt ergibt einen Wert (Durchschnitt, kleinster oder größter Wert oder Anzahl der Werte). Das Diagramm hat so feste Abstände. Beispiel: Schrittweite 3600 und Durchschnitt ergeben ohne Symbol die Stundenmittel der letzten 16 Stunden.
+
+**Anzeige und Aktualisierung:**
+
+- Die Werte werden auf ganze Zahlen gerundet. Das Diagramm skaliert automatisch: Der kleinste und der größte Wert nutzen die volle Höhe.
+- Alle Verlaufs-Apps werden im Abstand „Aktualisierungsintervall (in Sekunden)“ neu gelesen und an die Uhren gesendet (Vorgabe 300). Ein neuer Wert erscheint also erst mit der nächsten Aktualisierung.
+- Verlaufs-Apps werden immer mit einer Lebensdauer übertragen (Intervall plus 60 Sekunden). Läuft die Instanz nicht mehr, verschwinden sie von selbst von der Uhr, auch ohne die Option „Apps löschen, wenn die Instanz gestoppt wird“.
+- Liefert der Verlaufsadapter keine Werte, wird die App von der Uhr entfernt, bis wieder Werte da sind.
+
+**In den Diagrammen werden nur bestätigte Werte dargestellt. Steuer-Werte mit `ack: false` werden gefiltert und ignoriert!**
 
 ### Experten Apps
 
