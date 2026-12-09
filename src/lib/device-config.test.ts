@@ -4,6 +4,7 @@ import { strict as assert } from 'node:assert';
 import type { DiscoveredDevice } from './discovery';
 import {
     appMatchesDevice,
+    boardName,
     checkDeviceName,
     describeDiscoveredDevice,
     labelDiscoveredDevice,
@@ -162,8 +163,42 @@ describe('device-config', () => {
                     deviceId: 'ccc4b277b961',
                     userName: '',
                     userPassword: '',
+                    model: '',
+                    firmware: '',
                 },
             ]);
+        });
+
+        it('fills in model and firmware of all found devices', () => {
+            const result = mergeDiscoveredDevices(
+                [
+                    { name: 'kueche', host: '172.22.0.10', port: 80, deviceId: 'aabbccddeeff', model: 'alt' },
+                    { name: 'flur', host: '172.22.0.20', port: 80, deviceId: '', model: 'ESP32', firmware: '1.1.2' },
+                ],
+                [
+                    found({ id: 'aabbccddeeff', host: '172.22.0.10', boardType: 'tc002', version: '1.3.0' }),
+                    // login required: no details - the old values are kept
+                    found({ id: '', host: '172.22.0.20', authRequired: true }),
+                    found({
+                        id: 'ccc4b277b961',
+                        name: 'neu',
+                        host: '172.22.0.138',
+                        boardType: 'awtrixng',
+                        version: '1.3.0',
+                    }),
+                ],
+            );
+
+            assert.deepEqual(
+                result.devices.map(d => [d.name, d.model, d.firmware]),
+                [
+                    ['kueche', 'TC002', '1.3.0'],
+                    ['flur', 'ESP32', '1.1.2'],
+                    ['neu', 'ESP32', '1.3.0'],
+                ],
+            );
+            assert.deepEqual(result.added, ['neu']);
+            assert.deepEqual(result.updated, []);
         });
 
         it('keeps the credentials of the rows (password stays encrypted)', () => {
@@ -253,6 +288,16 @@ describe('device-config', () => {
                 resolveDeviceAuth({ userName: '', userPassword: '' }, { userName: '', userPassword: 'pw' }),
                 undefined,
             );
+        });
+    });
+
+    describe('boardName', () => {
+        it('names the model of the board type', () => {
+            assert.equal(boardName('tc002'), 'TC002');
+            assert.equal(boardName('AWTRIXNG'), 'ESP32');
+            assert.equal(boardName('linux'), 'Linux');
+            assert.equal(boardName('tc003'), 'tc003');
+            assert.equal(boardName(undefined), '');
         });
     });
 

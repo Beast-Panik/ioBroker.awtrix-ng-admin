@@ -28,6 +28,7 @@ The devices are listed in the table of the tab **Devices** of the instance confi
 |--------|---------|
 | Active | Disabled devices keep their folder, but are not contacted |
 | Name | Name of the folder: letters, digits, `_` and `-`, max. 32 characters, unique. `info` and `apps` are reserved |
+| Model, Firmware | Just shown - filled in by the search (state at the last search), e.g. `TC002` and `1.3.0`. TC001 and other ESP32 devices just report `ESP32` |
 | IP / Hostname, Port | Address of the device in the local network |
 | Device ID (MAC) | uid / Wi-Fi MAC of the device - used to find the device again after its IP address has changed |
 | Username, Password | Just if the device has its own login - empty means: credentials of the tab Options |
@@ -58,7 +59,7 @@ The button **Add devices found in the network** searches Awtrix NG devices in th
 - **mDNS** (service `_awtrixng._tcp`): also works across subnets if the router forwards mDNS
 - **UDP broadcast** (`FIND_AWTRIXNG` to port 4210, answer to port 4211): only within the same subnet, for networks without mDNS
 
-Each device found is checked with `GET /api/v1/device`. Devices which are not in the table yet (same device ID or same address) are added with a name from their hostname (e.g. `awtrixng-77b961`) - you can change the name afterwards. If you give the device its own hostname in its web interface (e.g. `kitchen`), this one is used. The message names each device found with model and firmware, e.g. `kitchen (TC002, 1.3.0)` - TC001 and other ESP32 devices just report `ESP32`. For known devices, a changed address or a missing device ID is filled in. Save the configuration afterwards.
+Each device found is checked with `GET /api/v1/device`. Devices which are not in the table yet (same device ID or same address) are added with a name from their hostname (e.g. `awtrixng-77b961`) - you can change the name afterwards. If you give the device its own hostname in its web interface (e.g. `kitchen`), this one is used. For each device found, the search fills in model and firmware in the table, also for devices which are already in the table. The message names them too, e.g. `kitchen (TC002, 1.3.0)`. For known devices, a changed address or a missing device ID is filled in. Save the configuration afterwards.
 
 With a device ID, the instance checks that it talks to the right device: if another device answers at the configured address, or no device answers at all, it searches the device in the network (at most every 5 minutes). If the device has a new IP address, it is saved in the table and the instance restarts. Leave the device ID empty to switch this off for the device. If the table contains just a device ID without address, the instance searches the device on startup.
 

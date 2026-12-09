@@ -26,7 +26,7 @@ Independent further development of [ioBroker.awtrix-ng](https://github.com/klein
 ### **WORK IN PROGRESS**
 
 * (@Beast-Panik) Each device can have its own username and password (columns of the device table, the password is stored encrypted); empty = credentials of the tab Options
-* (@Beast-Panik) The message of the button "Add devices found in the network" names each device with model and firmware, e.g. "kitchen (TC002, 1.3.0)"
+* (@Beast-Panik) The device table shows model and firmware of each device (columns filled in by the search); the message of the button "Add devices found in the network" names them too, e.g. "kitchen (TC002, 1.3.0)"
 
 ### 0.1.0 (2026-12-09)
 
