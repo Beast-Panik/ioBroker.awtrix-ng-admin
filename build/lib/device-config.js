@@ -20,6 +20,7 @@ var device_config_exports = {};
 __export(device_config_exports, {
   DEVICE_NAME_PATTERN: () => DEVICE_NAME_PATTERN,
   RESERVED_DEVICE_NAMES: () => RESERVED_DEVICE_NAMES,
+  adoptFoundDevices: () => adoptFoundDevices,
   appMatchesDevice: () => appMatchesDevice,
   boardName: () => boardName,
   checkDeviceName: () => checkDeviceName,
@@ -125,9 +126,8 @@ function suggestDeviceName(device, taken) {
   }
   return name;
 }
-function mergeDiscoveredDevices(rows, found) {
-  var _a;
-  const devices = (Array.isArray(rows) ? rows : []).filter((row) => row && typeof row === "object").map((row) => {
+function tableRows(rows) {
+  return (Array.isArray(rows) ? rows : []).filter((row) => row && typeof row === "object").map((row) => {
     const entry = row;
     const port = Number(entry.port);
     return {
@@ -142,6 +142,11 @@ function mergeDiscoveredDevices(rows, found) {
       userPassword: typeof entry.userPassword === "string" ? entry.userPassword : ""
     };
   });
+}
+function mergeDiscoveredDevices(rows, found) {
+  var _a;
+  const devices = tableRows(rows);
+  const newDevices = [];
   const matches = [];
   const setInfo = (row, device) => {
     const model = boardName(device.boardType);
@@ -171,29 +176,69 @@ function mergeDiscoveredDevices(rows, found) {
       setInfo(byAddress, device);
       matches.push({ name: byAddress.name || device.name, device, status: changed ? "updated" : "known" });
     } else {
-      const name = suggestDeviceName(
-        device,
-        devices.map((d) => d.name)
-      );
-      devices.push({
-        enabled: true,
+      const name = suggestDeviceName(device, [...devices.map((d) => d.name), ...newDevices.map((d) => d.name)]);
+      newDevices.push({
+        adopt: true,
         name,
         host: device.host,
         port: device.port,
         deviceId: device.id,
-        userName: "",
-        userPassword: "",
         model: boardName(device.boardType),
         firmware: (_a = device.version) != null ? _a : ""
       });
-      matches.push({ name, device, status: "added" });
+      matches.push({ name, device, status: "new" });
     }
+  }
+  return { devices, found: newDevices, matches };
+}
+function adoptFoundDevices(rows, foundRows) {
+  const devices = tableRows(rows);
+  const found = (Array.isArray(foundRows) ? foundRows : []).filter((row) => row && typeof row === "object").map((row) => {
+    const entry = row;
+    const port = Number(entry.port);
+    return {
+      adopt: entry.adopt === true,
+      name: typeof entry.name === "string" ? entry.name.trim() : "",
+      host: typeof entry.host === "string" ? entry.host.trim() : "",
+      port: Number.isInteger(port) && port > 0 && port < 65536 ? port : DEFAULT_PORT,
+      deviceId: typeof entry.deviceId === "string" ? entry.deviceId.trim() : "",
+      model: typeof entry.model === "string" ? entry.model : "",
+      firmware: typeof entry.firmware === "string" ? entry.firmware : ""
+    };
+  });
+  const names = new Set(devices.map((d) => d.name.trim().toLowerCase()));
+  const errors = [];
+  const adopt = found.filter((row) => row.adopt);
+  for (const row of adopt) {
+    const nameError = checkDeviceName(row.name);
+    if (nameError) {
+      errors.push(nameError);
+    } else if (names.has(row.name.toLowerCase())) {
+      errors.push(`name "${row.name}" is used more than once`);
+    }
+    names.add(row.name.toLowerCase());
+  }
+  if (errors.length) {
+    return { devices, found, adopted: [], errors };
+  }
+  for (const row of adopt) {
+    devices.push({
+      enabled: true,
+      name: row.name,
+      host: row.host,
+      port: row.port,
+      deviceId: row.deviceId,
+      userName: "",
+      userPassword: "",
+      model: row.model,
+      firmware: row.firmware
+    });
   }
   return {
     devices,
-    added: matches.filter((m) => m.status === "added").map((m) => m.name),
-    updated: matches.filter((m) => m.status === "updated").map((m) => m.name),
-    matches
+    found: found.filter((row) => !row.adopt),
+    adopted: adopt.map((row) => row.name),
+    errors
   };
 }
 function resolveTargetDevices(selector, devices) {
@@ -233,6 +278,7 @@ function appMatchesDevice(app, deviceName) {
 0 && (module.exports = {
   DEVICE_NAME_PATTERN,
   RESERVED_DEVICE_NAMES,
+  adoptFoundDevices,
   appMatchesDevice,
   boardName,
   checkDeviceName,

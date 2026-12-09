@@ -405,8 +405,10 @@ class AwtrixNg extends utils.Adapter {
         }
       case "getDevices":
         return this.getDeviceSelectList(options);
-      case "addDiscoveredDevices":
-        return this.addDiscoveredDevices(options);
+      case "findDevices":
+        return this.findDevices(options);
+      case "adoptDevices":
+        return this.adoptDevices(options);
       case "getBackgroundEffects":
         return this.getBackgroundEffects(options);
       case "getIcons":
@@ -557,29 +559,47 @@ class AwtrixNg extends utils.Adapter {
     return devices.map((device) => ({ value: device.name, label: device.name, noTranslation: true }));
   }
   /**
-   * Message "addDiscoveredDevices" (button in the instance configuration): adds devices found in the
-   * network to the given device table. The admin takes the answer (native) into the configuration.
+   * Message "findDevices" (button in the instance configuration): searches devices in the network.
+   * Devices of the table get a changed address, uid, model and firmware; the others are returned as list of
+   * found devices (attribute _found of the admin, not saved). The admin takes the answer (native) into the form.
    *
    * @param options - devices (current table of the admin), timeoutMs
    */
-  async addDiscoveredDevices(options) {
+  async findDevices(options) {
     const timeoutMs = Math.min(Math.max(Number(options.timeoutMs) || import_discovery.DEFAULT_DISCOVERY_TIMEOUT_MS, 1e3), 1e4);
     const found = await (0, import_discovery.discoverDevices)({ timeoutMs, auth: this.getAuth(), log: this.log });
-    this.log.debug(`[addDiscoveredDevices] found ${found.length} device(s): ${JSON.stringify(found)}`);
+    this.log.debug(`[findDevices] found ${found.length} device(s): ${JSON.stringify(found)}`);
     if (found.length === 0) {
-      return { result: "noDevicesFound" };
+      return { native: { _found: [] }, result: "noDevicesFound" };
     }
     const rows = Array.isArray(options.devices) ? options.devices : this.config.devices;
-    const { devices, matches } = (0, import_device_config.mergeDiscoveredDevices)(rows, found);
+    const { devices, found: newDevices, matches } = (0, import_device_config.mergeDiscoveredDevices)(rows, found);
     const labels = (status) => matches.filter((m) => m.status === status).map((m) => (0, import_device_config.labelDiscoveredDevice)(m.name, m.device)).join(", ") || "-";
     if (!matches.some((m) => m.status !== "known")) {
-      return { native: { devices }, result: "noNewDevices", args: [labels("known")] };
+      return { native: { devices, _found: [] }, result: "noNewDevices", args: [labels("known")] };
     }
     return {
-      native: { devices },
-      result: "devicesAdded",
-      args: [labels("added"), labels("updated")]
+      native: { devices, _found: newDevices },
+      result: "devicesFound",
+      args: [labels("new"), labels("updated")]
     };
+  }
+  /**
+   * Message "adoptDevices" (button in the instance configuration): moves the checked found devices
+   * to the device table. The admin takes the answer (native) into the form - the user saves it.
+   *
+   * @param options - devices (current table of the admin), found (list of found devices of the admin)
+   */
+  adoptDevices(options) {
+    const rows = Array.isArray(options.devices) ? options.devices : this.config.devices;
+    const { devices, found, adopted, errors } = (0, import_device_config.adoptFoundDevices)(rows, options.found);
+    if (errors.length) {
+      return { error: "invalidDeviceNames", args: [errors.join("; ")] };
+    }
+    if (!adopted.length) {
+      return { result: "noDevicesSelected" };
+    }
+    return { native: { devices, _found: found }, result: "devicesAdopted", args: [adopted.join(", ")] };
   }
   /**
    * Message "getBackgroundEffects": effects of all devices (admin selection)
