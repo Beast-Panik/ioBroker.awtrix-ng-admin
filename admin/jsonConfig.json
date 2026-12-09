@@ -239,39 +239,46 @@
                             "noClearButton": true
                         },
                         {
-                            "type": "state",
+                            "type": "custom",
                             "attr": "_online",
                             "title": "Status",
-                            "oid": "${data.name}.info.connection",
+                            "webComponent": "webcomponents/awtrix-device-state.json",
+                            "settings": {
+                                "instance": "awtrix-ng-admin.${typeof _instance !== 'undefined' ? _instance : ''}",
+                                "device": "${data.name}",
+                                "field": "connection"
+                            },
+                            "height": 24,
                             "width": "6%",
-                            "tooltip": "Connection of the instance to the device (empty: not reached yet or instance not running)",
-                            "trueText": "online",
-                            "falseText": "offline",
-                            "trueTextStyle": {
-                                "color": "#4caf50"
-                            },
-                            "falseTextStyle": {
-                                "opacity": 0.6
-                            },
-                            "size": 14
+                            "tooltip": "Connection of the instance to the device (empty: not reached yet or instance not running)"
                         },
                         {
-                            "type": "state",
+                            "type": "custom",
                             "attr": "_model",
                             "title": "Model",
-                            "oid": "${data.name}.meta.model",
+                            "webComponent": "webcomponents/awtrix-device-state.json",
+                            "settings": {
+                                "instance": "awtrix-ng-admin.${typeof _instance !== 'undefined' ? _instance : ''}",
+                                "device": "${data.name}",
+                                "field": "model"
+                            },
+                            "height": 24,
                             "width": "6%",
-                            "tooltip": "Reported by the device",
-                            "size": 14
+                            "tooltip": "Reported by the device"
                         },
                         {
-                            "type": "state",
+                            "type": "custom",
                             "attr": "_firmware",
                             "title": "Firmware",
-                            "oid": "${data.name}.meta.version",
+                            "webComponent": "webcomponents/awtrix-device-state.json",
+                            "settings": {
+                                "instance": "awtrix-ng-admin.${typeof _instance !== 'undefined' ? _instance : ''}",
+                                "device": "${data.name}",
+                                "field": "version"
+                            },
+                            "height": 24,
                             "width": "6%",
-                            "tooltip": "Reported by the device",
-                            "size": 14
+                            "tooltip": "Reported by the device"
                         },
                         {
                             "type": "text",
