@@ -33,7 +33,7 @@
     "Download interval (in seconds)": "Download-Intervall (in Sekunden)",
     "Download screen content": "Bildschirminhalt herunterladen",
     "Duration (in seconds)": "Dauer (in Sekunden)",
-    "Each device gets its own folder below the instance, named like the device (e.g. awtrix-ng-base.0.kitchen) - it is created as soon as the device was reached for the first time. If a device is renamed or removed, its old folder is deleted on the next start.": "Jede Uhr bekommt einen eigenen Ordner unterhalb der Instanz mit ihrem Namen (z. B. awtrix-ng-base.0.kueche) - er entsteht, sobald die Uhr zum ersten Mal erreichbar war. Wird eine Uhr umbenannt oder entfernt, wird ihr alter Ordner beim nächsten Start gelöscht.",
+    "Each device gets its own folder below the instance, named like the device (e.g. awtrix-ng-admin.0.kitchen) - it is created as soon as the device was reached for the first time. If a device is renamed or removed, its old folder is deleted on the next start.": "Jede Uhr bekommt einen eigenen Ordner unterhalb der Instanz mit ihrem Namen (z. B. awtrix-ng-admin.0.kueche) - er entsteht, sobald die Uhr zum ersten Mal erreichbar war. Wird eine Uhr umbenannt oder entfernt, wird ihr alter Ordner beim nächsten Start gelöscht.",
     "Empty = all devices": "Leer = alle Uhren",
     "Expert Apps": "Experten-Apps",
     "Expert options": "Expertenoptionen",

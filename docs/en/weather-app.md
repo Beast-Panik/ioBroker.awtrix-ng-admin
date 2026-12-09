@@ -1,6 +1,6 @@
-![Logo](../../admin/awtrix-ng-base.png)
+![Logo](../../admin/awtrix-ng-admin.png)
 
-# ioBroker.awtrix-ng-base
+# ioBroker.awtrix-ng-admin
 
 ## Weather app
 
@@ -14,7 +14,7 @@ This example shows the current weather of the adapter [ioBroker.openweathermap](
 ### Preparation
 
 1. Upload the icons of the table below to each device which should show the app via the web interface of Awtrix NG. Awtrix NG looks for an icon as `/ICONS/<id>.gif` (or `.jpg`) - so the file name must be the icon ID.
-2. Create an expert app with the name `weather` in the instance settings (tab expert options), optionally choose the devices (empty = all) and save the settings. The inputs in `awtrix-ng-base.0.apps.weather` apply to all selected devices.
+2. Create an expert app with the name `weather` in the instance settings (tab expert options), optionally choose the devices (empty = all) and save the settings. The inputs in `awtrix-ng-admin.0.apps.weather` apply to all selected devices.
 3. Create a new JavaScript in the adapter [ioBroker.javascript](https://github.com/ioBroker/ioBroker.javascript) and paste the script below.
 
 ### Icons
@@ -35,7 +35,7 @@ This example shows the current weather of the adapter [ioBroker.openweathermap](
 
 ```javascript
 // v1.0
-const awtrixApp = 'awtrix-ng-base.0.apps.weather';
+const awtrixApp = 'awtrix-ng-admin.0.apps.weather';
 const weatherPrefix = 'openweathermap.0.forecast.current';
 
 // Show the temperature in the text

@@ -12,7 +12,7 @@ body:
         **Thank you for wanting to report a bug in this adapter!**
 
         If this is the first time you are doing this, please take a few moments to read
-        through the [README](https://github.com/Beast-Panik/ioBroker.awtrix-ng-base/blob/main/README.md).
+        through the [README](https://github.com/Beast-Panik/ioBroker.awtrix-ng-admin/blob/main/README.md).
 
         You are about to report a bug in **Awtrix NG Adapter**. Do not proceed if your issue
         occurs with ioBroker core, any other adapters, unofficial or outdated
@@ -36,7 +36,7 @@ body:
   # adapter specific input fields
   - type: input
     attributes:
-      label: Version of awtrix-ng-base firmware
+      label: Version of the Awtrix NG firmware
       description: Displayed during startup of the device (and in the ioBroker states of this adapter)
     validations:
       required: true

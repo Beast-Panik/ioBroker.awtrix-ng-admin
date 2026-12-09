@@ -1,5 +1,5 @@
 {
-  "name": "iobroker.awtrix-ng-base",
+  "name": "iobroker.awtrix-ng-admin",
   "version": "0.1.0",
   "description": "Controls several Awtrix NG devices (e.g. Ulanzi TC001, TC002) with one instance via HTTP",
   "author": {
@@ -11,7 +11,7 @@
       "url": "https://github.com/klein0r"
     }
   ],
-  "homepage": "https://github.com/Beast-Panik/ioBroker.awtrix-ng-base",
+  "homepage": "https://github.com/Beast-Panik/ioBroker.awtrix-ng-admin",
   "license": "MIT",
   "keywords": [
     "ioBroker",
@@ -25,7 +25,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Beast-Panik/ioBroker.awtrix-ng-base.git"
+    "url": "git+https://github.com/Beast-Panik/ioBroker.awtrix-ng-admin.git"
   },
   "engines": {
     "node": ">=22"
@@ -93,7 +93,7 @@
     "release-major": "release-script major --yes"
   },
   "bugs": {
-    "url": "https://github.com/Beast-Panik/ioBroker.awtrix-ng-base/issues"
+    "url": "https://github.com/Beast-Panik/ioBroker.awtrix-ng-admin/issues"
   },
   "readmeFilename": "README.md"
 }

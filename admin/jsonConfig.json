@@ -31,7 +31,7 @@
                 "_devicesInfo": {
                     "newLine": true,
                     "type": "staticText",
-                    "text": "Each device gets its own folder below the instance, named like the device (e.g. awtrix-ng-base.0.kitchen) - it is created as soon as the device was reached for the first time. If a device is renamed or removed, its old folder is deleted on the next start.",
+                    "text": "Each device gets its own folder below the instance, named like the device (e.g. awtrix-ng-admin.0.kitchen) - it is created as soon as the device was reached for the first time. If a device is renamed or removed, its old folder is deleted on the next start.",
                     "xs": 12,
                     "sm": 12,
                     "md": 12,
@@ -897,7 +897,7 @@
                             "attr": "layout",
                             "webComponent": "webcomponents/awtrix-layout-editor.json",
                             "settings": {
-                                "instance": "awtrix-ng-base.${typeof _instance !== 'undefined' ? _instance : ''}",
+                                "instance": "awtrix-ng-admin.${typeof _instance !== 'undefined' ? _instance : ''}",
                                 "appType": "custom",
                                 "appName": "${data.name}"
                             },
@@ -1214,7 +1214,7 @@
                             "attr": "layout",
                             "webComponent": "webcomponents/awtrix-layout-editor.json",
                             "settings": {
-                                "instance": "awtrix-ng-base.${typeof _instance !== 'undefined' ? _instance : ''}",
+                                "instance": "awtrix-ng-admin.${typeof _instance !== 'undefined' ? _instance : ''}",
                                 "appType": "history",
                                 "appName": "${data.name}"
                             },
@@ -1345,7 +1345,7 @@
                             "attr": "layout",
                             "webComponent": "webcomponents/awtrix-layout-editor.json",
                             "settings": {
-                                "instance": "awtrix-ng-base.${typeof _instance !== 'undefined' ? _instance : ''}",
+                                "instance": "awtrix-ng-admin.${typeof _instance !== 'undefined' ? _instance : ''}",
                                 "appType": "expert",
                                 "appName": "${data.name}"
                             },

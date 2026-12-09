@@ -1,5 +1,5 @@
 /**
- * Layout editor of awtrix-ng-base: a web component (@iobroker/web-components) that edits the attribute "layout" of
+ * Layout editor of awtrix-ng-admin: a web component (@iobroker/web-components) that edits the attribute "layout" of
  * a custom, history or expert app in the instance configuration. One layout per display size (32x8, 52x16, ...),
  * elements are placed with the mouse on a pixel grid. "Show on clock" renders the unsaved layout on a device and
  * shows the real pixels of its display.
@@ -51,7 +51,7 @@ import { glyphRows } from './glyphs';
 import { translate } from './i18n';
 
 type EditorSettings = {
-    /** instance of the adapter, e.g. awtrix-ng-base.0 */
+    /** instance of the adapter, e.g. awtrix-ng-admin.0 */
     instance?: string;
     /** custom, history or expert */
     appType?: string;
@@ -265,11 +265,11 @@ class AwtrixLayoutEditor extends IobWebComponent<EditorSettings, AppLayout | nul
      */
     get #instance(): string {
         const setting = String(this.settings.instance ?? '');
-        if (/^awtrix-ng-base\.\d+$/.test(setting)) {
+        if (/^awtrix-ng-admin\.\d+$/.test(setting)) {
             return setting;
         }
-        const match = /system\.adapter\.(awtrix-ng-base\.\d+)/.exec(globalThis.location?.href ?? '');
-        return match ? match[1] : 'awtrix-ng-base.0';
+        const match = /system\.adapter\.(awtrix-ng-admin\.\d+)/.exec(globalThis.location?.href ?? '');
+        return match ? match[1] : 'awtrix-ng-admin.0';
     }
 
     async #send<T>(command: string, data: unknown, timeoutMs = 6000): Promise<T> {

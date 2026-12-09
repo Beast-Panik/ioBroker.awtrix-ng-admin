@@ -33,7 +33,7 @@
     "Download interval (in seconds)": "Intervalo de download (em segundos)",
     "Download screen content": "Baixe o conteúdo da tela",
     "Duration (in seconds)": "Duração (em segundos)",
-    "Each device gets its own folder below the instance, named like the device (e.g. awtrix-ng-base.0.kitchen) - it is created as soon as the device was reached for the first time. If a device is renamed or removed, its old folder is deleted on the next start.": "Cada dispositivo recebe a sua própria pasta na instância, com o nome do dispositivo (p. ex. awtrix-ng-base.0.kitchen) - é criada assim que o dispositivo for alcançado pela primeira vez. Se um dispositivo for renomeado ou removido, a sua pasta antiga é eliminada no próximo arranque.",
+    "Each device gets its own folder below the instance, named like the device (e.g. awtrix-ng-admin.0.kitchen) - it is created as soon as the device was reached for the first time. If a device is renamed or removed, its old folder is deleted on the next start.": "Cada dispositivo recebe a sua própria pasta na instância, com o nome do dispositivo (p. ex. awtrix-ng-admin.0.kitchen) - é criada assim que o dispositivo for alcançado pela primeira vez. Se um dispositivo for renomeado ou removido, a sua pasta antiga é eliminada no próximo arranque.",
     "Empty = all devices": "Vazio = todos os dispositivos",
     "Expert Apps": "Aplicativos especializados",
     "Expert options": "Opções de especialistas",

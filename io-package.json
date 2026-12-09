@@ -1,6 +1,6 @@
 {
   "common": {
-    "name": "awtrix-ng-base",
+    "name": "awtrix-ng-admin",
     "version": "0.1.0",
     "news": {
       "0.1.0": {
@@ -18,17 +18,17 @@
       }
     },
     "titleLang": {
-      "en": "Awtrix NG Base",
-      "de": "Awtrix NG Base",
-      "ru": "Awtrix NG Base",
-      "pt": "Awtrix NG Base",
-      "nl": "Awtrix NG Base",
-      "fr": "Awtrix NG Base",
-      "it": "Awtrix NG Base",
-      "es": "Awtrix NG Base",
-      "pl": "Awtrix NG Base",
-      "uk": "Awtrix NG Base",
-      "zh-cn": "Awtrix NG Base"
+      "en": "Awtrix NG Admin",
+      "de": "Awtrix NG Admin",
+      "ru": "Awtrix NG Admin",
+      "pt": "Awtrix NG Admin",
+      "nl": "Awtrix NG Admin",
+      "fr": "Awtrix NG Admin",
+      "it": "Awtrix NG Admin",
+      "es": "Awtrix NG Admin",
+      "pl": "Awtrix NG Admin",
+      "uk": "Awtrix NG Admin",
+      "zh-cn": "Awtrix NG Admin"
     },
     "desc": {
       "en": "Controls several Awtrix NG devices with one instance via HTTP",
@@ -63,10 +63,10 @@
       "type": "free"
     },
     "platform": "Javascript/Node.js",
-    "icon": "awtrix-ng-base.png",
+    "icon": "awtrix-ng-admin.png",
     "enabled": true,
-    "extIcon": "https://raw.githubusercontent.com/Beast-Panik/ioBroker.awtrix-ng-base/main/admin/awtrix-ng-base.png",
-    "readme": "https://github.com/Beast-Panik/ioBroker.awtrix-ng-base/blob/main/README.md",
+    "extIcon": "https://raw.githubusercontent.com/Beast-Panik/ioBroker.awtrix-ng-admin/main/admin/awtrix-ng-admin.png",
+    "readme": "https://github.com/Beast-Panik/ioBroker.awtrix-ng-admin/blob/main/README.md",
     "loglevel": "info",
     "mode": "daemon",
     "type": "iot-systems",

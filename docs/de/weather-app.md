@@ -1,6 +1,6 @@
-![Logo](../../admin/awtrix-ng-base.png)
+![Logo](../../admin/awtrix-ng-admin.png)
 
-# ioBroker.awtrix-ng-base
+# ioBroker.awtrix-ng-admin
 
 ## Wetter-App
 
@@ -14,7 +14,7 @@ Dieses Beispiel zeigt das aktuelle Wetter aus dem Adapter [ioBroker.openweatherm
 ### Vorbereitung
 
 1. Lade die Icons aus der Tabelle unten über die Weboberfläche von Awtrix NG auf jede Uhr, die die App zeigen soll. Awtrix NG sucht ein Icon als `/ICONS/<id>.gif` (bzw. `.jpg`) - der Dateiname muss also der Icon-ID entsprechen.
-2. Erstelle in den Instanz-Einstellungen (Tab Expertenoptionen) eine Experten-App mit dem Namen `weather`, wähle optional die Uhren (leer = alle) und speichere die Einstellungen. Die Eingaben unter `awtrix-ng-base.0.apps.weather` gelten für alle gewählten Uhren.
+2. Erstelle in den Instanz-Einstellungen (Tab Expertenoptionen) eine Experten-App mit dem Namen `weather`, wähle optional die Uhren (leer = alle) und speichere die Einstellungen. Die Eingaben unter `awtrix-ng-admin.0.apps.weather` gelten für alle gewählten Uhren.
 3. Lege im Adapter [ioBroker.javascript](https://github.com/ioBroker/ioBroker.javascript) ein neues JavaScript an und füge das Script unten ein.
 
 ### Icons
@@ -35,7 +35,7 @@ Dieses Beispiel zeigt das aktuelle Wetter aus dem Adapter [ioBroker.openweatherm
 
 ```javascript
 // v1.0
-const awtrixApp = 'awtrix-ng-base.0.apps.weather';
+const awtrixApp = 'awtrix-ng-admin.0.apps.weather';
 const weatherPrefix = 'openweathermap.0.forecast.current';
 
 // Temperatur im Text anzeigen

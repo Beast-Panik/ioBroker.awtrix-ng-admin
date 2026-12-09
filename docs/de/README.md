@@ -1,6 +1,6 @@
-![Logo](../../admin/awtrix-ng-base.png)
+![Logo](../../admin/awtrix-ng-admin.png)
 
-# ioBroker.awtrix-ng-base
+# ioBroker.awtrix-ng-admin
 
 ## Anforderungen
 
@@ -14,7 +14,7 @@ Dieser Adapter ist eine eigenständige Weiterentwicklung von [ioBroker.awtrix-ng
 ## Erste Schritte
 
 1. Flashe die Firmware auf das Gerät und füge es zu deinem lokalen Netzwerk per WLAN hinzu - siehe [Dokumentation](https://blueforcer.github.io/awtrix-ng/getting-started/flashing/)
-2. Installiere den Adapter awtrix-ng-base im ioBroker und erstelle eine Instanz (eine Instanz reicht für alle Uhren)
+2. Installiere den Adapter awtrix-ng-admin im ioBroker und erstelle eine Instanz (eine Instanz reicht für alle Uhren)
 3. Öffne die Instanz-Konfiguration, Tab **Uhren**, und klicke auf **Uhren im Netzwerk suchen**. Die neuen Uhren erscheinen unter **Gefundene Uhren** - hake die gewünschten an, ändere bei Bedarf den Namen (z.B. `kueche`) und klicke auf **Ausgewählte Uhren übernehmen**. Oder trage die Uhren von Hand in die Tabelle **Gespeicherte Uhren** ein (IP-Adresse und Port, Standard ist 80)
 4. Speichere die Konfiguration
 
@@ -42,22 +42,22 @@ Den Ordner einer Uhr legt die Instanz erst an, wenn sie die Uhr zum ersten Mal e
 ### Datenpunkte
 
 ```
-awtrix-ng-base.0.info.connection      true, wenn mindestens eine Uhr verbunden ist
-awtrix-ng-base.0.apps.<Experten-App>  Eingaben der Experten-Apps (gemeinsam für alle Uhren), .layout.* für Layouts
-awtrix-ng-base.0.all.*                geht an alle aktiven Uhren (siehe unten)
-awtrix-ng-base.0.<uhr>.info.connection
-awtrix-ng-base.0.<uhr>.settings.*     Einstellungen der Uhr
-awtrix-ng-base.0.<uhr>.display.*      Display, Helligkeit, Moodlight, Bildschirminhalt
-awtrix-ng-base.0.<uhr>.device.*       Gerät, Firmware, Neustart, Schlafmodus
-awtrix-ng-base.0.<uhr>.indicator.*    die drei Indikator-LEDs
-awtrix-ng-base.0.<uhr>.apps.*         Apps der Uhr (Reihenfolge, aktiviert, in den Vordergrund holen)
-awtrix-ng-base.0.<uhr>.audio.*        Radio, MP3-Dateien, Melodien (falls die Uhr es kann)
-awtrix-ng-base.0.<uhr>.meta.*, .sensor.*, .notification.dismiss, .notification.app
+awtrix-ng-admin.0.info.connection      true, wenn mindestens eine Uhr verbunden ist
+awtrix-ng-admin.0.apps.<Experten-App>  Eingaben der Experten-Apps (gemeinsam für alle Uhren), .layout.* für Layouts
+awtrix-ng-admin.0.all.*                geht an alle aktiven Uhren (siehe unten)
+awtrix-ng-admin.0.<uhr>.info.connection
+awtrix-ng-admin.0.<uhr>.settings.*     Einstellungen der Uhr
+awtrix-ng-admin.0.<uhr>.display.*      Display, Helligkeit, Moodlight, Bildschirminhalt
+awtrix-ng-admin.0.<uhr>.device.*       Gerät, Firmware, Neustart, Schlafmodus
+awtrix-ng-admin.0.<uhr>.indicator.*    die drei Indikator-LEDs
+awtrix-ng-admin.0.<uhr>.apps.*         Apps der Uhr (Reihenfolge, aktiviert, in den Vordergrund holen)
+awtrix-ng-admin.0.<uhr>.audio.*        Radio, MP3-Dateien, Melodien (falls die Uhr es kann)
+awtrix-ng-admin.0.<uhr>.meta.*, .sensor.*, .notification.dismiss, .notification.app
 ```
 
 ### Alle Uhren gleichzeitig
 
-Unter `awtrix-ng-base.0.all` gehen Schreibzugriffe an **alle aktiven Uhren** der Tabelle, die schon einen Ordner haben - auch an Uhren, die gerade erst hinzugekommen sind:
+Unter `awtrix-ng-admin.0.all` gehen Schreibzugriffe an **alle aktiven Uhren** der Tabelle, die schon einen Ordner haben - auch an Uhren, die gerade erst hinzugekommen sind:
 
 - Alle schreibbaren Datenpunkte einer Uhr gibt es dort ein zweites Mal, z.B. `all.display.power`, `all.settings.brightness.brightness`, `all.display.moodlight.*`, `all.indicator.1.*`, `all.notification.dismiss`, `all.apps.next` oder `all.device.reboot`. Ein Wert dort wird bei jeder aktiven Uhr in den gleichnamigen Datenpunkt geschrieben. Ausnahme: die Firmware (`device.firmware.*`) - ein Update installierst du pro Uhr.
 - `all.notification.text`: ein Text zeigt sofort eine Benachrichtigung auf allen aktiven Uhren. Symbol, Textfarbe, Dauer, Halten (`hold`), Aufwecken (`wakeup`) und Ton nimmt sie aus den Datenpunkten daneben (`all.notification.icon`, `.textColor`, `.durationMs`, `.hold`, `.wakeup`, `.sound`) - diese also vorher setzen.
@@ -80,7 +80,7 @@ Die Meldung nennt die Uhren mit Modell und Firmware, z.B. `kueche (TC002, 1.3.0)
 
 Mit einer Geräte-ID prüft die Instanz, ob sie mit der richtigen Uhr spricht: Antwortet unter der eingestellten Adresse eine andere Uhr oder gar keine, sucht sie die Uhr im Netzwerk (höchstens alle 5 Minuten). Hat sie eine neue IP-Adresse, wird diese in der Tabelle gespeichert und die Instanz startet neu. Ohne Geräte-ID ist das für diese Uhr abgeschaltet. Steht nur eine Geräte-ID ohne Adresse in der Tabelle, sucht die Instanz die Uhr beim Start.
 
-In Skripten: `sendTo('awtrix-ng-base.0', 'discover', { timeoutMs: 3000 }, result => ...)` antwortet mit `{ error: null, devices: [...] }`, `sendTo('awtrix-ng-base.0', 'getDevices', {}, list => ...)` mit den Namen der eingerichteten Uhren.
+In Skripten: `sendTo('awtrix-ng-admin.0', 'discover', { timeoutMs: 3000 }, result => ...)` antwortet mit `{ error: null, devices: [...] }`, `sendTo('awtrix-ng-admin.0', 'getDevices', {}, list => ...)` mit den Namen der eingerichteten Uhren.
 
 ## FAQ (häufig gestellte Fragen)
 
@@ -137,7 +137,7 @@ Sende eine einmalige Benachrichtigung an die Uhr `kueche`:
 
 ```javascript
 sendTo(
-    'awtrix-ng-base.0',
+    'awtrix-ng-admin.0',
     'notification',
     {
         device: 'kueche', // optional - ohne device: alle Uhren
@@ -165,7 +165,7 @@ Das Nachrichten-Objekt unterstützt dabei alle Optionen, welche in der Firmware 
 Eine Benachrichtigung kann auch das Layout einer App zeigen (siehe [Layout-Editor](#layout-editor)), mit ihren aktuellen Werten - z.B. eine App „klingel“ mit Symbol und Text, gestaltet im Editor:
 
 ```javascript
-sendTo('awtrix-ng-base.0', 'notification', { app: 'klingel', durationMs: 8000, sound: 'gong' });
+sendTo('awtrix-ng-admin.0', 'notification', { app: 'klingel', durationMs: 8000, sound: 'gong' });
 ```
 
 Mit `app` zählen nur `name`, `hold`, `stack`, `wakeup`, `sound`, `durationMs` und `repeat`, Text-Optionen werden ignoriert. Eine Uhr, die die App nicht zeigt, antwortet mit einem Fehler. Der Blockly-Block hat dafür das Feld „App-Layout (statt Text)“, der Datenpunkt `<uhr>.notification.app` macht dasselbe für eine Uhr.
@@ -177,7 +177,7 @@ Töne sind auf dem Gerät gespeicherte MP3-Dateien oder Melodien (RTTTL), die in
 Um einen (vorher angelegten) Ton namens `beispiel` auf allen Uhren abzuspielen:
 
 ```javascript
-sendTo('awtrix-ng-base.0', 'audio', { file: 'beispiel' }, (res) => {
+sendTo('awtrix-ng-admin.0', 'audio', { file: 'beispiel' }, (res) => {
     if (res && res.error) {
         console.error(res.error);
     }
@@ -191,7 +191,7 @@ Das Nachrichten-Objekt unterstützt dabei alle Optionen, welche in der Firmware 
 Um einen eigenen Klingelton nur auf der Uhr `flur` abzuspielen:
 
 ```javascript
-sendTo('awtrix-ng-base.0', 'audio', { device: 'flur', rtttl: 'beep:d=4,o=5,b=120:c,e,g' }, (res) => {
+sendTo('awtrix-ng-admin.0', 'audio', { device: 'flur', rtttl: 'beep:d=4,o=5,b=120:c,e,g' }, (res) => {
     if (res && res.error) {
         console.error(res.error);
     }
@@ -202,7 +202,7 @@ Ein Name oder eine Liste von Alternativen für bestimmte Uhren: `{ device: 'kuec
 
 ### Hilfe für Skripte und KI-Agenten
 
-`sendTo('awtrix-ng-base.0', 'help', {})` antwortet mit `{ help, commands }`: eine Beschreibung aller Nachrichten und Zustände für KI-Agenten (z.B. pi-agent) und Skript-Autoren, sowie die Liste aller Befehle mit `write` (`true`, wenn der Befehl etwas am Gerät verändert). Das funktioniert auch, wenn alle Uhren offline sind.
+`sendTo('awtrix-ng-admin.0', 'help', {})` antwortet mit `{ help, commands }`: eine Beschreibung aller Nachrichten und Zustände für KI-Agenten (z.B. pi-agent) und Skript-Autoren, sowie die Liste aller Befehle mit `write` (`true`, wenn der Befehl etwas am Gerät verändert). Das funktioniert auch, wenn alle Uhren offline sind.
 
 ## Radio
 
@@ -324,7 +324,7 @@ Experten-Apps erlauben es, alle Werte manuell über Zustände zu setzen und dies
 - Erstelle eine neue Experten-App mit einem frei wählbaren Namen (z.B. `test`) und wähle optional die Uhren (leer = alle)
 - Speichere die Instanz-Einstellungen
 
-Danach werden alle steuerbaren Zustände der App `test` unter `awtrix-ng-base.0.apps.test` erstellt - **einmal für alle Uhren**. Um die jeweiligen Werte einer App zu verändern, kann einfach der Wert der Zustände `icon`, `text`, usw. mit eigenen Scripts (z.B. JavaScript oder Blockly) gesetzt werden. Jede Uhr, der die App zugeordnet ist, zeigt die neuen Werte. Sichtbarkeit und Position stellst du pro Uhr unter `<uhr>.apps.test.*` ein.
+Danach werden alle steuerbaren Zustände der App `test` unter `awtrix-ng-admin.0.apps.test` erstellt - **einmal für alle Uhren**. Um die jeweiligen Werte einer App zu verändern, kann einfach der Wert der Zustände `icon`, `text`, usw. mit eigenen Scripts (z.B. JavaScript oder Blockly) gesetzt werden. Jede Uhr, der die App zugeordnet ist, zeigt die neuen Werte. Sichtbarkeit und Position stellst du pro Uhr unter `<uhr>.apps.test.*` ein.
 
 Beispiel: [Wetter-App](weather-app.md) (aktuelles Wetter aus ioBroker.openweathermap)
 
@@ -370,7 +370,7 @@ Jeder Text, jedes Symbol, jeder Fortschrittsbalken und jedes Diagramm hat eine *
 | Datenpunkt | der Wert eines Datenpunkts (Auswahl über den Objekt-Browser) |
 | Verlauf | die Aufzeichnung eines History-Adapters (nur Diagramme, wie bei den Verlaufs-Apps: Instanz, Datenpunkt, letzte oder aggregierte Werte) |
 | Wert der App | was die App ohnehin zeigt: benutzerdefinierte App - der formatierte Wert mit Farbe / Symbol der Schwellwerte, Verlaufs-App - die Diagrammwerte, Experten-App - die Eingaben `text`, `icon`, `progress` ... |
-| Eingabe-Datenpunkt | nur Experten-Apps: ein eigener Datenpunkt `awtrix-ng-base.0.apps.<app>.layout.<element>` für Skripte (Text: Text, Symbol: Name des Symbols, Fortschritt: Zahl, Diagramm: JSON-Liste von Zahlen, z.B. `[1,3,2]`) |
+| Eingabe-Datenpunkt | nur Experten-Apps: ein eigener Datenpunkt `awtrix-ng-admin.0.apps.<app>.layout.<element>` für Skripte (Text: Text, Symbol: Name des Symbols, Fortschritt: Zahl, Diagramm: JSON-Liste von Zahlen, z.B. `[1,3,2]`) |
 
 **Platzhalter in Texten:** `%s` = Wert, `%u` = Einheit des ersten Datenpunkts; bei mehreren Datenpunkten `{1}`, `{2}` ... = ihre Werte und `{u1}`, `{u2}` ... = ihre Einheiten. Beispiel: `{1}°  {2}%`. Zahlen werden im Zahlenformat der Instanz geschrieben; „Nachkommastellen“ rundet sie.
 

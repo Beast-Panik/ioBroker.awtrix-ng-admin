@@ -1,12 +1,12 @@
-![Logo](admin/awtrix-ng-base.png)
+![Logo](admin/awtrix-ng-admin.png)
 
-# ioBroker.awtrix-ng-base
+# ioBroker.awtrix-ng-admin
 
-![GitHub](https://img.shields.io/github/license/Beast-Panik/ioBroker.awtrix-ng-base?style=flat-square)
-![GitHub repo size](https://img.shields.io/github/repo-size/Beast-Panik/ioBroker.awtrix-ng-base?logo=github&style=flat-square)
-![GitHub commit activity](https://img.shields.io/github/commit-activity/m/Beast-Panik/ioBroker.awtrix-ng-base?logo=github&style=flat-square)
-![GitHub last commit](https://img.shields.io/github/last-commit/Beast-Panik/ioBroker.awtrix-ng-base?logo=github&style=flat-square)
-![GitHub issues](https://img.shields.io/github/issues/Beast-Panik/ioBroker.awtrix-ng-base?logo=github&style=flat-square)
+![GitHub](https://img.shields.io/github/license/Beast-Panik/ioBroker.awtrix-ng-admin?style=flat-square)
+![GitHub repo size](https://img.shields.io/github/repo-size/Beast-Panik/ioBroker.awtrix-ng-admin?logo=github&style=flat-square)
+![GitHub commit activity](https://img.shields.io/github/commit-activity/m/Beast-Panik/ioBroker.awtrix-ng-admin?logo=github&style=flat-square)
+![GitHub last commit](https://img.shields.io/github/last-commit/Beast-Panik/ioBroker.awtrix-ng-admin?logo=github&style=flat-square)
+![GitHub issues](https://img.shields.io/github/issues/Beast-Panik/ioBroker.awtrix-ng-admin?logo=github&style=flat-square)
 
 Control several [Awtrix NG](https://github.com/Blueforcer/awtrix-ng) devices (e.g. Ulanzi TC001, TC002) with one instance via HTTP.
 
@@ -25,6 +25,7 @@ Independent further development of [ioBroker.awtrix-ng](https://github.com/klein
 -->
 ### **WORK IN PROGRESS**
 
+* (@Beast-Panik) **Breaking change:** renamed from awtrix-ng-base to awtrix-ng-admin (package `iobroker.awtrix-ng-admin`, states `awtrix-ng-admin.<instance>.*`, repository `Beast-Panik/ioBroker.awtrix-ng-admin`) - an installation of awtrix-ng-base is not taken over: install awtrix-ng-admin, set up the devices again and change scripts from `awtrix-ng-base.0` to `awtrix-ng-admin.0`
 * (@Beast-Panik) Layout editor: custom, history and expert apps can get their own layout with several texts, icons, progress bars, charts, rectangles and lines - drawn in a WYSIWYG editor in the instance configuration (pixel fonts of the clocks, current values, "Show on clock" with the real pixels of the display); one layout per display size (TC001 32x8, TC002 52x16), a missing size shows the next smaller layout centered. On the TC002 the elements become regions of the clock, on the TC001 the adapter draws them. Values come from fixed values, states, history adapters, the app itself or (expert apps) input states `apps.<app>.layout.<element>`. Needs Admin 8.3.10 or later
 * (@Beast-Panik) Notifications can show the layout of an app: parameter `app` of the message `notification`, field "App layout" of the Blockly block, states `all.notification.app` and `<device>.notification.app`
 * (@Beast-Panik) New messages `getDisplays`, `getIconImage`, `getAppValues` and `previewLayout` (used by the layout editor)

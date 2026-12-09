@@ -1,8 +1,8 @@
 {
     "cli": true,
     "target": "directory",
-    "adapterName": "awtrix-ng-base",
-    "title": "Awtrix NG Base",
+    "adapterName": "awtrix-ng-admin",
+    "title": "Awtrix NG Admin",
     "description": "Controls several Awtrix NG devices with one instance via HTTP",
     "keywords": ["awtrix", "ulanzi", "tc001", "pixel-clock"],
     "expert": "yes",

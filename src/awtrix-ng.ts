@@ -124,7 +124,7 @@ export class AwtrixNg extends utils.Adapter {
     public constructor(options: Partial<utils.AdapterOptions> = {}) {
         super({
             ...options,
-            name: 'awtrix-ng-base',
+            name: 'awtrix-ng-admin',
             useFormatDate: true,
         });
 
