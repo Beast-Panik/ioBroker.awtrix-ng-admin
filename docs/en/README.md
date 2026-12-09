@@ -265,7 +265,45 @@ The following combinations will lead to a warning in the log:
 
 ### History apps / graphs
 
-TODO
+A history app shows the latest values of a state as a small line or bar chart, e.g. the temperature of the last hours. The values do not come from the state directly but from the recording of a history adapter, e.g. [History](https://github.com/ioBroker/ioBroker.history), [InfluxDB](https://github.com/ioBroker/ioBroker.influxdb) or [SQL](https://github.com/ioBroker/ioBroker.sql).
+
+**Requirements:**
+
+- An instance of a history adapter is running.
+- Logging of the state is enabled in exactly this instance (tab Objects, gear icon of the state).
+- The state contains numbers. Other values are skipped.
+
+If a requirement is missing, a message is logged on start. The adapter checks again on every refresh. As soon as everything is in place, the app appears without restarting the instance.
+
+**Settings** (tab Apps, section History Apps):
+
+| Field | Meaning |
+|-------|---------|
+| Name | Name of the app (see the rules above) |
+| Devices | Devices which show the app (empty = all) |
+| Icon | Optional icon on the left. With an icon the chart has room for 11 values, without one for 16 |
+| Duration (in seconds) | Display time in the app loop (0 = default of the device) |
+| Repetitions | How often the app is repeated (0 = default of the device) |
+| Source instance | Instance of the history adapter, e.g. `history.0` |
+| Object | State whose history is shown |
+| Chart color | Color of the line or bars (default red `#FF0000`) |
+| Background color | Background of the app (default black `#000000`) |
+| Display as | Line or bar |
+| Mode | Last values or aggregated values (see below) |
+| Aggregation | Only with "Aggregated values": average, min, max or count |
+| Step size | Only with "Aggregated values": length of one step in seconds (default 3600 = 1 hour) |
+
+**Mode:**
+
+- **Last values:** the latest single values as recorded by the history adapter. The time span of the chart depends on how often values are recorded.
+- **Aggregated values:** the time is split into steps of the configured step size, and each step gives one value (average, lowest or highest value, or number of values). This gives the chart fixed intervals. Example: step size 3600 and average show the hourly averages of the last 16 hours (without an icon).
+
+**Display and refresh:**
+
+- Values are rounded to whole numbers. The chart scales automatically: the lowest and the highest value use the full height.
+- All history apps are read again and sent to the devices every "Refresh interval (in seconds)" (default 300). A new value appears with the next refresh.
+- History apps are always sent with a lifetime (interval plus 60 seconds). If the instance is not running anymore, they disappear from the device by themselves, even without the option "Delete apps when instance is stopped".
+- If the history adapter returns no values, the app is removed from the device until values are available again.
 
 **History apps just display acknowledged history values! Control states with `ack: false` are filtered and ignored!**
 
