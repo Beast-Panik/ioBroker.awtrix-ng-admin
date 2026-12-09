@@ -3,6 +3,7 @@ import { strict as assert } from 'node:assert';
 
 import type { DiscoveredDevice } from './discovery';
 import {
+    adoptFoundDevices,
     appMatchesDevice,
     boardName,
     checkDeviceName,
@@ -127,22 +128,29 @@ describe('device-config', () => {
     });
 
     describe('mergeDiscoveredDevices', () => {
-        it('adds new devices and keeps the existing rows', () => {
+        const statusOf = (result: ReturnType<typeof mergeDiscoveredDevices>, status: string): string[] =>
+            result.matches.filter(m => m.status === status).map(m => m.name);
+
+        it('lists new devices separately and keeps the table', () => {
             const result = mergeDiscoveredDevices(
                 [{ enabled: false, name: 'kueche', host: '172.22.0.10', port: 80, deviceId: 'aabbccddeeff' }],
                 [
                     found({ id: 'aabbccddeeff', name: 'awtrixng-ddeeff', host: '172.22.0.10' }),
-                    found({ id: 'ccc4b277b961', name: 'awtrixng-77b961', host: '172.22.0.138' }),
+                    found({
+                        id: 'ccc4b277b961',
+                        name: 'awtrixng-77b961',
+                        host: '172.22.0.138',
+                        boardType: 'tc002',
+                        version: '1.3.0',
+                    }),
                 ],
             );
 
-            assert.deepEqual(result.added, ['awtrixng-77b961']);
-            assert.deepEqual(result.updated, []);
             assert.deepEqual(
                 result.matches.map(m => [m.name, m.status]),
                 [
                     ['kueche', 'known'],
-                    ['awtrixng-77b961', 'added'],
+                    ['awtrixng-77b961', 'new'],
                 ],
             );
             assert.deepEqual(result.devices, [
@@ -155,21 +163,21 @@ describe('device-config', () => {
                     userName: '',
                     userPassword: '',
                 },
+            ]);
+            assert.deepEqual(result.found, [
                 {
-                    enabled: true,
+                    adopt: true,
                     name: 'awtrixng-77b961',
                     host: '172.22.0.138',
                     port: 80,
                     deviceId: 'ccc4b277b961',
-                    userName: '',
-                    userPassword: '',
-                    model: '',
-                    firmware: '',
+                    model: 'TC002',
+                    firmware: '1.3.0',
                 },
             ]);
         });
 
-        it('fills in model and firmware of all found devices', () => {
+        it('fills in model and firmware of the saved devices', () => {
             const result = mergeDiscoveredDevices(
                 [
                     { name: 'kueche', host: '172.22.0.10', port: 80, deviceId: 'aabbccddeeff', model: 'alt' },
@@ -179,13 +187,6 @@ describe('device-config', () => {
                     found({ id: 'aabbccddeeff', host: '172.22.0.10', boardType: 'tc002', version: '1.3.0' }),
                     // login required: no details - the old values are kept
                     found({ id: '', host: '172.22.0.20', authRequired: true }),
-                    found({
-                        id: 'ccc4b277b961',
-                        name: 'neu',
-                        host: '172.22.0.138',
-                        boardType: 'awtrixng',
-                        version: '1.3.0',
-                    }),
                 ],
             );
 
@@ -194,11 +195,10 @@ describe('device-config', () => {
                 [
                     ['kueche', 'TC002', '1.3.0'],
                     ['flur', 'ESP32', '1.1.2'],
-                    ['neu', 'ESP32', '1.3.0'],
                 ],
             );
-            assert.deepEqual(result.added, ['neu']);
-            assert.deepEqual(result.updated, []);
+            assert.deepEqual(result.found, []);
+            assert.deepEqual(statusOf(result, 'updated'), []);
         });
 
         it('keeps the credentials of the rows (password stays encrypted)', () => {
@@ -216,7 +216,7 @@ describe('device-config', () => {
                 [found({ id: 'aabbccddeeff', name: 'awtrixng-ddeeff', host: '172.22.0.10' })],
             );
 
-            assert.deepEqual(result.updated, ['kueche']);
+            assert.deepEqual(statusOf(result, 'updated'), ['kueche']);
             assert.equal(result.devices[0].userName, 'admin');
             assert.equal(result.devices[0].userPassword, '\u0001x');
         });
@@ -227,8 +227,8 @@ describe('device-config', () => {
                 [found({ id: 'aabbccddeeff', name: 'awtrixng-ddeeff', host: '172.22.0.99', port: 8080 })],
             );
 
-            assert.deepEqual(result.added, []);
-            assert.deepEqual(result.updated, ['kueche']);
+            assert.deepEqual(result.found, []);
+            assert.deepEqual(statusOf(result, 'updated'), ['kueche']);
             assert.equal(result.devices[0].host, '172.22.0.99');
             assert.equal(result.devices[0].port, 8080);
             assert.equal(result.devices[0].deviceId, 'AA:BB:CC:DD:EE:FF');
@@ -240,8 +240,8 @@ describe('device-config', () => {
                 [found({ id: '112233445566', name: 'awtrixng-445566', host: '172.22.0.20' })],
             );
 
-            assert.deepEqual(result.added, []);
-            assert.deepEqual(result.updated, ['flur']);
+            assert.deepEqual(result.found, []);
+            assert.deepEqual(statusOf(result, 'updated'), ['flur']);
             assert.equal(result.devices[0].deviceId, '112233445566');
         });
 
@@ -251,20 +251,89 @@ describe('device-config', () => {
                 [found({ id: '112233445566', name: 'awtrixng-445566', host: '172.22.0.20' })],
             );
 
-            assert.deepEqual(result.added, []);
-            assert.deepEqual(result.updated, []);
+            assert.deepEqual(result.found, []);
+            assert.deepEqual(statusOf(result, 'known'), ['flur']);
         });
 
-        it('gives every new device a unique name', () => {
+        it('gives every new device a unique name (also against the table)', () => {
             const result = mergeDiscoveredDevices(
-                [],
+                [{ name: 'clock', host: '192.168.77.9', port: 80, deviceId: '' }],
                 [
                     found({ id: '000000000001', name: 'clock', host: '192.168.77.1' }),
                     found({ id: '000000000002', name: 'clock', host: '192.168.77.2' }),
                 ],
             );
 
-            assert.deepEqual(result.added, ['clock', 'clock_2']);
+            assert.deepEqual(
+                result.found.map(d => d.name),
+                ['clock_2', 'clock_3'],
+            );
+        });
+    });
+
+    describe('adoptFoundDevices', () => {
+        const table = [{ enabled: false, name: 'kueche', host: '172.22.0.10', port: 80, deviceId: 'aabbccddeeff' }];
+        const foundRows = [
+            {
+                adopt: true,
+                name: ' flur ',
+                host: '172.22.0.20',
+                port: 80,
+                deviceId: '112233445566',
+                model: 'ESP32',
+                firmware: '1.3.0',
+            },
+            { adopt: false, name: 'bad', host: '172.22.0.30', port: '8080', deviceId: '', model: '', firmware: '' },
+        ];
+
+        it('moves the checked rows to the table and keeps the others', () => {
+            const result = adoptFoundDevices(table, foundRows);
+
+            assert.deepEqual(result.errors, []);
+            assert.deepEqual(result.adopted, ['flur']);
+            assert.deepEqual(result.devices[1], {
+                enabled: true,
+                name: 'flur',
+                host: '172.22.0.20',
+                port: 80,
+                deviceId: '112233445566',
+                userName: '',
+                userPassword: '',
+                model: 'ESP32',
+                firmware: '1.3.0',
+            });
+            assert.equal(result.devices[0].enabled, false);
+            assert.deepEqual(
+                result.found.map(d => [d.name, d.port]),
+                [['bad', 8080]],
+            );
+        });
+
+        it('adopts nothing if nothing is checked', () => {
+            const result = adoptFoundDevices(table, [{ ...foundRows[0], adopt: false }]);
+
+            assert.deepEqual(result.adopted, []);
+            assert.equal(result.devices.length, 1);
+            assert.equal(result.found.length, 1);
+        });
+
+        it('rejects invalid and duplicate names (case is ignored)', () => {
+            for (const names of [['KUECHE'], ['all'], ['a b'], ['x', 'X']]) {
+                const rows = names.map(name => ({ ...foundRows[0], name }));
+                const result = adoptFoundDevices(table, rows);
+
+                assert.equal(result.errors.length, 1, names.join());
+                assert.deepEqual(result.adopted, []);
+                assert.equal(result.devices.length, 1);
+                assert.equal(result.found.length, rows.length);
+            }
+        });
+
+        it('ignores a missing list', () => {
+            const result = adoptFoundDevices(table, undefined);
+
+            assert.deepEqual(result.adopted, []);
+            assert.deepEqual(result.found, []);
         });
     });
 

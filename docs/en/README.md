@@ -15,14 +15,14 @@ This adapter is an independent further development of [ioBroker.awtrix-ng](https
 
 1. Flash the firmware on your device and add it to your WiFi network - see [documentation](https://blueforcer.github.io/awtrix-ng/getting-started/flashing/)
 2. Install the adapter awtrix-ng-base in ioBroker and add an instance (one instance is enough for all devices)
-3. Open the instance configuration, tab **Devices**, and click **Add devices found in the network** - or enter your devices in the table (IP address and port, default is 80)
-4. Give each device a name (e.g. `kitchen`) and save the configuration
+3. Open the instance configuration, tab **Devices**, and click **Search devices in the network**. The new devices are listed under **Found devices** - check the ones you want, change the name if you like (e.g. `kitchen`) and click **Adopt selected devices**. Or enter your devices in the table **Saved devices** (IP address and port, default is 80)
+4. Save the configuration
 
 The adapter automatically checks for firmware updates of each device at startup. A manual check can be triggered with `<device>.device.firmware.checkUpdate`. The result is shown in `<device>.device.firmware.available`, and the latest version in `<device>.device.firmware.latestVersion`. `<device>.device.firmware.status` reports check/install progress and errors. Use `<device>.device.firmware.install` to download, verify, and install an available update. The device will reboot afterwards.
 
 ## Devices
 
-The devices are listed in the table of the tab **Devices** of the instance configuration:
+The devices are listed in the table **Saved devices** of the tab **Devices** of the instance configuration:
 
 | Column | Meaning |
 |--------|---------|
@@ -31,6 +31,7 @@ The devices are listed in the table of the tab **Devices** of the instance confi
 | Model, Firmware | Just shown - filled in by the search (state at the last search), e.g. `TC002` and `1.3.0`. TC001 and other ESP32 devices just report `ESP32` |
 | IP / Hostname, Port | Address of the device in the local network |
 | Device ID (MAC) | uid / Wi-Fi MAC of the device - used to find the device again after its IP address has changed |
+| Web interface | Button **Open**: opens the web interface of the device (`http://<IP>/`) in a new tab |
 | Username, Password | Just if the device has its own login - empty means: credentials of the tab Options |
 
 Username and password of the tab Options apply to all devices without own credentials in the table, the HTTP timeout applies to all devices. The password of the table is stored encrypted. This needs a current admin (component json-config 10.1.3 or later, from mid October 2026) - older versions stored passwords of tables incorrectly.
@@ -63,12 +64,17 @@ Writes below `awtrix-ng-base.0.all` go to **all enabled devices** of the table -
 
 ### Find devices in the network
 
-The button **Add devices found in the network** searches Awtrix NG devices in the local network (the instance has to run). It uses both ways the firmware offers:
+The button **Search devices in the network** searches Awtrix NG devices in the local network (the instance has to run). It uses both ways the firmware offers:
 
 - **mDNS** (service `_awtrixng._tcp`): also works across subnets if the router forwards mDNS
 - **UDP broadcast** (`FIND_AWTRIXNG` to port 4210, answer to port 4211): only within the same subnet, for networks without mDNS
 
-Each device found is checked with `GET /api/v1/device`. Devices which are not in the table yet (same device ID or same address) are added with a name from their hostname (e.g. `awtrixng-77b961`) - you can change the name afterwards. If you give the device its own hostname in its web interface (e.g. `kitchen`), this one is used. For each device found, the search fills in model and firmware in the table, also for devices which are already in the table. The message names them too, e.g. `kitchen (TC002, 1.3.0)`. For known devices, a changed address or a missing device ID is filled in. Save the configuration afterwards.
+Each device found is checked with `GET /api/v1/device`. Then the search separates:
+
+- **New devices** (neither device ID nor address are under **Saved devices**) are listed under **Found devices** - with a name from their hostname (e.g. `awtrixng-77b961`), model, firmware, address and a button to the web interface. If you give the device its own hostname in its web interface (e.g. `kitchen`), this one is suggested. Check the devices you want (all are preselected), change the name if you like and click **Adopt selected devices**: they move to the table **Saved devices**. The list of found devices itself is not saved.
+- **Saved devices** stay in their table: the search just fills in model and firmware as well as a changed address or a missing device ID.
+
+The message names the devices with model and firmware, e.g. `kitchen (TC002, 1.3.0)`. Save the configuration afterwards.
 
 With a device ID, the instance checks that it talks to the right device: if another device answers at the configured address, or no device answers at all, it searches the device in the network (at most every 5 minutes). If the device has a new IP address, it is saved in the table and the instance restarts. Leave the device ID empty to switch this off for the device. If the table contains just a device ID without address, the instance searches the device on startup.
 

@@ -15,14 +15,14 @@ Dieser Adapter ist eine eigenständige Weiterentwicklung von [ioBroker.awtrix-ng
 
 1. Flashe die Firmware auf das Gerät und füge es zu deinem lokalen Netzwerk per WLAN hinzu - siehe [Dokumentation](https://blueforcer.github.io/awtrix-ng/getting-started/flashing/)
 2. Installiere den Adapter awtrix-ng-base im ioBroker und erstelle eine Instanz (eine Instanz reicht für alle Uhren)
-3. Öffne die Instanz-Konfiguration, Tab **Uhren**, und klicke auf **Im Netzwerk gefundene Uhren hinzufügen** - oder trage die Uhren von Hand in die Tabelle ein (IP-Adresse und Port, Standard ist 80)
-4. Gib jeder Uhr einen Namen (z.B. `kueche`) und speichere die Konfiguration
+3. Öffne die Instanz-Konfiguration, Tab **Uhren**, und klicke auf **Uhren im Netzwerk suchen**. Die neuen Uhren erscheinen unter **Gefundene Uhren** - hake die gewünschten an, ändere bei Bedarf den Namen (z.B. `kueche`) und klicke auf **Ausgewählte Uhren übernehmen**. Oder trage die Uhren von Hand in die Tabelle **Gespeicherte Uhren** ein (IP-Adresse und Port, Standard ist 80)
+4. Speichere die Konfiguration
 
 Beim Adapterstart wird für jede Uhr automatisch nach Firmware-Updates gesucht. Eine manuelle Prüfung lässt sich über `<uhr>.device.firmware.checkUpdate` auslösen. Das Ergebnis wird in `<uhr>.device.firmware.available` und die neueste Version in `<uhr>.device.firmware.latestVersion` angezeigt. `<uhr>.device.firmware.status` zeigt den Prüf- bzw. Installationsstatus und mögliche Fehler. Mit `<uhr>.device.firmware.install` wird ein verfügbares Update heruntergeladen, geprüft und auf dem Gerät installiert. Das Gerät startet anschließend neu.
 
 ## Uhren
 
-Die Uhren stehen in der Tabelle im Tab **Uhren** der Instanz-Konfiguration:
+Die Uhren stehen in der Tabelle **Gespeicherte Uhren** im Tab **Uhren** der Instanz-Konfiguration:
 
 | Spalte | Bedeutung |
 |--------|-----------|
@@ -31,6 +31,7 @@ Die Uhren stehen in der Tabelle im Tab **Uhren** der Instanz-Konfiguration:
 | Modell, Firmware | Nur zur Anzeige - trägt die Suche ein (Stand der letzten Suche), z.B. `TC002` und `1.3.0`. TC001 und andere ESP32-Uhren melden sich nur als `ESP32` |
 | IP / Hostname, Port | Adresse der Uhr im lokalen Netzwerk |
 | Geräte-ID (MAC) | uid / WLAN-MAC der Uhr - damit findet die Instanz die Uhr nach einem Wechsel der IP-Adresse wieder |
+| Webinterface | Knopf **Öffnen**: öffnet die Weboberfläche der Uhr (`http://<IP>/`) in einem neuen Tab |
 | Benutzername, Passwort | Nur wenn die Uhr eine eigene Anmeldung hat - leer bedeutet: Zugangsdaten aus dem Tab Optionen |
 
 Benutzername und Passwort im Tab Optionen gelten für alle Uhren ohne eigene Zugangsdaten in der Tabelle, der HTTP-Timeout gilt für alle Uhren. Das Passwort in der Tabelle wird verschlüsselt gespeichert. Dafür braucht es einen aktuellen Admin (Komponente json-config 10.1.3 oder neuer, ab Mitte Oktober 2026) - ältere Versionen speicherten Passwörter in Tabellen fehlerhaft.
@@ -63,12 +64,17 @@ Unter `awtrix-ng-base.0.all` gehen Schreibzugriffe an **alle aktiven Uhren** der
 
 ### Uhren im Netzwerk finden
 
-Der Knopf **Im Netzwerk gefundene Uhren hinzufügen** sucht Awtrix-NG-Geräte im lokalen Netzwerk (die Instanz muss laufen). Er nutzt beide Wege, die die Firmware anbietet:
+Der Knopf **Uhren im Netzwerk suchen** sucht Awtrix-NG-Geräte im lokalen Netzwerk (die Instanz muss laufen). Er nutzt beide Wege, die die Firmware anbietet:
 
 - **mDNS** (Dienst `_awtrixng._tcp`): funktioniert auch über Subnetze hinweg, wenn der Router mDNS weiterleitet
 - **UDP-Broadcast** (`FIND_AWTRIXNG` an Port 4210, Antwort an Port 4211): nur im selben Subnetz, für Netzwerke ohne mDNS
 
-Jedes gefundene Gerät wird mit `GET /api/v1/device` geprüft. Uhren, die noch nicht in der Tabelle stehen (gleiche Geräte-ID oder gleiche Adresse), werden mit einem Namen aus ihrem Hostnamen ergänzt (z.B. `awtrixng-77b961`) - den Namen kannst du danach ändern. Gibst du der Uhr in ihrer Weboberfläche einen eigenen Hostnamen (z.B. `kueche`), wird dieser übernommen. Bei jeder gefundenen Uhr trägt die Suche Modell und Firmware in die Tabelle ein, auch bei Uhren, die schon in der Tabelle stehen. Die Meldung nennt sie ebenfalls, z.B. `kueche (TC002, 1.3.0)`. Bei bekannten Uhren werden eine geänderte Adresse oder eine fehlende Geräte-ID nachgetragen. Anschließend die Konfiguration speichern.
+Jedes gefundene Gerät wird mit `GET /api/v1/device` geprüft. Die Suche trennt dann:
+
+- **Neue Uhren** (weder Geräte-ID noch Adresse stehen unter **Gespeicherte Uhren**) erscheinen in der Liste **Gefundene Uhren** - mit einem Namen aus ihrem Hostnamen (z.B. `awtrixng-77b961`), Modell, Firmware, Adresse und einem Knopf zum Webinterface. Gibst du der Uhr in ihrer Weboberfläche einen eigenen Hostnamen (z.B. `kueche`), wird dieser vorgeschlagen. Hake die gewünschten Uhren an (alle sind vorausgewählt), ändere bei Bedarf den Namen und klicke auf **Ausgewählte Uhren übernehmen**: Sie wandern in die Tabelle **Gespeicherte Uhren**. Die Liste der gefundenen Uhren selbst wird nicht gespeichert.
+- **Gespeicherte Uhren** bleiben in ihrer Tabelle: Die Suche trägt nur Modell und Firmware ein sowie eine geänderte Adresse oder eine fehlende Geräte-ID.
+
+Die Meldung nennt die Uhren mit Modell und Firmware, z.B. `kueche (TC002, 1.3.0)`. Anschließend die Konfiguration speichern.
 
 Mit einer Geräte-ID prüft die Instanz, ob sie mit der richtigen Uhr spricht: Antwortet unter der eingestellten Adresse eine andere Uhr oder gar keine, sucht sie die Uhr im Netzwerk (höchstens alle 5 Minuten). Hat sie eine neue IP-Adresse, wird diese in der Tabelle gespeichert und die Instanz startet neu. Ohne Geräte-ID ist das für diese Uhr abgeschaltet. Steht nur eine Geräte-ID ohne Adresse in der Tabelle, sucht die Instanz die Uhr beim Start.
 

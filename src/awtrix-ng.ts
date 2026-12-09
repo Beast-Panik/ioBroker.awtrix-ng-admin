@@ -17,6 +17,7 @@ import {
 import { AwtrixDevice } from './lib/device';
 import type { DeviceAuth, DeviceConfig } from './lib/device-config';
 import {
+    adoptFoundDevices,
     labelDiscoveredDevice,
     mergeDiscoveredDevices,
     resolveDeviceAuth,
@@ -531,8 +532,11 @@ export class AwtrixNg extends utils.Adapter {
             case 'getDevices':
                 return this.getDeviceSelectList(options);
 
-            case 'addDiscoveredDevices':
-                return this.addDiscoveredDevices(options);
+            case 'findDevices':
+                return this.findDevices(options);
+
+            case 'adoptDevices':
+                return this.adoptDevices(options);
 
             case 'getBackgroundEffects':
                 return this.getBackgroundEffects(options);
@@ -726,25 +730,26 @@ export class AwtrixNg extends utils.Adapter {
     }
 
     /**
-     * Message "addDiscoveredDevices" (button in the instance configuration): adds devices found in the
-     * network to the given device table. The admin takes the answer (native) into the configuration.
+     * Message "findDevices" (button in the instance configuration): searches devices in the network.
+     * Devices of the table get a changed address, uid, model and firmware; the others are returned as list of
+     * found devices (attribute _found of the admin, not saved). The admin takes the answer (native) into the form.
      *
      * @param options - devices (current table of the admin), timeoutMs
      */
-    private async addDiscoveredDevices(options: Record<string, any>): Promise<Record<string, unknown>> {
+    private async findDevices(options: Record<string, any>): Promise<Record<string, unknown>> {
         const timeoutMs = Math.min(Math.max(Number(options.timeoutMs) || DEFAULT_DISCOVERY_TIMEOUT_MS, 1000), 10000);
         const found = await discoverDevices({ timeoutMs, auth: this.getAuth(), log: this.log });
-        this.log.debug(`[addDiscoveredDevices] found ${found.length} device(s): ${JSON.stringify(found)}`);
+        this.log.debug(`[findDevices] found ${found.length} device(s): ${JSON.stringify(found)}`);
 
         if (found.length === 0) {
-            return { result: 'noDevicesFound' };
+            return { native: { _found: [] }, result: 'noDevicesFound' };
         }
 
         const rows = Array.isArray(options.devices) ? options.devices : this.config.devices;
-        const { devices, matches } = mergeDiscoveredDevices(rows, found);
+        const { devices, found: newDevices, matches } = mergeDiscoveredDevices(rows, found);
 
         // e.g. "kitchen (TC002, 1.3.0)"
-        const labels = (status: 'added' | 'updated' | 'known'): string =>
+        const labels = (status: 'new' | 'updated' | 'known'): string =>
             matches
                 .filter(m => m.status === status)
                 .map(m => labelDiscoveredDevice(m.name, m.device))
@@ -752,14 +757,34 @@ export class AwtrixNg extends utils.Adapter {
 
         if (!matches.some(m => m.status !== 'known')) {
             // the table gets the current model and firmware of the devices anyway
-            return { native: { devices }, result: 'noNewDevices', args: [labels('known')] };
+            return { native: { devices, _found: [] }, result: 'noNewDevices', args: [labels('known')] };
         }
 
         return {
-            native: { devices },
-            result: 'devicesAdded',
-            args: [labels('added'), labels('updated')],
+            native: { devices, _found: newDevices },
+            result: 'devicesFound',
+            args: [labels('new'), labels('updated')],
         };
+    }
+
+    /**
+     * Message "adoptDevices" (button in the instance configuration): moves the checked found devices
+     * to the device table. The admin takes the answer (native) into the form - the user saves it.
+     *
+     * @param options - devices (current table of the admin), found (list of found devices of the admin)
+     */
+    private adoptDevices(options: Record<string, any>): Record<string, unknown> {
+        const rows = Array.isArray(options.devices) ? options.devices : this.config.devices;
+        const { devices, found, adopted, errors } = adoptFoundDevices(rows, options.found);
+
+        if (errors.length) {
+            return { error: 'invalidDeviceNames', args: [errors.join('; ')] };
+        }
+        if (!adopted.length) {
+            return { result: 'noDevicesSelected' };
+        }
+
+        return { native: { devices, _found: found }, result: 'devicesAdopted', args: [adopted.join(', ')] };
     }
 
     /**
