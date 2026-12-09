@@ -161,7 +161,7 @@ export class AwtrixDevice extends EventEmitter {
     public readonly definition: DeviceConfig;
     /** Name of the folder below the instance */
     public readonly name: string;
-    /** Full id of the folder, e.g. awtrix-ng-base.0.kitchen */
+    /** Full id of the folder, e.g. awtrix-ng-admin.0.kitchen */
     public readonly namespace: string;
     public readonly log: ioBroker.Logger;
 

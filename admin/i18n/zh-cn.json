@@ -33,7 +33,7 @@
     "Download interval (in seconds)": "下载间隔（秒）",
     "Download screen content": "下载屏幕内容",
     "Duration (in seconds)": "时长（秒）",
-    "Each device gets its own folder below the instance, named like the device (e.g. awtrix-ng-base.0.kitchen) - it is created as soon as the device was reached for the first time. If a device is renamed or removed, its old folder is deleted on the next start.": "每个设备在实例下都有一个以设备名称命名的文件夹（例如 awtrix-ng-base.0.kitchen）——设备首次可达时创建。如果设备被重命名或删除，其旧文件夹会在下次启动时删除。",
+    "Each device gets its own folder below the instance, named like the device (e.g. awtrix-ng-admin.0.kitchen) - it is created as soon as the device was reached for the first time. If a device is renamed or removed, its old folder is deleted on the next start.": "每个设备在实例下都有一个以设备名称命名的文件夹（例如 awtrix-ng-admin.0.kitchen）——设备首次可达时创建。如果设备被重命名或删除，其旧文件夹会在下次启动时删除。",
     "Empty = all devices": "留空 = 所有设备",
     "Expert Apps": "专家应用程序",
     "Expert options": "专家选项",

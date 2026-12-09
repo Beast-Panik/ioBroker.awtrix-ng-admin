@@ -33,7 +33,7 @@
     "Download interval (in seconds)": "Downloadinterval (in seconden)",
     "Download screen content": "Scherminhoud downloaden",
     "Duration (in seconds)": "Duur (in seconden)",
-    "Each device gets its own folder below the instance, named like the device (e.g. awtrix-ng-base.0.kitchen) - it is created as soon as the device was reached for the first time. If a device is renamed or removed, its old folder is deleted on the next start.": "Elk apparaat krijgt een eigen map onder de instantie met de naam van het apparaat (bijv. awtrix-ng-base.0.kitchen) - deze wordt aangemaakt zodra het apparaat voor het eerst bereikt is. Als een apparaat wordt hernoemd of verwijderd, wordt de oude map bij de volgende start verwijderd.",
+    "Each device gets its own folder below the instance, named like the device (e.g. awtrix-ng-admin.0.kitchen) - it is created as soon as the device was reached for the first time. If a device is renamed or removed, its old folder is deleted on the next start.": "Elk apparaat krijgt een eigen map onder de instantie met de naam van het apparaat (bijv. awtrix-ng-admin.0.kitchen) - deze wordt aangemaakt zodra het apparaat voor het eerst bereikt is. Als een apparaat wordt hernoemd of verwijderd, wordt de oude map bij de volgende start verwijderd.",
     "Empty = all devices": "Leeg = alle apparaten",
     "Expert Apps": "Deskundige apps",
     "Expert options": "Deskundige opties",

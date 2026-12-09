@@ -4,7 +4,7 @@ import { normalizeDeviceId } from './discovery';
 /** One configured device (row of the table "devices" in the instance configuration) */
 export type DeviceConfig = {
     enabled: boolean;
-    /** Name of the folder below the instance, e.g. "kitchen" -> awtrix-ng-base.0.kitchen.*/
+    /** Name of the folder below the instance, e.g. "kitchen" -> awtrix-ng-admin.0.kitchen.*/
     name: string;
     host: string;
     port: number;

@@ -33,7 +33,7 @@
     "Download interval (in seconds)": "Интервал загрузки (в секундах)",
     "Download screen content": "Загрузить содержимое экрана",
     "Duration (in seconds)": "Продолжительность (в секундах)",
-    "Each device gets its own folder below the instance, named like the device (e.g. awtrix-ng-base.0.kitchen) - it is created as soon as the device was reached for the first time. If a device is renamed or removed, its old folder is deleted on the next start.": "Каждое устройство получает собственную папку в экземпляре с именем устройства (например, awtrix-ng-base.0.kitchen) - она создаётся, как только устройство стало доступно в первый раз. Если устройство переименовано или удалено, его старая папка удаляется при следующем запуске.",
+    "Each device gets its own folder below the instance, named like the device (e.g. awtrix-ng-admin.0.kitchen) - it is created as soon as the device was reached for the first time. If a device is renamed or removed, its old folder is deleted on the next start.": "Каждое устройство получает собственную папку в экземпляре с именем устройства (например, awtrix-ng-admin.0.kitchen) - она создаётся, как только устройство стало доступно в первый раз. Если устройство переименовано или удалено, его старая папка удаляется при следующем запуске.",
     "Empty = all devices": "Пусто = все устройства",
     "Expert Apps": "Экспертные приложения",
     "Expert options": "Экспертные опции",

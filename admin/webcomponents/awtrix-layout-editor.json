@@ -16,17 +16,17 @@
         "zh-cn": "Awtrix 布局编辑器"
     },
     "description": {
-        "en": "Layout of an app of awtrix-ng-base for each display size (32x8, 52x16)",
-        "de": "Layout einer App von awtrix-ng-base je Displaygröße (32x8, 52x16)",
-        "ru": "Макет приложения awtrix-ng-base для каждого размера дисплея (32x8, 52x16)",
-        "pt": "Layout de uma aplicação do awtrix-ng-base para cada tamanho de ecrã (32x8, 52x16)",
-        "nl": "Lay-out van een app van awtrix-ng-base per schermformaat (32x8, 52x16)",
-        "fr": "Mise en page d'une application d'awtrix-ng-base pour chaque taille d'écran (32x8, 52x16)",
-        "it": "Layout di un'app di awtrix-ng-base per ogni dimensione del display (32x8, 52x16)",
-        "es": "Diseño de una aplicación de awtrix-ng-base para cada tamaño de pantalla (32x8, 52x16)",
-        "pl": "Układ aplikacji awtrix-ng-base dla każdego rozmiaru wyświetlacza (32x8, 52x16)",
-        "uk": "Макет застосунку awtrix-ng-base для кожного розміру дисплея (32x8, 52x16)",
-        "zh-cn": "awtrix-ng-base 应用在各显示尺寸 (32x8, 52x16) 下的布局"
+        "en": "Layout of an app of awtrix-ng-admin for each display size (32x8, 52x16)",
+        "de": "Layout einer App von awtrix-ng-admin je Displaygröße (32x8, 52x16)",
+        "ru": "Макет приложения awtrix-ng-admin для каждого размера дисплея (32x8, 52x16)",
+        "pt": "Layout de uma aplicação do awtrix-ng-admin para cada tamanho de ecrã (32x8, 52x16)",
+        "nl": "Lay-out van een app van awtrix-ng-admin per schermformaat (32x8, 52x16)",
+        "fr": "Mise en page d'une application d'awtrix-ng-admin pour chaque taille d'écran (32x8, 52x16)",
+        "it": "Layout di un'app di awtrix-ng-admin per ogni dimensione del display (32x8, 52x16)",
+        "es": "Diseño de una aplicación de awtrix-ng-admin para cada tamaño de pantalla (32x8, 52x16)",
+        "pl": "Układ aplikacji awtrix-ng-admin dla każdego rozmiaru wyświetlacza (32x8, 52x16)",
+        "uk": "Макет застосунку awtrix-ng-admin для кожного розміру дисплея (32x8, 52x16)",
+        "zh-cn": "awtrix-ng-admin 应用在各显示尺寸 (32x8, 52x16) 下的布局"
     },
     "module": "awtrix-layout-editor.js",
     "size": { "width": 900, "height": 560 },
@@ -34,7 +34,7 @@
     "settings": {
         "type": "panel",
         "items": {
-            "instance": { "type": "text", "label": { "en": "Instance", "de": "Instanz" }, "default": "awtrix-ng-base.0" },
+            "instance": { "type": "text", "label": { "en": "Instance", "de": "Instanz" }, "default": "awtrix-ng-admin.0" },
             "appType": {
                 "type": "select",
                 "label": { "en": "Type of the app", "de": "Art der App" },

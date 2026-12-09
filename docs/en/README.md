@@ -1,6 +1,6 @@
-![Logo](../../admin/awtrix-ng-base.png)
+![Logo](../../admin/awtrix-ng-admin.png)
 
-# ioBroker.awtrix-ng-base
+# ioBroker.awtrix-ng-admin
 
 ## Requirements
 
@@ -14,7 +14,7 @@ This adapter is an independent further development of [ioBroker.awtrix-ng](https
 ## Getting started
 
 1. Flash the firmware on your device and add it to your WiFi network - see [documentation](https://blueforcer.github.io/awtrix-ng/getting-started/flashing/)
-2. Install the adapter awtrix-ng-base in ioBroker and add an instance (one instance is enough for all devices)
+2. Install the adapter awtrix-ng-admin in ioBroker and add an instance (one instance is enough for all devices)
 3. Open the instance configuration, tab **Devices**, and click **Search devices in the network**. The new devices are listed under **Found devices** - check the ones you want, change the name if you like (e.g. `kitchen`) and click **Adopt selected devices**. Or enter your devices in the table **Saved devices** (IP address and port, default is 80)
 4. Save the configuration
 
@@ -42,22 +42,22 @@ The instance creates the folder of a device when it reached the device for the f
 ### States
 
 ```
-awtrix-ng-base.0.info.connection         true if at least one device is connected
-awtrix-ng-base.0.apps.<expert app>       inputs of expert apps (shared by all devices), .layout.* for layouts
-awtrix-ng-base.0.all.*                   goes to all enabled devices (see below)
-awtrix-ng-base.0.<device>.info.connection
-awtrix-ng-base.0.<device>.settings.*     settings of the device
-awtrix-ng-base.0.<device>.display.*      display, brightness, mood light, screen content
-awtrix-ng-base.0.<device>.device.*       device, firmware, reboot, sleep
-awtrix-ng-base.0.<device>.indicator.*    the three indicator LEDs
-awtrix-ng-base.0.<device>.apps.*         apps of the device (order, enabled, bring to front)
-awtrix-ng-base.0.<device>.audio.*        radio, MP3 files, melodies (if supported by the device)
-awtrix-ng-base.0.<device>.meta.*, .sensor.*, .notification.dismiss, .notification.app
+awtrix-ng-admin.0.info.connection         true if at least one device is connected
+awtrix-ng-admin.0.apps.<expert app>       inputs of expert apps (shared by all devices), .layout.* for layouts
+awtrix-ng-admin.0.all.*                   goes to all enabled devices (see below)
+awtrix-ng-admin.0.<device>.info.connection
+awtrix-ng-admin.0.<device>.settings.*     settings of the device
+awtrix-ng-admin.0.<device>.display.*      display, brightness, mood light, screen content
+awtrix-ng-admin.0.<device>.device.*       device, firmware, reboot, sleep
+awtrix-ng-admin.0.<device>.indicator.*    the three indicator LEDs
+awtrix-ng-admin.0.<device>.apps.*         apps of the device (order, enabled, bring to front)
+awtrix-ng-admin.0.<device>.audio.*        radio, MP3 files, melodies (if supported by the device)
+awtrix-ng-admin.0.<device>.meta.*, .sensor.*, .notification.dismiss, .notification.app
 ```
 
 ### All devices at once
 
-Writes below `awtrix-ng-base.0.all` go to **all enabled devices** of the table which already have a folder - also to devices which have just been added:
+Writes below `awtrix-ng-admin.0.all` go to **all enabled devices** of the table which already have a folder - also to devices which have just been added:
 
 - All writable states of a device exist there a second time, e.g. `all.display.power`, `all.settings.brightness.brightness`, `all.display.moodlight.*`, `all.indicator.1.*`, `all.notification.dismiss`, `all.apps.next` or `all.device.reboot`. A value there is written to the state of the same name of each enabled device. Exception: the firmware (`device.firmware.*`) - install an update per device.
 - `all.notification.text`: a text shows a notification on all enabled devices at once. Icon, text color, duration, hold, wakeup and sound are taken from the states next to it (`all.notification.icon`, `.textColor`, `.durationMs`, `.hold`, `.wakeup`, `.sound`) - so set them first.
@@ -80,7 +80,7 @@ The message names the devices with model and firmware, e.g. `kitchen (TC002, 1.3
 
 With a device ID, the instance checks that it talks to the right device: if another device answers at the configured address, or no device answers at all, it searches the device in the network (at most every 5 minutes). If the device has a new IP address, it is saved in the table and the instance restarts. Leave the device ID empty to switch this off for the device. If the table contains just a device ID without address, the instance searches the device on startup.
 
-In scripts: `sendTo('awtrix-ng-base.0', 'discover', { timeoutMs: 3000 }, result => ...)` answers `{ error: null, devices: [...] }`, `sendTo('awtrix-ng-base.0', 'getDevices', {}, list => ...)` the names of the configured devices.
+In scripts: `sendTo('awtrix-ng-admin.0', 'discover', { timeoutMs: 3000 }, result => ...)` answers `{ error: null, devices: [...] }`, `sendTo('awtrix-ng-admin.0', 'getDevices', {}, list => ...)` the names of the configured devices.
 
 ## FAQ
 
@@ -137,7 +137,7 @@ Send a "one time" notification to the device `kitchen`:
 
 ```javascript
 sendTo(
-    'awtrix-ng-base.0',
+    'awtrix-ng-admin.0',
     'notification',
     {
         device: 'kitchen', // optional - without device: all devices
@@ -165,7 +165,7 @@ The message object supports all available options of the firmware. See [document
 A notification can also show the layout of an app (see [Layout editor](#layout-editor)) with its current values - e.g. a "doorbell" app with icon and text designed in the editor:
 
 ```javascript
-sendTo('awtrix-ng-base.0', 'notification', { app: 'doorbell', durationMs: 8000, sound: 'gong' });
+sendTo('awtrix-ng-admin.0', 'notification', { app: 'doorbell', durationMs: 8000, sound: 'gong' });
 ```
 
 With `app` just `name`, `hold`, `stack`, `wakeup`, `sound`, `durationMs` and `repeat` are used, text options are ignored. A device on which the app is not shown answers an error. The Blockly block has the field "App layout" for it, the state `<device>.notification.app` does the same for one device.
@@ -177,7 +177,7 @@ Sounds are MP3 files or melodies (RTTTL) stored on the device (maintained in the
 To play a (previously created) sound with the name `example` on all devices:
 
 ```javascript
-sendTo('awtrix-ng-base.0', 'audio', { file: 'example' }, (res) => {
+sendTo('awtrix-ng-admin.0', 'audio', { file: 'example' }, (res) => {
     if (res && res.error) {
         console.error(res.error);
     }
@@ -191,7 +191,7 @@ The message object supports all available options of the firmware. See [document
 To play a custom ringtone on the device `hall` only:
 
 ```javascript
-sendTo('awtrix-ng-base.0', 'audio', { device: 'hall', rtttl: 'beep:d=4,o=5,b=120:c,e,g' }, (res) => {
+sendTo('awtrix-ng-admin.0', 'audio', { device: 'hall', rtttl: 'beep:d=4,o=5,b=120:c,e,g' }, (res) => {
     if (res && res.error) {
         console.error(res.error);
     }
@@ -202,7 +202,7 @@ A name or a list of alternatives for selected devices: `{ device: 'kitchen', sou
 
 ### Help for scripts and AI agents
 
-`sendTo('awtrix-ng-base.0', 'help', {})` answers `{ help, commands }`: a description of all messages and states for AI agents (e.g. pi-agent) and script authors, and the list of all commands with `write` (`true` if the command has an effect on the device). This also works while all devices are offline.
+`sendTo('awtrix-ng-admin.0', 'help', {})` answers `{ help, commands }`: a description of all messages and states for AI agents (e.g. pi-agent) and script authors, and the list of all commands with `write` (`true` if the command has an effect on the device). This also works while all devices are offline.
 
 ## Radio
 
@@ -324,7 +324,7 @@ Expert apps allow to set all values manually and to implement your own logic by 
 - Create a new expert app by choosing a name (e.g. `test`) and optionally the devices (empty = all)
 - Save and close the instance settings
 
-After that, all controllable states for the app name `test` will be created in `awtrix-ng-base.0.apps.test` - **once for all devices**. Just set values of `icon`, `text` and other states by using your own scripts and logic (e.g. JavaScript or Blockly). Each device the app is assigned to shows the new values. Visibility and position are set per device in `<device>.apps.test.*`.
+After that, all controllable states for the app name `test` will be created in `awtrix-ng-admin.0.apps.test` - **once for all devices**. Just set values of `icon`, `text` and other states by using your own scripts and logic (e.g. JavaScript or Blockly). Each device the app is assigned to shows the new values. Visibility and position are set per device in `<device>.apps.test.*`.
 
 Example: [Weather app](weather-app.md) (current weather of ioBroker.openweathermap)
 
@@ -370,7 +370,7 @@ Each text, icon, progress bar and chart has a **source**:
 | State | the value of a state (selected with the object browser) |
 | History | the recording of a history adapter (charts only, like the history apps: instance, state, last or aggregated values) |
 | Value of the app | what the app shows anyway: custom app - the formatted value with the threshold color / icon, history app - the chart values, expert app - the inputs `text`, `icon`, `progress` ... |
-| Input state | expert apps only: an own state `awtrix-ng-base.0.apps.<app>.layout.<element>` for scripts (text: text, icon: icon name, progress: number, chart: JSON list of numbers, e.g. `[1,3,2]`) |
+| Input state | expert apps only: an own state `awtrix-ng-admin.0.apps.<app>.layout.<element>` for scripts (text: text, icon: icon name, progress: number, chart: JSON list of numbers, e.g. `[1,3,2]`) |
 
 **Placeholders in texts:** `%s` = value, `%u` = unit of the first state; with several states `{1}`, `{2}` ... = their values and `{u1}`, `{u2}` ... = their units. Example: `{1}°  {2}%`. Numbers are formatted with the number format of the instance; "Decimals" rounds them.
 
