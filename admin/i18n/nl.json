@@ -44,6 +44,7 @@
     "If value less than": "Indien waarde kleiner dan",
     "Ignore new values after state change (in seconds)": "Negeer nieuwe waarden na statusverandering (in seconden)",
     "Invalid device ID": "Ongeldige apparaat-ID",
+    "Just if this device has its own login - empty = username / password of the tab Options": "Alleen als dit apparaat een eigen login heeft - leeg = gebruikersnaam / wachtwoord van het tabblad Opties",
     "Last values": "Laatste waarden",
     "Letters, digits, _ and -, max. 32 characters (unique)": "Letters, cijfers, _ en -, max. 32 tekens (uniek)",
     "Line": "Lijn",
@@ -54,7 +55,7 @@
     "Name": "Naam",
     "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)": "Naam van de map: letters, cijfers, _ en -, max. 32 tekens (uniek, niet info of apps)",
     "No devices found in the network": "Geen apparaten in het netwerk gevonden",
-    "No new devices found - all devices in the network are already in the table": "Geen nieuwe apparaten gevonden - alle apparaten in het netwerk staan al in de tabel",
+    "No new devices found - all devices in the network are already in the table: %s": "Geen nieuwe apparaten gevonden - alle apparaten in het netwerk staan al in de tabel: %s",
     "Number format": "Nummer formaat",
     "Numeric values will be rounded": "Numerieke waarden worden afgerond",
     "Object": "Voorwerp",
@@ -90,6 +91,6 @@
     "Used for values of custom apps": "Gebruikt voor waarden van aangepaste apps",
     "Used to find the device again after its IP address has changed": "Wordt gebruikt om het apparaat terug te vinden nadat het IP-adres is gewijzigd",
     "Username": "Gebruikersnaam",
-    "Username, password and timeout apply to all devices": "Gebruikersnaam, wachtwoord en time-out gelden voor alle apparaten",
+    "Username and password apply to all devices without own credentials in the device table. The timeout applies to all devices.": "Gebruikersnaam en wachtwoord gelden voor alle apparaten zonder eigen inloggegevens in de apparatentabel. De time-out geldt voor alle apparaten.",
     "seconds": "seconden"
 }

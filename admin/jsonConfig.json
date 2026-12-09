@@ -42,7 +42,7 @@
                     "disabled": "!_alive",
                     "result": {
                         "devicesAdded": "Added: %s. Updated (address or device ID): %s. Please save the configuration.",
-                        "noNewDevices": "No new devices found - all devices in the network are already in the table",
+                        "noNewDevices": "No new devices found - all devices in the network are already in the table: %s",
                         "noDevicesFound": "No devices found in the network"
                     },
                     "help": "Searches Awtrix NG devices in the network and adds the missing ones to the table (the instance has to be running)",
@@ -67,14 +67,14 @@
                             "type": "checkbox",
                             "attr": "enabled",
                             "title": "Active",
-                            "width": "8%",
+                            "width": "6%",
                             "default": true
                         },
                         {
                             "type": "text",
                             "attr": "name",
                             "title": "Name",
-                            "width": "22%",
+                            "width": "16%",
                             "default": "",
                             "tooltip": "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)",
                             "validator": "/^[A-Za-z0-9_-]{1,32}$/.test(data.name) && !['info', 'apps'].includes(String(data.name).toLowerCase()) && globalData.devices.filter(d => String(d.name).toLowerCase() === String(data.name).toLowerCase()).length === 1",
@@ -85,7 +85,7 @@
                             "type": "text",
                             "attr": "host",
                             "title": "IP / Hostname",
-                            "width": "28%",
+                            "width": "18%",
                             "default": "",
                             "tooltip": "IP address or hostname of your Awtrix NG device",
                             "validator": "(!!data.host && !String(data.host).startsWith('http')) || (!data.host && !!data.deviceId)",
@@ -96,7 +96,7 @@
                             "type": "number",
                             "attr": "port",
                             "title": "Port",
-                            "width": "12%",
+                            "width": "8%",
                             "default": 80,
                             "min": 1,
                             "max": 65535
@@ -105,14 +105,33 @@
                             "type": "text",
                             "attr": "deviceId",
                             "title": "Device ID (MAC)",
-                            "width": "30%",
+                            "width": "20%",
                             "default": "",
                             "tooltip": "Used to find the device again after its IP address has changed",
                             "validator": "!data.deviceId || /^([0-9a-fA-F]{2}[:-]?){5}[0-9a-fA-F]{2}$/.test(data.deviceId)",
                             "validatorErrorText": "Invalid device ID",
                             "validatorNoSaveOnError": true
+                        },
+                        {
+                            "type": "text",
+                            "attr": "userName",
+                            "title": "Username",
+                            "width": "16%",
+                            "default": "",
+                            "tooltip": "Just if this device has its own login - empty = username / password of the tab Options"
+                        },
+                        {
+                            "type": "password",
+                            "attr": "userPassword",
+                            "title": "Password",
+                            "width": "16%",
+                            "default": "",
+                            "repeat": false,
+                            "visible": true,
+                            "tooltip": "Just if this device has its own login - empty = username / password of the tab Options"
                         }
-                    ]
+                    ],
+                    "encryptedAttributes": ["userPassword"]
                 }
             }
         },
@@ -135,7 +154,7 @@
                 "_connectionInfo": {
                     "newLine": true,
                     "type": "staticText",
-                    "text": "Username, password and timeout apply to all devices",
+                    "text": "Username and password apply to all devices without own credentials in the device table. The timeout applies to all devices.",
                     "xs": 12,
                     "sm": 12,
                     "md": 12,

@@ -44,6 +44,7 @@
     "If value less than": "If value less than",
     "Ignore new values after state change (in seconds)": "Ignore new values after state change (in seconds)",
     "Invalid device ID": "Invalid device ID",
+    "Just if this device has its own login - empty = username / password of the tab Options": "Just if this device has its own login - empty = username / password of the tab Options",
     "Last values": "Last values",
     "Letters, digits, _ and -, max. 32 characters (unique)": "Letters, digits, _ and -, max. 32 characters (unique)",
     "Line": "Line",
@@ -54,7 +55,7 @@
     "Name": "Name",
     "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)": "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)",
     "No devices found in the network": "No devices found in the network",
-    "No new devices found - all devices in the network are already in the table": "No new devices found - all devices in the network are already in the table",
+    "No new devices found - all devices in the network are already in the table: %s": "No new devices found - all devices in the network are already in the table: %s",
     "Number format": "Number format",
     "Numeric values will be rounded": "Numeric values will be rounded",
     "Object": "Object",
@@ -90,6 +91,6 @@
     "Used for values of custom apps": "Used for values of custom apps",
     "Used to find the device again after its IP address has changed": "Used to find the device again after its IP address has changed",
     "Username": "Username",
-    "Username, password and timeout apply to all devices": "Username, password and timeout apply to all devices",
+    "Username and password apply to all devices without own credentials in the device table. The timeout applies to all devices.": "Username and password apply to all devices without own credentials in the device table. The timeout applies to all devices.",
     "seconds": "seconds"
 }

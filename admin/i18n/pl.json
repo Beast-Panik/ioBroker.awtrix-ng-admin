@@ -44,6 +44,7 @@
     "If value less than": "Jeśli wartość jest mniejsza niż",
     "Ignore new values after state change (in seconds)": "Ignoruj ​​nowe wartości po zmianie stanu (w sekundach)",
     "Invalid device ID": "Nieprawidłowe ID urządzenia",
+    "Just if this device has its own login - empty = username / password of the tab Options": "Tylko jeśli to urządzenie ma własne logowanie - puste = nazwa użytkownika / hasło z karty Opcje",
     "Last values": "Ostatnie wartości",
     "Letters, digits, _ and -, max. 32 characters (unique)": "Litery, cyfry, _ i -, maks. 32 znaki (unikalna)",
     "Line": "Linia",
@@ -54,7 +55,7 @@
     "Name": "Nazwa",
     "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)": "Nazwa folderu: litery, cyfry, _ i -, maks. 32 znaki (unikalna, nie info ani apps)",
     "No devices found in the network": "Nie znaleziono urządzeń w sieci",
-    "No new devices found - all devices in the network are already in the table": "Nie znaleziono nowych urządzeń - wszystkie urządzenia w sieci są już w tabeli",
+    "No new devices found - all devices in the network are already in the table: %s": "Nie znaleziono nowych urządzeń - wszystkie urządzenia w sieci są już w tabeli: %s",
     "Number format": "Format liczbowy",
     "Numeric values will be rounded": "Wartości liczbowe zostaną zaokrąglone",
     "Object": "Obiekt",
@@ -90,6 +91,6 @@
     "Used for values of custom apps": "Używane dla wartości aplikacji niestandardowych",
     "Used to find the device again after its IP address has changed": "Służy do ponownego znalezienia urządzenia po zmianie jego adresu IP",
     "Username": "Nazwa użytkownika",
-    "Username, password and timeout apply to all devices": "Nazwa użytkownika, hasło i limit czasu dotyczą wszystkich urządzeń",
+    "Username and password apply to all devices without own credentials in the device table. The timeout applies to all devices.": "Nazwa użytkownika i hasło obowiązują dla wszystkich urządzeń bez własnych danych logowania w tabeli urządzeń. Limit czasu obowiązuje dla wszystkich urządzeń.",
     "seconds": "sekundy"
 }
