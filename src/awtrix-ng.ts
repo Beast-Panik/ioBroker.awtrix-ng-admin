@@ -8,8 +8,14 @@ import type { AudioPlayRequest, AwtrixClient, ClassicAppPayload, NotificationPay
 import { AppType as AppTypeAbstract } from './lib/app-type/abstract';
 import { AppType as AppTypeExpert } from './lib/app-type/user/expert';
 import { AwtrixDevice } from './lib/device';
-import type { DeviceConfig } from './lib/device-config';
-import { mergeDiscoveredDevices, resolveTargetDevices, validateDevices } from './lib/device-config';
+import type { DeviceAuth, DeviceConfig } from './lib/device-config';
+import {
+    labelDiscoveredDevice,
+    mergeDiscoveredDevices,
+    resolveDeviceAuth,
+    resolveTargetDevices,
+    validateDevices,
+} from './lib/device-config';
 import type { DiscoveredDevice } from './lib/discovery';
 import { DEFAULT_DISCOVERY_TIMEOUT_MS, discoverDevices, normalizeDeviceId } from './lib/discovery';
 import { COMMANDS, HELP } from './lib/help';
@@ -135,7 +141,9 @@ export class AwtrixNg extends utils.Adapter {
         await this.subscribeStatesAsync('*');
 
         for (const definition of devices) {
-            this.devices.set(definition.name, new AwtrixDevice(this, definition));
+            // the admin stores the password of the table encrypted (encryptedAttributes)
+            const userPassword = definition.userPassword ? this.decrypt(definition.userPassword) : '';
+            this.devices.set(definition.name, new AwtrixDevice(this, { ...definition, userPassword }));
         }
 
         // In parallel - a device which is not reachable must not delay the others
@@ -344,10 +352,13 @@ export class AwtrixNg extends utils.Adapter {
         return run;
     }
 
-    private getAuth(): { username: string; password: string } | undefined {
-        return this.config.userName
-            ? { username: this.config.userName, password: this.config.userPassword }
-            : undefined;
+    /**
+     * Credentials of a device (its own ones or the ones of the tab Options); without device: tab Options
+     *
+     * @param device - device with optional own credentials (decrypted password)
+     */
+    public getAuth(device?: Pick<DeviceConfig, 'userName' | 'userPassword'>): DeviceAuth | undefined {
+        return resolveDeviceAuth(device ?? { userName: '', userPassword: '' }, this.config);
     }
 
     private onMessage(obj: ioBroker.Message): void {
@@ -600,16 +611,23 @@ export class AwtrixNg extends utils.Adapter {
         }
 
         const rows = Array.isArray(options.devices) ? options.devices : this.config.devices;
-        const { devices, added, updated } = mergeDiscoveredDevices(rows, found);
+        const { devices, matches } = mergeDiscoveredDevices(rows, found);
 
-        if (added.length === 0 && updated.length === 0) {
-            return { result: 'noNewDevices' };
+        // e.g. "kitchen (TC002, 1.3.0)"
+        const labels = (status: 'added' | 'updated' | 'known'): string =>
+            matches
+                .filter(m => m.status === status)
+                .map(m => labelDiscoveredDevice(m.name, m.device))
+                .join(', ') || '-';
+
+        if (!matches.some(m => m.status !== 'known')) {
+            return { result: 'noNewDevices', args: [labels('known')] };
         }
 
         return {
             native: { devices },
             result: 'devicesAdded',
-            args: [added.join(', ') || '-', updated.join(', ') || '-'],
+            args: [labels('added'), labels('updated')],
         };
     }
 

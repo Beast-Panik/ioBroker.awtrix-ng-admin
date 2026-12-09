@@ -30,8 +30,9 @@ Die Uhren stehen in der Tabelle im Tab **Uhren** der Instanz-Konfiguration:
 | Name | Name des Ordners: Buchstaben, Ziffern, `_` und `-`, max. 32 Zeichen, eindeutig. `info` und `apps` sind reserviert |
 | IP / Hostname, Port | Adresse der Uhr im lokalen Netzwerk |
 | Geräte-ID (MAC) | uid / WLAN-MAC der Uhr - damit findet die Instanz die Uhr nach einem Wechsel der IP-Adresse wieder |
+| Benutzername, Passwort | Nur wenn die Uhr eine eigene Anmeldung hat - leer bedeutet: Zugangsdaten aus dem Tab Optionen |
 
-Benutzername, Passwort und HTTP-Timeout (Tab Optionen) gelten für alle Uhren.
+Benutzername und Passwort im Tab Optionen gelten für alle Uhren ohne eigene Zugangsdaten in der Tabelle, der HTTP-Timeout gilt für alle Uhren. Das Passwort in der Tabelle wird verschlüsselt gespeichert. Dafür braucht es einen aktuellen Admin (Komponente json-config 10.1.3 oder neuer, ab Mitte Oktober 2026) - ältere Versionen speicherten Passwörter in Tabellen fehlerhaft.
 
 Wird eine Uhr umbenannt oder aus der Tabelle entfernt, löscht die Instanz beim nächsten Start ihren alten Ordner.
 
@@ -57,7 +58,7 @@ Der Knopf **Im Netzwerk gefundene Uhren hinzufügen** sucht Awtrix-NG-Geräte im
 - **mDNS** (Dienst `_awtrixng._tcp`): funktioniert auch über Subnetze hinweg, wenn der Router mDNS weiterleitet
 - **UDP-Broadcast** (`FIND_AWTRIXNG` an Port 4210, Antwort an Port 4211): nur im selben Subnetz, für Netzwerke ohne mDNS
 
-Jedes gefundene Gerät wird mit `GET /api/v1/device` geprüft. Uhren, die noch nicht in der Tabelle stehen (gleiche Geräte-ID oder gleiche Adresse), werden mit einem Namen aus ihrem Hostnamen ergänzt (z.B. `awtrixng-77b961`) - den Namen kannst du danach ändern. Bei bekannten Uhren werden eine geänderte Adresse oder eine fehlende Geräte-ID nachgetragen. Anschließend die Konfiguration speichern.
+Jedes gefundene Gerät wird mit `GET /api/v1/device` geprüft. Uhren, die noch nicht in der Tabelle stehen (gleiche Geräte-ID oder gleiche Adresse), werden mit einem Namen aus ihrem Hostnamen ergänzt (z.B. `awtrixng-77b961`) - den Namen kannst du danach ändern. Gibst du der Uhr in ihrer Weboberfläche einen eigenen Hostnamen (z.B. `kueche`), wird dieser übernommen. Die Meldung nennt jede gefundene Uhr mit Modell und Firmware, z.B. `kueche (TC002, 1.3.0)` - TC001 und andere ESP32-Uhren melden sich nur als `ESP32`. Bei bekannten Uhren werden eine geänderte Adresse oder eine fehlende Geräte-ID nachgetragen. Anschließend die Konfiguration speichern.
 
 Mit einer Geräte-ID prüft die Instanz, ob sie mit der richtigen Uhr spricht: Antwortet unter der eingestellten Adresse eine andere Uhr oder gar keine, sucht sie die Uhr im Netzwerk (höchstens alle 5 Minuten). Hat sie eine neue IP-Adresse, wird diese in der Tabelle gespeichert und die Instanz startet neu. Ohne Geräte-ID ist das für diese Uhr abgeschaltet. Steht nur eine Geräte-ID ohne Adresse in der Tabelle, sucht die Instanz die Uhr beim Start.
 
@@ -81,7 +82,7 @@ Alle Zustände vom Typ Zahl (common.type `number`) werden in benutzerdefinierten
 
 **Kann man den Zugriff auf die Weboberfläche der Awtrix NG beschränken?**
 
-Ja, der Zugriff kann auf dem Gerät mit einem Benutzernamen und Passwort geschützt werden. Diese Zugangsdaten müssen dann ebenfalls in den Instanz-Einstellungen hinterlegt werden. Sie gelten für alle Uhren der Instanz - verwende also auf allen Uhren dieselben Zugangsdaten.
+Ja, der Zugriff kann auf dem Gerät mit einem Benutzernamen und Passwort geschützt werden. Diese Zugangsdaten müssen dann ebenfalls in den Instanz-Einstellungen hinterlegt werden. Sie gelten für alle Uhren ohne eigene Zugangsdaten. Hat eine Uhr andere Zugangsdaten, trage sie in der Uhren-Tabelle bei dieser Uhr ein.
 
 **Wie funktioniert die halten-Option bei Benachrichtigungen?**
 

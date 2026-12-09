@@ -44,6 +44,7 @@
     "If value less than": "Если значение меньше",
     "Ignore new values after state change (in seconds)": "Игнорировать новые значения после изменения состояния (в секундах)",
     "Invalid device ID": "Недопустимый ID устройства",
+    "Just if this device has its own login - empty = username / password of the tab Options": "Только если у этого устройства собственный вход - пусто = имя пользователя / пароль из вкладки «Параметры»",
     "Last values": "Последние значения",
     "Letters, digits, _ and -, max. 32 characters (unique)": "Буквы, цифры, _ и -, макс. 32 символа (уникальное)",
     "Line": "Линия",
@@ -54,7 +55,7 @@
     "Name": "Имя",
     "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)": "Имя папки: буквы, цифры, _ и -, не более 32 символов (уникальное, не info и не apps)",
     "No devices found in the network": "В сети не найдено устройств",
-    "No new devices found - all devices in the network are already in the table": "Новых устройств не найдено - все устройства сети уже есть в таблице",
+    "No new devices found - all devices in the network are already in the table: %s": "Новые устройства не найдены - все устройства в сети уже есть в таблице: %s",
     "Number format": "Формат номера",
     "Numeric values will be rounded": "Числовые значения будут округлены",
     "Object": "Объект",
@@ -90,6 +91,6 @@
     "Used for values of custom apps": "Используется для значений пользовательских приложений",
     "Used to find the device again after its IP address has changed": "Используется, чтобы снова найти устройство после смены его IP-адреса",
     "Username": "Имя пользователя",
-    "Username, password and timeout apply to all devices": "Имя пользователя, пароль и тайм-аут действуют для всех устройств",
+    "Username and password apply to all devices without own credentials in the device table. The timeout applies to all devices.": "Имя пользователя и пароль действуют для всех устройств без собственных учётных данных в таблице устройств. Тайм-аут действует для всех устройств.",
     "seconds": "секунды"
 }

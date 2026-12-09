@@ -5,7 +5,10 @@ import type { DiscoveredDevice } from './discovery';
 import {
     appMatchesDevice,
     checkDeviceName,
+    describeDiscoveredDevice,
+    labelDiscoveredDevice,
     mergeDiscoveredDevices,
+    resolveDeviceAuth,
     resolveTargetDevices,
     suggestDeviceName,
     validateDevices,
@@ -51,13 +54,30 @@ describe('device-config', () => {
         it('normalizes rows and fills in defaults', () => {
             const { devices, errors } = validateDevices([
                 { name: ' kueche ', host: ' 172.22.0.138 ', port: '8080', deviceId: 'cc:c4:b2:77:b9:61' },
-                { enabled: false, name: 'flur', host: 'flur.local' },
+                { enabled: false, name: 'flur', host: 'flur.local', userName: ' admin ', userPassword: ' x\u0007y ' },
             ]);
 
             assert.deepEqual(errors, []);
             assert.deepEqual(devices, [
-                { enabled: true, name: 'kueche', host: '172.22.0.138', port: 8080, deviceId: 'cc:c4:b2:77:b9:61' },
-                { enabled: false, name: 'flur', host: 'flur.local', port: 80, deviceId: '' },
+                {
+                    enabled: true,
+                    name: 'kueche',
+                    host: '172.22.0.138',
+                    port: 8080,
+                    deviceId: 'cc:c4:b2:77:b9:61',
+                    userName: '',
+                    userPassword: '',
+                },
+                {
+                    enabled: false,
+                    name: 'flur',
+                    host: 'flur.local',
+                    port: 80,
+                    deviceId: '',
+                    userName: 'admin',
+                    // encrypted value - not trimmed
+                    userPassword: ' x\u0007y ',
+                },
             ]);
         });
 
@@ -117,10 +137,53 @@ describe('device-config', () => {
 
             assert.deepEqual(result.added, ['awtrixng-77b961']);
             assert.deepEqual(result.updated, []);
+            assert.deepEqual(
+                result.matches.map(m => [m.name, m.status]),
+                [
+                    ['kueche', 'known'],
+                    ['awtrixng-77b961', 'added'],
+                ],
+            );
             assert.deepEqual(result.devices, [
-                { enabled: false, name: 'kueche', host: '172.22.0.10', port: 80, deviceId: 'aabbccddeeff' },
-                { enabled: true, name: 'awtrixng-77b961', host: '172.22.0.138', port: 80, deviceId: 'ccc4b277b961' },
+                {
+                    enabled: false,
+                    name: 'kueche',
+                    host: '172.22.0.10',
+                    port: 80,
+                    deviceId: 'aabbccddeeff',
+                    userName: '',
+                    userPassword: '',
+                },
+                {
+                    enabled: true,
+                    name: 'awtrixng-77b961',
+                    host: '172.22.0.138',
+                    port: 80,
+                    deviceId: 'ccc4b277b961',
+                    userName: '',
+                    userPassword: '',
+                },
             ]);
+        });
+
+        it('keeps the credentials of the rows (password stays encrypted)', () => {
+            const result = mergeDiscoveredDevices(
+                [
+                    {
+                        name: 'kueche',
+                        host: '172.22.0.10',
+                        port: 80,
+                        deviceId: '',
+                        userName: 'admin',
+                        userPassword: '\u0001x',
+                    },
+                ],
+                [found({ id: 'aabbccddeeff', name: 'awtrixng-ddeeff', host: '172.22.0.10' })],
+            );
+
+            assert.deepEqual(result.updated, ['kueche']);
+            assert.equal(result.devices[0].userName, 'admin');
+            assert.equal(result.devices[0].userPassword, '\u0001x');
         });
 
         it('updates the address of a device found by its uid (any notation of the MAC)', () => {
@@ -167,6 +230,59 @@ describe('device-config', () => {
             );
 
             assert.deepEqual(result.added, ['clock', 'clock_2']);
+        });
+    });
+
+    describe('resolveDeviceAuth', () => {
+        it('prefers the own credentials of the device', () => {
+            assert.deepEqual(
+                resolveDeviceAuth(
+                    { userName: 'uhr', userPassword: 'geheim' },
+                    { userName: 'alle', userPassword: 'pw' },
+                ),
+                { username: 'uhr', password: 'geheim' },
+            );
+        });
+
+        it('uses the credentials of the instance configuration otherwise', () => {
+            assert.deepEqual(
+                resolveDeviceAuth({ userName: '', userPassword: 'ignored' }, { userName: 'alle', userPassword: 'pw' }),
+                { username: 'alle', password: 'pw' },
+            );
+            assert.equal(
+                resolveDeviceAuth({ userName: '', userPassword: '' }, { userName: '', userPassword: 'pw' }),
+                undefined,
+            );
+        });
+    });
+
+    describe('describeDiscoveredDevice', () => {
+        it('names model and firmware', () => {
+            assert.equal(
+                describeDiscoveredDevice({ boardType: 'tc002', version: '1.3.0', authRequired: false }),
+                'TC002, 1.3.0',
+            );
+            assert.equal(
+                describeDiscoveredDevice({ boardType: 'awtrixng', version: '1.1.2', authRequired: false }),
+                'ESP32, 1.1.2',
+            );
+            assert.equal(
+                describeDiscoveredDevice({ boardType: 'tc003', version: undefined, authRequired: false }),
+                'tc003',
+            );
+        });
+
+        it('reports a login instead of unknown details', () => {
+            assert.equal(describeDiscoveredDevice({ authRequired: true }), 'login required');
+            assert.equal(describeDiscoveredDevice({ authRequired: false }), '');
+        });
+
+        it('adds the details to the name', () => {
+            assert.equal(
+                labelDiscoveredDevice('kueche', { boardType: 'tc002', version: '1.3.0', authRequired: false }),
+                'kueche (TC002, 1.3.0)',
+            );
+            assert.equal(labelDiscoveredDevice('flur', { authRequired: false }), 'flur');
         });
     });
 

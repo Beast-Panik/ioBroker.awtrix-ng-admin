@@ -44,6 +44,7 @@
     "If value less than": "Falls Wert kleiner als",
     "Ignore new values after state change (in seconds)": "Neue Werte nach Änderung ignorieren (in Sekunden)",
     "Invalid device ID": "Ungültige Geräte-ID",
+    "Just if this device has its own login - empty = username / password of the tab Options": "Nur wenn diese Uhr eine eigene Anmeldung hat - leer = Benutzername / Passwort aus dem Tab Optionen",
     "Last values": "Letzte Werte",
     "Letters, digits, _ and -, max. 32 characters (unique)": "Buchstaben, Ziffern, _ und -, max. 32 Zeichen (eindeutig)",
     "Line": "Linie",
@@ -54,7 +55,7 @@
     "Name": "Name",
     "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)": "Name des Ordners: Buchstaben, Ziffern, _ und -, max. 32 Zeichen (eindeutig, nicht info oder apps)",
     "No devices found in the network": "Keine Uhren im Netzwerk gefunden",
-    "No new devices found - all devices in the network are already in the table": "Keine neuen Uhren gefunden - alle Uhren im Netzwerk stehen schon in der Tabelle",
+    "No new devices found - all devices in the network are already in the table: %s": "Keine neuen Uhren gefunden - alle Uhren im Netzwerk stehen bereits in der Tabelle: %s",
     "Number format": "Zahlenformat",
     "Numeric values will be rounded": "Numerische Werte werden gerundet",
     "Object": "Objekt",
@@ -90,6 +91,6 @@
     "Used for values of custom apps": "Wird für Werte in benutzerdefinierten Apps verwendet",
     "Used to find the device again after its IP address has changed": "Damit wird die Uhr nach einem Wechsel der IP-Adresse wiedergefunden",
     "Username": "Benutzername",
-    "Username, password and timeout apply to all devices": "Benutzername, Passwort und Timeout gelten für alle Uhren",
+    "Username and password apply to all devices without own credentials in the device table. The timeout applies to all devices.": "Benutzername und Passwort gelten für alle Uhren ohne eigene Zugangsdaten in der Uhren-Tabelle. Der Timeout gilt für alle Uhren.",
     "seconds": "Sekunden"
 }

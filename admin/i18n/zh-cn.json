@@ -44,6 +44,7 @@
     "If value less than": "如果值小于",
     "Ignore new values after state change (in seconds)": "状态更改后忽略新值（以秒为单位）",
     "Invalid device ID": "无效的设备 ID",
+    "Just if this device has its own login - empty = username / password of the tab Options": "仅当此设备有自己的登录时 - 留空 = 使用“选项”选项卡中的用户名/密码",
     "Last values": "最后值",
     "Letters, digits, _ and -, max. 32 characters (unique)": "字母、数字、_ 和 -，最多 32 个字符（唯一）",
     "Line": "线",
@@ -54,7 +55,7 @@
     "Name": "姓名",
     "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)": "文件夹名称：字母、数字、_ 和 -，最多 32 个字符（唯一，不能是 info 或 apps）",
     "No devices found in the network": "网络中未找到设备",
-    "No new devices found - all devices in the network are already in the table": "未找到新设备 - 网络中的所有设备都已在表格中",
+    "No new devices found - all devices in the network are already in the table: %s": "未找到新设备 - 网络中的所有设备都已在表中：%s",
     "Number format": "数字格式",
     "Numeric values will be rounded": "数值将被四舍五入",
     "Object": "目的",
@@ -90,6 +91,6 @@
     "Used for values of custom apps": "用于自定义应用的数值",
     "Used to find the device again after its IP address has changed": "用于在设备 IP 地址变化后重新找到设备",
     "Username": "用户名",
-    "Username, password and timeout apply to all devices": "用户名、密码和超时适用于所有设备",
+    "Username and password apply to all devices without own credentials in the device table. The timeout applies to all devices.": "用户名和密码适用于设备表中没有自己凭据的所有设备。超时适用于所有设备。",
     "seconds": "秒"
 }

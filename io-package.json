@@ -105,7 +105,8 @@
   },
   "protectedNative": [
     "userName",
-    "userPassword"
+    "userPassword",
+    "devices"
   ],
   "encryptedNative": [
     "userPassword"

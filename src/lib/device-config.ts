@@ -10,7 +10,14 @@ export type DeviceConfig = {
     port: number;
     /** uid (Wi-Fi MAC) of the device - used to find it again after its address has changed */
     deviceId: string;
+    /** own credentials of the device (empty = credentials of the instance configuration) */
+    userName: string;
+    /** encrypted by the admin (column of encryptedAttributes) - decrypted by the adapter on start */
+    userPassword: string;
 };
+
+/** Credentials of the HTTP API (basic auth) */
+export type DeviceAuth = { username: string; password: string };
 
 /** Same rule as the validator of the table in admin/jsonConfig.json */
 export const DEVICE_NAME_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
@@ -75,10 +82,67 @@ export function validateDevices(rows: unknown): { devices: DeviceConfig[]; error
             host: typeof entry.host === 'string' ? entry.host.trim() : '',
             port: Number.isInteger(port) && port > 0 && port < 65536 ? port : DEFAULT_PORT,
             deviceId: typeof entry.deviceId === 'string' ? entry.deviceId.trim() : '',
+            userName: typeof entry.userName === 'string' ? entry.userName.trim() : '',
+            userPassword: typeof entry.userPassword === 'string' ? entry.userPassword : '',
         });
     }
 
     return { devices, errors };
+}
+
+/**
+ * Credentials of a device: its own ones, otherwise the ones of the instance configuration
+ *
+ * @param device - device with optional own credentials (decrypted password)
+ * @param fallback - credentials of the instance configuration
+ * @param fallback.userName - user name of the instance configuration
+ * @param fallback.userPassword - password of the instance configuration
+ */
+export function resolveDeviceAuth(
+    device: Pick<DeviceConfig, 'userName' | 'userPassword'>,
+    fallback: { userName?: string; userPassword?: string },
+): DeviceAuth | undefined {
+    if (device.userName) {
+        return { username: device.userName, password: device.userPassword ?? '' };
+    }
+    if (fallback.userName) {
+        return { username: fallback.userName, password: fallback.userPassword ?? '' };
+    }
+    return undefined;
+}
+
+const BOARD_NAMES: Record<string, string> = { tc002: 'TC002', awtrixng: 'ESP32', linux: 'Linux' };
+
+/**
+ * Model and firmware of a found device, e.g. "TC002, 1.3.0" (TC001 and other ESP32 devices just report "ESP32")
+ *
+ * @param device - device found in the network
+ */
+export function describeDiscoveredDevice(
+    device: Pick<DiscoveredDevice, 'boardType' | 'version' | 'authRequired'>,
+): string {
+    const board = device.boardType ? (BOARD_NAMES[device.boardType.toLowerCase()] ?? device.boardType) : '';
+    const parts = [board, device.version ?? ''].filter(Boolean);
+
+    if (parts.length === 0 && device.authRequired) {
+        parts.push('login required');
+    }
+
+    return parts.join(', ');
+}
+
+/**
+ * Name of a device with model and firmware, e.g. "kitchen (TC002, 1.3.0)"
+ *
+ * @param name - name of the device in the table
+ * @param device - device found in the network
+ */
+export function labelDiscoveredDevice(
+    name: string,
+    device: Pick<DiscoveredDevice, 'boardType' | 'version' | 'authRequired'>,
+): string {
+    const details = describeDiscoveredDevice(device);
+    return details ? `${name} (${details})` : name;
 }
 
 /**
@@ -123,7 +187,13 @@ export function suggestDeviceName(device: Pick<DiscoveredDevice, 'name' | 'id'>,
 export function mergeDiscoveredDevices(
     rows: unknown,
     found: ReadonlyArray<DiscoveredDevice>,
-): { devices: DeviceConfig[]; added: string[]; updated: string[] } {
+): {
+    devices: DeviceConfig[];
+    added: string[];
+    updated: string[];
+    /** every found device with the name of its row and what happened */
+    matches: Array<{ name: string; device: DiscoveredDevice; status: 'added' | 'updated' | 'known' }>;
+} {
     // keep all rows (also invalid ones - the admin shows the error), just fill in defaults
     const devices: DeviceConfig[] = (Array.isArray(rows) ? rows : [])
         .filter(row => row && typeof row === 'object')
@@ -137,38 +207,55 @@ export function mergeDiscoveredDevices(
                 host: typeof entry.host === 'string' ? entry.host : '',
                 port: Number.isInteger(port) && port > 0 ? port : DEFAULT_PORT,
                 deviceId: typeof entry.deviceId === 'string' ? entry.deviceId : '',
+                userName: typeof entry.userName === 'string' ? entry.userName : '',
+                // still encrypted - kept as it is
+                userPassword: typeof entry.userPassword === 'string' ? entry.userPassword : '',
             };
         });
 
-    const added: string[] = [];
-    const updated: string[] = [];
+    const matches: Array<{ name: string; device: DiscoveredDevice; status: 'added' | 'updated' | 'known' }> = [];
 
     for (const device of found) {
         const byId = device.id ? devices.find(d => normalizeDeviceId(d.deviceId) === device.id) : undefined;
         const byAddress = devices.find(d => d.host === device.host && d.port === device.port);
 
         if (byId) {
-            if (byId.host !== device.host || byId.port !== device.port) {
+            const changed = byId.host !== device.host || byId.port !== device.port;
+            if (changed) {
                 byId.host = device.host;
                 byId.port = device.port;
-                updated.push(byId.name || device.name);
             }
+            matches.push({ name: byId.name || device.name, device, status: changed ? 'updated' : 'known' });
         } else if (byAddress) {
-            if (device.id && !normalizeDeviceId(byAddress.deviceId)) {
+            const changed = !!device.id && !normalizeDeviceId(byAddress.deviceId);
+            if (changed) {
                 byAddress.deviceId = device.id;
-                updated.push(byAddress.name || device.name);
             }
+            matches.push({ name: byAddress.name || device.name, device, status: changed ? 'updated' : 'known' });
         } else {
             const name = suggestDeviceName(
                 device,
                 devices.map(d => d.name),
             );
-            devices.push({ enabled: true, name, host: device.host, port: device.port, deviceId: device.id });
-            added.push(name);
+            devices.push({
+                enabled: true,
+                name,
+                host: device.host,
+                port: device.port,
+                deviceId: device.id,
+                userName: '',
+                userPassword: '',
+            });
+            matches.push({ name, device, status: 'added' });
         }
     }
 
-    return { devices, added, updated };
+    return {
+        devices,
+        added: matches.filter(m => m.status === 'added').map(m => m.name),
+        updated: matches.filter(m => m.status === 'updated').map(m => m.name),
+        matches,
+    };
 }
 
 /**

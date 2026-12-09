@@ -44,6 +44,7 @@
     "If value less than": "Якщо значення менше",
     "Ignore new values after state change (in seconds)": "Ігнорувати нові значення після зміни стану (у секундах)",
     "Invalid device ID": "Недійсний ID пристрою",
+    "Just if this device has its own login - empty = username / password of the tab Options": "Лише якщо цей пристрій має власний вхід - порожньо = ім'я користувача / пароль із вкладки «Параметри»",
     "Last values": "Останні значення",
     "Letters, digits, _ and -, max. 32 characters (unique)": "Літери, цифри, _ і -, макс. 32 символи (унікальне)",
     "Line": "лінія",
@@ -54,7 +55,7 @@
     "Name": "Ім'я",
     "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)": "Назва папки: літери, цифри, _ і -, не більше 32 символів (унікальна, не info і не apps)",
     "No devices found in the network": "У мережі не знайдено пристроїв",
-    "No new devices found - all devices in the network are already in the table": "Нових пристроїв не знайдено - усі пристрої мережі вже є в таблиці",
+    "No new devices found - all devices in the network are already in the table: %s": "Нових пристроїв не знайдено - усі пристрої в мережі вже є в таблиці: %s",
     "Number format": "Числовий формат",
     "Numeric values will be rounded": "Числові значення будуть округлені",
     "Object": "Об'єкт",
@@ -90,6 +91,6 @@
     "Used for values of custom apps": "Використовується для значень користувацьких застосунків",
     "Used to find the device again after its IP address has changed": "Використовується, щоб знову знайти пристрій після зміни його IP-адреси",
     "Username": "Ім'я користувача",
-    "Username, password and timeout apply to all devices": "Ім'я користувача, пароль і тайм-аут діють для всіх пристроїв",
+    "Username and password apply to all devices without own credentials in the device table. The timeout applies to all devices.": "Ім'я користувача та пароль діють для всіх пристроїв без власних облікових даних у таблиці пристроїв. Тайм-аут діє для всіх пристроїв.",
     "seconds": "секунд"
 }

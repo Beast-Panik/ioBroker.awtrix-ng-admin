@@ -44,6 +44,7 @@
     "If value less than": "Si el valor es menor que",
     "Ignore new values after state change (in seconds)": "Ignorar nuevos valores después del cambio de estado (en segundos)",
     "Invalid device ID": "ID de dispositivo no válido",
+    "Just if this device has its own login - empty = username / password of the tab Options": "Solo si este dispositivo tiene su propio inicio de sesión - vacío = usuario / contraseña de la pestaña Opciones",
     "Last values": "Últimos valores",
     "Letters, digits, _ and -, max. 32 characters (unique)": "Letras, dígitos, _ y -, máx. 32 caracteres (único)",
     "Line": "Línea",
@@ -54,7 +55,7 @@
     "Name": "Nombre",
     "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)": "Nombre de la carpeta: letras, dígitos, _ y -, máx. 32 caracteres (único, ni info ni apps)",
     "No devices found in the network": "No se encontraron dispositivos en la red",
-    "No new devices found - all devices in the network are already in the table": "No se encontraron dispositivos nuevos - todos los dispositivos de la red ya están en la tabla",
+    "No new devices found - all devices in the network are already in the table: %s": "No se encontraron dispositivos nuevos - todos los dispositivos de la red ya están en la tabla: %s",
     "Number format": "Formato numérico",
     "Numeric values will be rounded": "Los valores numéricos se redondearán",
     "Object": "Objeto",
@@ -90,6 +91,6 @@
     "Used for values of custom apps": "Se usa para los valores de las apps personalizadas",
     "Used to find the device again after its IP address has changed": "Se usa para volver a encontrar el dispositivo después de que cambie su dirección IP",
     "Username": "Nombre de usuario",
-    "Username, password and timeout apply to all devices": "El usuario, la contraseña y el tiempo de espera se aplican a todos los dispositivos",
+    "Username and password apply to all devices without own credentials in the device table. The timeout applies to all devices.": "El usuario y la contraseña se aplican a todos los dispositivos sin credenciales propias en la tabla de dispositivos. El tiempo de espera se aplica a todos los dispositivos.",
     "seconds": "segundos"
 }

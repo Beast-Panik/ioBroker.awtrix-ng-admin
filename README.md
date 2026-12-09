@@ -23,6 +23,11 @@ Independent further development of [ioBroker.awtrix-ng](https://github.com/klein
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+
+* (@Beast-Panik) Each device can have its own username and password (columns of the device table, the password is stored encrypted); empty = credentials of the tab Options
+* (@Beast-Panik) The message of the button "Add devices found in the network" names each device with model and firmware, e.g. "kitchen (TC002, 1.3.0)"
+
 ### 0.1.0 (2026-12-09)
 
 * (@Beast-Panik) First version of awtrix-ng-base, based on ioBroker.awtrix-ng 0.7.0 by @klein0r

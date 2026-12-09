@@ -350,9 +350,7 @@ export class AwtrixDevice extends EventEmitter {
                 host: this.definition.host,
                 port: this.definition.port || 80,
                 timeout: this.config.httpTimeout * 1000 || 3000,
-                auth: this.config.userName
-                    ? { username: this.config.userName, password: this.config.userPassword }
-                    : undefined,
+                auth: this.adapter.getAuth(this.definition),
             });
         } catch (error) {
             this.log.error(`Unable to create API client - please check the instance configuration: ${error}`);
