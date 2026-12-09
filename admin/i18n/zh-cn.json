@@ -110,5 +110,7 @@
     "Web interface": "Web 界面",
     "offline": "离线",
     "online": "在线",
-    "seconds": "秒"
+    "seconds": "秒",
+    "Layout": "布局",
+    "Optional: own layout for each display size. Without a layout the app is shown with the fields above.": "可选：为每种显示尺寸设置单独的布局。没有布局时，应用使用上面的字段显示。"
 }

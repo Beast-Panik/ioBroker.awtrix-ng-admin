@@ -110,5 +110,7 @@
     "Web interface": "Веб-інтерфейс",
     "offline": "офлайн",
     "online": "онлайн",
-    "seconds": "секунд"
+    "seconds": "секунд",
+    "Layout": "Макет",
+    "Optional: own layout for each display size. Without a layout the app is shown with the fields above.": "Необов'язково: власний макет для кожного розміру дисплея. Без макета застосунок показується з полями вище."
 }

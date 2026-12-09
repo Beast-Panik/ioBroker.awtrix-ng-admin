@@ -110,5 +110,7 @@
     "Web interface": "Interface web",
     "offline": "hors ligne",
     "online": "en ligne",
-    "seconds": "secondes"
+    "seconds": "secondes",
+    "Layout": "Mise en page",
+    "Optional: own layout for each display size. Without a layout the app is shown with the fields above.": "Facultatif : mise en page propre à chaque taille d'écran. Sans mise en page, l'application est affichée avec les champs ci-dessus."
 }

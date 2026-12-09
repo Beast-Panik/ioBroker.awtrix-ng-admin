@@ -1,0 +1,15 @@
+// Type check of the layout editor (web component, runs in the browser of the admin)
+{
+    "extends": "../tsconfig.json",
+    "compilerOptions": {
+        "noEmit": true,
+        "allowJs": false,
+        "checkJs": false,
+        "lib": ["ES2023", "DOM", "DOM.Iterable"],
+        "module": "ESNext",
+        "moduleResolution": "Bundler",
+        "types": []
+    },
+    "include": ["./**/*.ts", "../src/lib/layout/*.ts"],
+    "exclude": ["../src/lib/layout/*.test.ts", "../src/lib/layout/bindings.ts", "../src/lib/layout/preview.ts"]
+}

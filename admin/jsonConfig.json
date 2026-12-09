@@ -547,7 +547,8 @@
                             "xl": 2,
                             "default": 0,
                             "min": 0,
-                            "hidden": "!!data.noScroll"
+                            "hidden": "!!data.noScroll",
+                            "disabled": "!!data.layout"
                         },
                         {
                             "type": "text",
@@ -638,7 +639,8 @@
                             "sm": 12,
                             "md": 4,
                             "lg": 4,
-                            "xl": 4
+                            "xl": 4,
+                            "disabled": "!!data.layout"
                         },
                         {
                             "hidden": "!!data.noScroll",
@@ -653,7 +655,8 @@
                             "default": 0,
                             "min": 0,
                             "max": 500,
-                            "help": "Percent of the default speed (100 = normal, 0 = default)"
+                            "help": "Percent of the default speed (100 = normal, 0 = default)",
+                            "disabled": "!!data.layout"
                         },
                         {
                             "newLine": true,
@@ -677,7 +680,8 @@
                             "md": 4,
                             "lg": 4,
                             "xl": 4,
-                            "default": false
+                            "default": false,
+                            "disabled": "!!data.layout"
                         },
                         {
                             "hidden": "!!data.useBackgroundEffect",
@@ -689,7 +693,8 @@
                             "md": 4,
                             "lg": 4,
                             "xl": 4,
-                            "default": "#000000"
+                            "default": "#000000",
+                            "disabled": "!!data.layout"
                         },
                         {
                             "hidden": "!data.useBackgroundEffect",
@@ -706,7 +711,8 @@
                             "default": "BrickBreaker",
                             "label": "Background effect",
                             "help": "See all effects",
-                            "helpLink": "https://blueforcer.github.io/awtrix-ng/guides/effects/"
+                            "helpLink": "https://blueforcer.github.io/awtrix-ng/guides/effects/",
+                            "disabled": "!!data.layout"
                         },
                         {
                             "hidden": "data.objId.length == 0",
@@ -795,7 +801,8 @@
                             "default": "",
                             "validator": "data.thresholdLtIcon || data.thresholdLtTextColor || data.thresholdLtBackgroundColor",
                             "validatorErrorText": "Set icon, text color or background color override",
-                            "validatorNoSaveOnError": true
+                            "validatorNoSaveOnError": true,
+                            "disabled": "!!data.layout"
                         },
                         {
                             "hidden": "data.objId.length == 0",
@@ -871,7 +878,38 @@
                             "default": "",
                             "validator": "data.thresholdGtIcon || data.thresholdGtTextColor || data.thresholdGtBackgroundColor",
                             "validatorErrorText": "Set icon, text color or background color override",
-                            "validatorNoSaveOnError": true
+                            "validatorNoSaveOnError": true,
+                            "disabled": "!!data.layout"
+                        },
+                        {
+                            "newLine": true,
+                            "type": "header",
+                            "text": "Layout",
+                            "size": 4,
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 12,
+                            "lg": 12,
+                            "xl": 12
+                        },
+                        {
+                            "type": "custom",
+                            "attr": "layout",
+                            "webComponent": "webcomponents/awtrix-layout-editor.json",
+                            "settings": {
+                                "instance": "awtrix-ng-base.${typeof _instance !== 'undefined' ? _instance : ''}",
+                                "appType": "custom",
+                                "appName": "${data.name}"
+                            },
+                            "height": 620,
+                            "default": null,
+                            "newLine": true,
+                            "help": "Optional: own layout for each display size. Without a layout the app is shown with the fields above.",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 12,
+                            "lg": 12,
+                            "xl": 12
                         }
                     ]
                 },
@@ -1011,7 +1049,8 @@
                             "lg": 2,
                             "xl": 2,
                             "default": 0,
-                            "min": 0
+                            "min": 0,
+                            "disabled": "!!data.layout"
                         },
                         {
                             "newLine": true,
@@ -1054,7 +1093,8 @@
                             "lg": 2,
                             "xl": 2,
                             "default": "#FF0000",
-                            "help": "Color of line or bars"
+                            "help": "Color of line or bars",
+                            "disabled": "!!data.layout"
                         },
                         {
                             "type": "color",
@@ -1065,7 +1105,8 @@
                             "md": 2,
                             "lg": 2,
                             "xl": 2,
-                            "default": "#000000"
+                            "default": "#000000",
+                            "disabled": "!!data.layout"
                         },
                         {
                             "newLine": true,
@@ -1088,7 +1129,8 @@
                             ],
                             "default": "line",
                             "label": "Display as",
-                            "help": "A line chart requires at least 2 values"
+                            "help": "A line chart requires at least 2 values",
+                            "disabled": "!!data.layout"
                         },
                         {
                             "newLine": true,
@@ -1155,6 +1197,36 @@
                             "default": 3600,
                             "min": 1,
                             "help": "seconds"
+                        },
+                        {
+                            "newLine": true,
+                            "type": "header",
+                            "text": "Layout",
+                            "size": 4,
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 12,
+                            "lg": 12,
+                            "xl": 12
+                        },
+                        {
+                            "type": "custom",
+                            "attr": "layout",
+                            "webComponent": "webcomponents/awtrix-layout-editor.json",
+                            "settings": {
+                                "instance": "awtrix-ng-base.${typeof _instance !== 'undefined' ? _instance : ''}",
+                                "appType": "history",
+                                "appName": "${data.name}"
+                            },
+                            "height": 620,
+                            "default": null,
+                            "newLine": true,
+                            "help": "Optional: own layout for each display size. Without a layout the app is shown with the fields above.",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 12,
+                            "lg": 12,
+                            "xl": 12
                         }
                     ]
                 },
@@ -1256,6 +1328,36 @@
                             "md": 4,
                             "lg": 4,
                             "xl": 4
+                        },
+                        {
+                            "newLine": true,
+                            "type": "header",
+                            "text": "Layout",
+                            "size": 4,
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 12,
+                            "lg": 12,
+                            "xl": 12
+                        },
+                        {
+                            "type": "custom",
+                            "attr": "layout",
+                            "webComponent": "webcomponents/awtrix-layout-editor.json",
+                            "settings": {
+                                "instance": "awtrix-ng-base.${typeof _instance !== 'undefined' ? _instance : ''}",
+                                "appType": "expert",
+                                "appName": "${data.name}"
+                            },
+                            "height": 620,
+                            "default": null,
+                            "newLine": true,
+                            "help": "Optional: own layout for each display size. Without a layout the app is shown with the fields above.",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 12,
+                            "lg": 12,
+                            "xl": 12
                         }
                     ]
                 }
