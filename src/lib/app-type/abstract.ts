@@ -1,5 +1,5 @@
 import type { AwtrixDevice } from '../device';
-import type { AppInfo, AwtrixClient, ClassicAppPayload } from 'awtrix-ng-api';
+import type { AppInfo, AppPayload, AwtrixClient } from 'awtrix-ng-api';
 
 // eslint-disable-next-line @typescript-eslint/no-namespace
 export namespace AppType {
@@ -25,6 +25,8 @@ export namespace AppType {
         protected device: AwtrixDevice;
 
         protected isEnabled: boolean;
+        /** app exists on the device (last known status) */
+        protected isPresent: boolean;
         protected slot: number | null;
         private deviceSlot: number | null;
 
@@ -39,6 +41,7 @@ export namespace AppType {
             this.nameClean = cleanAppName(name, this.device.FORBIDDEN_CHARS);
 
             this.isEnabled = false;
+            this.isPresent = false;
             this.slot = null;
             this.deviceSlot = null;
 
@@ -101,6 +104,10 @@ export namespace AppType {
         protected async setAppStatus(present?: boolean, lastError?: string | null): Promise<void> {
             const appNameC = this.getNameClean();
 
+            if (present !== undefined) {
+                this.isPresent = present;
+            }
+
             try {
                 if (present !== undefined) {
                     await this.device.setStateChangedAsync(`apps.${appNameC}.present`, { val: present, ack: true });
@@ -119,15 +126,16 @@ export namespace AppType {
         /**
          * Creates or replaces the app on the device (pushed app) and updates the status states.
          *
-         * @param payload - app definition
+         * @param payload - app definition (classic or layout)
          * @param context - description for log messages
+         * @param warning - shown in lastError after a successful transfer (e.g. parts of a layout the device cannot show)
          */
-        protected async pushApp(payload: ClassicAppPayload, context: string): Promise<boolean> {
+        protected async pushApp(payload: AppPayload, context: string, warning: string | null = null): Promise<boolean> {
             const appName = this.getName();
 
             try {
                 await this.apiClient.apps.push(appName, payload);
-                await this.setAppStatus(true, null);
+                await this.setAppStatus(true, warning);
 
                 return true;
             } catch (error) {

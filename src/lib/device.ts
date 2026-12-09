@@ -6,6 +6,7 @@ import type {
     AwtrixClient as AwtrixClientType,
     IndicatorUpdate,
     MoodlightOptions,
+    NotificationPayload,
     OkResponse,
     SettingsUpdate,
 } from 'awtrix-ng-api';
@@ -22,6 +23,7 @@ import type { AwtrixNg } from '../awtrix-ng';
 import type { AppType as AppTypeAbstract } from './app-type/abstract';
 import { AppType as AppTypeBuiltin } from './app-type/builtin';
 import { AppType as AppTypeScript } from './app-type/script';
+import { AppType as AppTypeUser } from './app-type/user';
 import { AppType as AppTypeCustom } from './app-type/user/custom';
 import { AppType as AppTypeExpert } from './app-type/user/expert';
 import { AppType as AppTypeHistory } from './app-type/user/history';
@@ -29,6 +31,7 @@ import { Melody } from './audio/melody';
 import { Mp3 } from './audio/mp3';
 import { Radio } from './audio/radio';
 import type { DeviceConfig } from './device-config';
+import type { DisplayInfo } from './layout/render';
 import { appMatchesDevice, boardName } from './device-config';
 import { DEVICE_OBJECTS } from './device-objects';
 import { normalizeDeviceId } from './discovery';
@@ -81,6 +84,12 @@ type DeviceCapabilities = {
     melody: boolean;
     /** timed deep sleep (ESP32 only - a TC002 would not wake up again) */
     sleep: boolean;
+    /** size of the display in pixels (null: unknown) */
+    display: { width: number; height: number } | null;
+    /** region layouts (TC002) */
+    layouts: boolean;
+    /** names of the fonts (empty: unknown) */
+    fonts: Array<string>;
 };
 
 const DEFAULT_CAPABILITIES: DeviceCapabilities = {
@@ -130,6 +139,9 @@ const DEFAULT_CAPABILITIES: DeviceCapabilities = {
     mp3: false,
     melody: false,
     sleep: false,
+    display: null,
+    layouts: false,
+    fonts: [],
 };
 
 type NestedObject = {
@@ -192,6 +204,8 @@ export class AwtrixDevice extends EventEmitter {
     private unloaded: boolean;
     /** The folder of the device exists (created with the first successful connection) */
     private objectsCreated: boolean;
+    /** global setting "uppercase" of the device (texts of layouts drawn by the adapter) */
+    private uppercase = false;
 
     private apps: Array<AppTypeAbstract.AbstractApp>;
 
@@ -667,6 +681,21 @@ export class AwtrixDevice extends EventEmitter {
                         .catch(error => {
                             this.log.warn(`(device/reboot) Unable to execute action: ${error}`);
                         });
+                } else if (idNoNamespace === 'notification.app') {
+                    const appName = state.val === null || state.val === undefined ? '' : String(state.val).trim();
+
+                    if (appName) {
+                        this.renderAppNotification(appName)
+                            .then(payload => this.apiClient!.notifications.send(payload))
+                            .then(async () => {
+                                await this.setState(idNoNamespace, { val: state.val, ack: true });
+                            })
+                            .catch(error => {
+                                this.log.warn(`(notification.app) Unable to show app "${appName}": ${error}`);
+                            });
+                    } else {
+                        await this.setState(idNoNamespace, { val: state.val, ack: true });
+                    }
                 } else if (idNoNamespace === 'notification.dismiss') {
                     this.apiClient.notifications
                         .dismiss()
@@ -741,6 +770,74 @@ export class AwtrixDevice extends EventEmitter {
                 );
             }
         }
+    }
+
+    /**
+     * Display of the device for layouts (undefined: capabilities not loaded yet)
+     */
+    public getDisplayInfo(): DisplayInfo | undefined {
+        if (!this.capabilities.loaded || !this.capabilities.display) {
+            return undefined;
+        }
+
+        return {
+            width: this.capabilities.display.width,
+            height: this.capabilities.display.height,
+            layouts: this.capabilities.layouts,
+            fonts: this.capabilities.fonts,
+            uppercase: this.uppercase,
+        };
+    }
+
+    /**
+     * Layout of an app with the current values as notification page (without the lifetime of the app)
+     *
+     * @param name - name of an app with layout (custom, history or expert app shown on this device)
+     */
+    public async renderAppNotification(name: string): Promise<NotificationPayload> {
+        const app = this.findUserApp(name);
+        if (!app) {
+            throw new Error(`App "${name}" is not shown on this device`);
+        }
+        if (!app.hasLayout()) {
+            throw new Error(`App "${name}" has no layout`);
+        }
+
+        const result = await app.renderLayout();
+        if (!result.payload) {
+            throw new Error(result.error ?? 'unable to render the layout');
+        }
+
+        const { lifetimeMs, lifetimeExpiry, ...payload } = result.payload;
+        return payload;
+    }
+
+    /**
+     * Fonts of the device (for the layout editor)
+     */
+    public getFonts(): Array<string> {
+        return this.capabilities.fonts;
+    }
+
+    /**
+     * Shows the apps with a layout again (e.g. after a change of the setting "uppercase")
+     */
+    private async refreshLayoutApps(): Promise<void> {
+        for (const app of this.apps) {
+            if (app instanceof AppTypeUser.UserApp && app.hasLayout()) {
+                await app.refresh();
+            }
+        }
+    }
+
+    /**
+     * App of this adapter (custom, history or expert app) by name
+     *
+     * @param name - name of the app
+     */
+    public findUserApp(name: string): AppTypeUser.UserApp | undefined {
+        const app = this.findAppWithName(name);
+        return app instanceof AppTypeUser.UserApp ? app : undefined;
     }
 
     public getWeatherOverlays(): Array<string> {
@@ -1132,6 +1229,15 @@ export class AwtrixDevice extends EventEmitter {
         try {
             const content = this.flattenObject(await this.apiClient!.settings.get());
 
+            if (typeof content.uppercase === 'boolean' && content.uppercase !== this.uppercase) {
+                this.uppercase = content.uppercase;
+
+                // texts of layouts on devices without region layouts are converted by the adapter
+                if (this.capabilities.loaded && !this.capabilities.layouts) {
+                    await this.refreshLayoutApps();
+                }
+            }
+
             const settingsStates = await this.getObjectViewAsync('system', 'state', {
                 startkey: `${this.namespace}.settings.`,
                 endkey: `${this.namespace}.settings.\u9999`,
@@ -1190,6 +1296,12 @@ export class AwtrixDevice extends EventEmitter {
             melody: capabilities.audio?.rtttl === true,
             // platform is missing on older firmware (ESP32 only)
             sleep: !capabilities.platform || capabilities.platform.id === 'esp32',
+            display:
+                capabilities.display && capabilities.display.width > 0 && capabilities.display.height > 0
+                    ? { width: capabilities.display.width, height: capabilities.display.height }
+                    : null,
+            layouts: !!capabilities.layouts,
+            fonts: (capabilities.fonts ?? []).map(f => f.name).filter(name => typeof name === 'string'),
         };
 
         // Transistions

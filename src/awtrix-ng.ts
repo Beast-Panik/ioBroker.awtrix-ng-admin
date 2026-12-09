@@ -27,12 +27,19 @@ import {
 import type { DiscoveredDevice } from './lib/discovery';
 import { DEFAULT_DISCOVERY_TIMEOUT_MS, discoverDevices, normalizeDeviceId } from './lib/discovery';
 import { COMMANDS, HELP } from './lib/help';
+import { STANDARD_SIZES, sizeKey } from './lib/layout/model';
+import type { PreviewResult } from './lib/layout/preview';
+import type { AppValues } from './lib/layout/resolve';
+import { previewLayout } from './lib/layout/preview';
 
 /** Devices which are not reachable search themselves in the network - one search is shared for this time */
 const DISCOVERY_CACHE_MS = 60 * 1000;
 
 /** Weather overlays for the input states of expert apps (shared by all devices) */
 const DEFAULT_OVERLAYS = ['none', 'rain', 'snow', 'drizzle', 'storm', 'thunder', 'frost'];
+
+/** Parameters of the message "notification" which are used together with "app" (the layout defines the content) */
+const APP_NOTIFICATION_OPTIONS = ['name', 'hold', 'stack', 'wakeup', 'sound', 'durationMs', 'repeat'];
 
 /** Answer of a device to a message (notification, audio) */
 type DeviceResult = { error: string | null; data?: unknown };
@@ -111,6 +118,8 @@ export class AwtrixNg extends utils.Adapter {
     private devices: Map<string, AwtrixDevice>;
     private discoveryCache: { promise: Promise<DiscoveredDevice[]>; ts: number } | undefined;
     private configLock: Promise<void>;
+    /** images of icons for the layout editor (name -> data URL) */
+    private iconImages: Map<string, string>;
 
     public constructor(options: Partial<utils.AdapterOptions> = {}) {
         super({
@@ -124,6 +133,7 @@ export class AwtrixNg extends utils.Adapter {
         this.devices = new Map();
         this.discoveryCache = undefined;
         this.configLock = Promise.resolve();
+        this.iconImages = new Map();
 
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
@@ -232,6 +242,7 @@ export class AwtrixNg extends utils.Adapter {
                     native: {},
                 });
                 await AppTypeExpert.Expert.createInputObjects(this, appNameC, DEFAULT_OVERLAYS);
+                await AppTypeExpert.Expert.createLayoutInputObjects(this, appNameC, app.layout);
             }
 
             const channels = await this.getObjectViewAsync('system', 'channel', {
@@ -367,6 +378,29 @@ export class AwtrixNg extends utils.Adapter {
                 return;
             }
 
+            if (id === 'notification.app') {
+                const appName = state.val === null || state.val === undefined ? '' : String(state.val).trim();
+                await ack();
+                if (!appName) {
+                    return;
+                }
+
+                // options of the notification for all devices (text options are defined by the layout)
+                const options: Record<string, unknown> = {};
+                for (const option of ALL_NOTIFICATION_OPTIONS) {
+                    options[option] = (await this.getStateAsync(`${ALL_FOLDER}.notification.${option}`))?.val;
+                }
+
+                const { text, icon, textColor, ...notification } = buildAllNotification('', options);
+                notification.app = appName;
+
+                const answer = await this.sendNotificationToDevices(notification);
+                if (answer.error) {
+                    this.log.warn(`[${ALL_FOLDER}.${id}] ${answer.error}`);
+                }
+                return;
+            }
+
             if (ALL_NOTIFICATION_OPTIONS.some(option => id === `notification.${option}`)) {
                 await ack();
                 return;
@@ -411,7 +445,7 @@ export class AwtrixNg extends utils.Adapter {
                     this.log.error(`Invalid base object for expert app (${id}): ${state.val} (${error})`);
                     return;
                 }
-            } else if (!obj?.native?.attribute) {
+            } else if (!obj?.native?.attribute && !obj?.native?.layoutElement) {
                 return;
             }
 
@@ -550,6 +584,18 @@ export class AwtrixNg extends utils.Adapter {
             case 'notification':
                 return this.sendNotificationToDevices(message);
 
+            case 'getDisplays':
+                return this.getDisplays();
+
+            case 'getIconImage':
+                return this.getIconImage(options);
+
+            case 'getAppValues':
+                return this.getAppValues(options);
+
+            case 'previewLayout':
+                return this.previewLayoutOnDevice(options);
+
             case 'audio':
                 return this.playAudio(message);
 
@@ -646,7 +692,152 @@ export class AwtrixNg extends utils.Adapter {
             msgFiltered.icon = String(msgFiltered.icon);
         }
 
+        // Layout of an app with its current values
+        if (msgFiltered.app !== undefined) {
+            const appName = String(msgFiltered.app).trim();
+            if (!appName) {
+                return { error: 'Parameter "app" is empty' };
+            }
+
+            const options = Object.fromEntries(
+                Object.entries(msgFiltered).filter(([key]) => APP_NOTIFICATION_OPTIONS.includes(key)),
+            );
+            const ignored = Object.keys(msgFiltered).filter(
+                key => key !== 'app' && !APP_NOTIFICATION_OPTIONS.includes(key),
+            );
+            if (ignored.length) {
+                this.log.warn(
+                    `[onMessage <notification>] Ignoring ${ignored.join(', ')} - the layout of app "${appName}" defines the content`,
+                );
+            }
+
+            return this.runOnDevices(selector, async (client, device) =>
+                client.notifications.send({
+                    ...(await device.renderAppNotification(appName)),
+                    ...options,
+                }),
+            );
+        }
+
         return this.runOnDevices(selector, client => client.notifications.send(msgFiltered as NotificationPayload));
+    }
+
+    /**
+     * Message "getDisplays" (layout editor): devices with the size of the display, fonts and layout support
+     */
+    private async getDisplays(): Promise<{
+        displays: Array<Record<string, unknown>>;
+        sizes: string[];
+    }> {
+        const displays: Array<Record<string, unknown>> = [];
+        const sizes = new Set<string>(STANDARD_SIZES.map(size => sizeKey(size.width, size.height)));
+
+        for (const device of this.devices.values()) {
+            const info = device.getDisplayInfo();
+            const model = device.hasObjects() ? (await device.getStateAsync('meta.model'))?.val : undefined;
+
+            displays.push({
+                name: device.name,
+                enabled: device.definition.enabled,
+                connected: device.isApiConnected(),
+                model: typeof model === 'string' ? model : '',
+                width: info?.width ?? null,
+                height: info?.height ?? null,
+                layouts: info?.layouts ?? null,
+                fonts: info?.fonts ?? [],
+                uppercase: info?.uppercase ?? null,
+            });
+            if (info) {
+                sizes.add(sizeKey(info.width, info.height));
+            }
+        }
+
+        return { displays, sizes: [...sizes] };
+    }
+
+    /**
+     * Message "getAppValues" (layout editor): current values of the source "app" of an app, from the first device
+     * that shows it
+     *
+     * @param options - app (name of the app)
+     */
+    private getAppValues(options: Record<string, any>): { device?: string; values?: AppValues; error?: string } {
+        const name = String(options.app ?? '').trim();
+        for (const device of this.devices.values()) {
+            const values = device.findUserApp(name)?.currentAppValues();
+            if (values) {
+                return { device: device.name, values };
+            }
+        }
+        return { error: `App "${name}" is not shown on a device` };
+    }
+
+    /**
+     * Message "getIconImage" (layout editor): image of an icon stored on a device as data URL
+     *
+     * @param options - icon (name without extension), device (optional, default: all connected devices)
+     */
+    private async getIconImage(options: Record<string, any>): Promise<{ data?: string; error?: string }> {
+        const icon = String(options.icon ?? '').trim();
+        if (!/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}$/.test(icon)) {
+            return { error: 'Invalid icon name' };
+        }
+
+        const cached = this.iconImages.get(icon);
+        if (cached) {
+            return { data: cached };
+        }
+
+        const devices = [...this.devices.values()].filter(device => !options.device || device.name === options.device);
+        for (const device of devices) {
+            const client = device.getConnectedClient();
+            if (!client) {
+                continue;
+            }
+            for (const [extension, type] of [
+                ['gif', 'image/gif'],
+                ['jpg', 'image/jpeg'],
+            ]) {
+                try {
+                    const bytes = await client.files.download(`/ICONS/${icon}.${extension}`);
+                    const data = `data:${type};base64,${Buffer.from(bytes).toString('base64')}`;
+
+                    if (this.iconImages.size >= 500) {
+                        this.iconImages.delete(this.iconImages.keys().next().value!);
+                    }
+                    this.iconImages.set(icon, data);
+
+                    return { data };
+                } catch {
+                    // try the next file / device
+                }
+            }
+        }
+
+        return { error: `Icon "${icon}" not found on a connected device` };
+    }
+
+    /**
+     * Message "previewLayout" (layout editor): shows the layout on a device and returns the pixels of the display
+     *
+     * @param options - device, layout, app (values of the source "app"), variant (optional)
+     */
+    private async previewLayoutOnDevice(options: Record<string, any>): Promise<PreviewResult | { error: string }> {
+        const device = options.device
+            ? this.devices.get(String(options.device))
+            : [...this.devices.values()].find(d => d.isApiConnected());
+        if (!device) {
+            return { error: options.device ? `Unknown device "${options.device}"` : 'No device is connected' };
+        }
+
+        try {
+            return await previewLayout(device, options.layout, {
+                app: typeof options.app === 'string' && options.app ? options.app : undefined,
+                variant: typeof options.variant === 'string' && options.variant ? options.variant : undefined,
+            });
+        } catch (error) {
+            return { error: this.errorToString(error) };
+        }
     }
 
     /**

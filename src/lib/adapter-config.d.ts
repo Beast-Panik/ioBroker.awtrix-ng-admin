@@ -1,11 +1,14 @@
 // This file extends the AdapterConfig type from "@types/iobroker"
 
 import type { DeviceConfig } from './device-config';
+import type { AppLayout } from './layout/model';
 
 export type DefaultApp = {
     name: string;
     /** names of the devices which show the app (empty = all devices) */
     devices?: Array<string>;
+    /** layout of the layout editor (replaces the classic display of the app) */
+    layout?: AppLayout | null;
 };
 
 export type CustomApp = DefaultApp & {

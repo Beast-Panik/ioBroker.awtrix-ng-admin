@@ -1,7 +1,10 @@
-import type { AppInfo, AwtrixClient, ClassicAppPayload } from 'awtrix-ng-api';
+import type { AppInfo, AwtrixClient, ClassicAppPayload, PayloadTiming } from 'awtrix-ng-api';
 import type { AwtrixNg } from '../../../awtrix-ng';
 import type { AwtrixDevice } from '../../device';
 import type { ExpertApp } from '../../adapter-config';
+import type { LayoutElement } from '../../layout/model';
+import { hasLayout, normalizeLayout } from '../../layout/model';
+import type { AppValues } from '../../layout/resolve';
 import { AppType as UserAppType } from '../user';
 
 // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -46,7 +49,9 @@ export namespace AppType {
                     const appState = await this.device.getForeignStateAsync(appObj.id);
 
                     if (appState) {
-                        if (appObj.value?.native?.attribute) {
+                        if (appObj.value?.native?.layoutElement) {
+                            this.layoutBinding?.inputs.set(appObj.value.native.layoutElement, appState.val);
+                        } else if (appObj.value?.native?.attribute) {
                             this.appStates[appObj.value.native.attribute] = appState.val;
                         } else if (appObj.value?.native?.isBaseObject) {
                             try {
@@ -68,7 +73,32 @@ export namespace AppType {
             await super.init();
         }
 
+        protected override getAppValues(): AppValues {
+            const progress = this.appStates.progress;
+
+            return {
+                text: typeof this.appStates.text === 'string' ? this.appStates.text : undefined,
+                color: typeof this.appStates.textColor === 'string' ? this.appStates.textColor : undefined,
+                icon: typeof this.appStates.icon === 'string' ? this.appStates.icon : undefined,
+                value: typeof progress === 'number' && Number.isFinite(progress) ? progress : undefined,
+            };
+        }
+
+        protected override getLayoutTiming(): PayloadTiming {
+            const timing: PayloadTiming = { ...this.getLifetimeOptions() };
+
+            if (typeof this.appStates.durationMs === 'number' && this.appStates.durationMs > 0) {
+                timing.durationMs = this.appStates.durationMs;
+            }
+
+            return timing;
+        }
+
         public override async refresh(): Promise<boolean> {
+            if (this.hasLayout()) {
+                return (await super.refresh()) ? this.refreshLayout() : false;
+            }
+
             let refreshed = false;
 
             if (await super.refresh()) {
@@ -478,6 +508,111 @@ export namespace AppType {
             });
         }
 
+        /**
+         * Input states of the layout elements with the source "input" below apps.<app>.layout.<element> - shared by
+         * all devices. Inputs of removed elements are deleted.
+         *
+         * @param adapter - adapter instance
+         * @param appNameC - clean name of the app
+         * @param rawLayout - layout of the app (configuration)
+         */
+        public static async createLayoutInputObjects(
+            adapter: AwtrixNg,
+            appNameC: string,
+            rawLayout: unknown,
+        ): Promise<void> {
+            const prefix = `apps.${appNameC}.layout`;
+            const inputs = new Map<string, LayoutElement>();
+            const layout = normalizeLayout(rawLayout);
+
+            if (hasLayout(layout)) {
+                for (const variant of Object.values(layout.variants)) {
+                    for (const element of variant.elements) {
+                        if ('source' in element && element.source === 'input' && !inputs.has(element.id)) {
+                            inputs.set(element.id, element);
+                        }
+                    }
+                }
+            }
+
+            if (inputs.size) {
+                await adapter.extendObject(prefix, {
+                    type: 'channel',
+                    common: {
+                        name: {
+                            en: 'Inputs of the layout',
+                            de: 'Eingaben des Layouts',
+                            ru: 'Входные данные макета',
+                            pt: 'Entradas do layout',
+                            nl: 'Invoer van de lay-out',
+                            fr: 'Entrées de la mise en page',
+                            it: 'Input del layout',
+                            es: 'Entradas del diseño',
+                            pl: 'Dane wejściowe układu',
+                            uk: 'Вхідні дані макета',
+                            'zh-cn': '布局的输入',
+                        },
+                    },
+                    native: {},
+                });
+            }
+
+            for (const [elementId, element] of inputs) {
+                const common: Partial<ioBroker.StateCommon> =
+                    element.type === 'progress'
+                        ? { type: 'number', role: 'value' }
+                        : element.type === 'chart'
+                          ? { type: 'string', role: 'json', def: '[]' }
+                          : element.type === 'icon'
+                            ? { type: 'string', role: 'text', def: '' }
+                            : { type: 'mixed', role: 'text' };
+
+                await adapter.extendObject(`${prefix}.${elementId}`, {
+                    type: 'state',
+                    common: {
+                        name: {
+                            en: `Layout element ${elementId} (${element.type})`,
+                            de: `Layout-Element ${elementId} (${element.type})`,
+                            ru: `Элемент макета ${elementId} (${element.type})`,
+                            pt: `Elemento do layout ${elementId} (${element.type})`,
+                            nl: `Lay-outelement ${elementId} (${element.type})`,
+                            fr: `Élément de mise en page ${elementId} (${element.type})`,
+                            it: `Elemento del layout ${elementId} (${element.type})`,
+                            es: `Elemento del diseño ${elementId} (${element.type})`,
+                            pl: `Element układu ${elementId} (${element.type})`,
+                            uk: `Елемент макета ${elementId} (${element.type})`,
+                            'zh-cn': `布局元素 ${elementId} (${element.type})`,
+                        },
+                        read: true,
+                        write: true,
+                        ...common,
+                    } as ioBroker.StateCommon,
+                    native: {
+                        layoutElement: elementId,
+                    },
+                });
+            }
+
+            // inputs of removed elements
+            const existing = await adapter.getObjectViewAsync('system', 'state', {
+                startkey: `${adapter.namespace}.${prefix}.`,
+                endkey: `${adapter.namespace}.${prefix}.\u9999`,
+            });
+            for (const row of existing.rows) {
+                const elementId = row.id.substring(`${adapter.namespace}.${prefix}.`.length);
+                if (!inputs.has(elementId)) {
+                    adapter.log.debug(`[createLayoutInputObjects] Deleting input of removed layout element ${row.id}`);
+                    await adapter.delForeignObjectAsync(row.id);
+                }
+            }
+            if (!inputs.size) {
+                const channel = await adapter.getObjectAsync(prefix);
+                if (channel) {
+                    await adapter.delObjectAsync(prefix, { recursive: true });
+                }
+            }
+        }
+
         public override async unloadAsync(removeFromDevice: boolean): Promise<void> {
             if (this.refreshTimeout) {
                 this.device.clearTimeout(this.refreshTimeout);
@@ -495,7 +630,14 @@ export namespace AppType {
                 const appName = this.getName();
                 const obj = await this.device.getForeignObjectAsync(id);
 
-                if (obj?.native?.attribute) {
+                if (obj?.native?.layoutElement) {
+                    const elementId = obj.native.layoutElement as string;
+
+                    if (this.layoutBinding && this.layoutBinding.inputs.get(elementId) !== state.val) {
+                        this.layoutBinding.inputs.set(elementId, state.val);
+                        this.scheduleRefresh();
+                    }
+                } else if (obj?.native?.attribute) {
                     const attr = obj.native.attribute as string;
 
                     if (this.appStates[attr] !== state.val) {

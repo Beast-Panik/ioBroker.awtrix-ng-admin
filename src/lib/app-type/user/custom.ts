@@ -1,6 +1,7 @@
-import type { AppInfo, AwtrixClient, ClassicAppPayload } from 'awtrix-ng-api';
+import type { AppInfo, AwtrixClient, ClassicAppPayload, PayloadTiming } from 'awtrix-ng-api';
 import type { AwtrixDevice } from '../../device';
 import type { CustomApp } from '../../adapter-config';
+import type { AppValues } from '../../layout/resolve';
 import { AppType as UserAppType } from '../user';
 
 // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -101,7 +102,7 @@ export namespace AppType {
             ) {
                 this.device.log.debug(`[initCustomApp] Init app "${this.appDefinition.name}" with background only`);
                 this.isBackgroundOnly = true;
-            } else {
+            } else if (!this.hasLayout()) {
                 this.device.log.warn(
                     `[initCustomApp] App "${this.appDefinition.name}" has no text and no background - nothing to display`,
                 );
@@ -203,7 +204,122 @@ export namespace AppType {
             return app;
         }
 
+        /**
+         * Text of the app with the formatted value of the state (%s) and its unit (%u)
+         *
+         * @param text - configured text
+         * @param val - value of the state
+         */
+        private formatDisplayText(text: string, val: ioBroker.StateValue | string): string {
+            let newVal = val;
+
+            if (this.objCache?.type === 'number') {
+                const realVal = typeof val !== 'number' ? parseFloat(val as string) : val;
+                const decimals =
+                    typeof this.appDefinition.decimals === 'string'
+                        ? parseInt(this.appDefinition.decimals)
+                        : (this.appDefinition.decimals ?? 3);
+
+                if (!isNaN(realVal) && realVal % 1 !== 0) {
+                    const valParts = String(realVal).split('.');
+                    const countDigits = valParts[0].length;
+                    let countDecimals = valParts[1].length || 3;
+
+                    this.device.log.debug(
+                        `[refreshCustomApp] value of objId "${this.appDefinition.objId}" has ${countDigits} digits and ${countDecimals} decimals`,
+                    );
+
+                    if (countDecimals > decimals) {
+                        countDecimals = decimals; // limit
+                    }
+
+                    const numFormat = this.device.config.numberFormat;
+
+                    // Dynamic round
+                    if (this.appDefinition.dynamicRound) {
+                        let maxLength = 7; // without icon
+                        if (this.appDefinition.icon) {
+                            maxLength = 5;
+                        }
+
+                        // digits
+                        maxLength -= countDigits; // substract values in front of decimal point
+
+                        // If thousands seperator
+                        if (['.,', ',.'].includes(numFormat) && countDigits > 3) {
+                            maxLength -= 1;
+                        }
+
+                        // unit
+                        maxLength -= this.objCache?.unit
+                            ? text.trim().replace('%s', '').replace('%u', this.objCache.unit).length
+                            : 1;
+
+                        if (maxLength < countDecimals) {
+                            countDecimals = maxLength >= 0 ? maxLength : 0;
+                        }
+                    }
+
+                    if (numFormat === 'system') {
+                        newVal = this.device.formatValue(realVal, countDecimals);
+                    } else if (['.,', ',.'].includes(numFormat)) {
+                        newVal = this.device.formatValue(realVal, countDecimals, numFormat);
+                    } else if (numFormat === '.') {
+                        newVal = realVal.toFixed(countDecimals);
+                    } else if (numFormat === ',') {
+                        newVal = realVal.toFixed(countDecimals).replace('.', ',');
+                    }
+
+                    this.device.log.debug(
+                        `[refreshCustomApp] value (formatted) of objId "${this.appDefinition.objId}" from ${realVal} to ${newVal} (${countDecimals} decimals) with "${numFormat}"`,
+                    );
+                }
+            }
+
+            return text
+                .replace('%s', String(newVal))
+                .replace('%u', this.objCache?.unit ?? '')
+                .trim();
+        }
+
+        protected override getAppValues(): AppValues {
+            const text = String(this.appDefinition.text ?? '').trim();
+            let displayText = text.replace('%u', '').trim();
+            let val: ioBroker.StateValue | string | undefined;
+
+            if (this.objCache && !this.isStaticText) {
+                val = this.objCache.val;
+                displayText = typeof val !== 'undefined' ? this.formatDisplayText(text, val) : '';
+            }
+
+            // icon and color with thresholds
+            const classic = this.createAppRequestObj(displayText, val);
+            const value = typeof val === 'number' ? val : typeof val === 'string' ? parseFloat(val) : NaN;
+
+            return {
+                text: displayText || undefined,
+                color: typeof classic.textColor === 'string' ? classic.textColor : undefined,
+                icon: classic.icon,
+                value: Number.isFinite(value) ? value : undefined,
+                unit: this.objCache?.unit ?? undefined,
+            };
+        }
+
+        protected override getLayoutTiming(): PayloadTiming {
+            const timing: PayloadTiming = { ...this.getLifetimeOptions() };
+
+            if (this.appDefinition.duration > 0) {
+                timing.durationMs = this.appDefinition.duration * 1000;
+            }
+
+            return timing;
+        }
+
         public override async refresh(): Promise<boolean> {
+            if (this.hasLayout()) {
+                return (await super.refresh()) ? this.refreshLayout() : false;
+            }
+
             let refreshed = false;
 
             if (await super.refresh()) {
@@ -218,75 +334,7 @@ export namespace AppType {
                         const val = this.objCache.val;
 
                         if (typeof val !== 'undefined') {
-                            let newVal = val;
-
-                            if (this.objCache.type === 'number') {
-                                const realVal = typeof val !== 'number' ? parseFloat(val as string) : val;
-                                const decimals =
-                                    typeof this.appDefinition.decimals === 'string'
-                                        ? parseInt(this.appDefinition.decimals)
-                                        : (this.appDefinition.decimals ?? 3);
-
-                                if (!isNaN(realVal) && realVal % 1 !== 0) {
-                                    const valParts = String(realVal).split('.');
-                                    const countDigits = valParts[0].length;
-                                    let countDecimals = valParts[1].length || 3;
-
-                                    this.device.log.debug(
-                                        `[refreshCustomApp] value of objId "${this.appDefinition.objId}" has ${countDigits} digits and ${countDecimals} decimals`,
-                                    );
-
-                                    if (countDecimals > decimals) {
-                                        countDecimals = decimals; // limit
-                                    }
-
-                                    const numFormat = this.device.config.numberFormat;
-
-                                    // Dynamic round
-                                    if (this.appDefinition.dynamicRound) {
-                                        let maxLength = 7; // without icon
-                                        if (this.appDefinition.icon) {
-                                            maxLength = 5;
-                                        }
-
-                                        // digits
-                                        maxLength -= countDigits; // substract values in front of decimal point
-
-                                        // If thousands seperator
-                                        if (['.,', ',.'].includes(numFormat) && countDigits > 3) {
-                                            maxLength -= 1;
-                                        }
-
-                                        // unit
-                                        maxLength -= this.objCache.unit
-                                            ? text.trim().replace('%s', '').replace('%u', this.objCache.unit).length
-                                            : 1;
-
-                                        if (maxLength < countDecimals) {
-                                            countDecimals = maxLength >= 0 ? maxLength : 0;
-                                        }
-                                    }
-
-                                    if (numFormat === 'system') {
-                                        newVal = this.device.formatValue(realVal, countDecimals);
-                                    } else if (['.,', ',.'].includes(numFormat)) {
-                                        newVal = this.device.formatValue(realVal, countDecimals, numFormat);
-                                    } else if (numFormat === '.') {
-                                        newVal = realVal.toFixed(countDecimals);
-                                    } else if (numFormat === ',') {
-                                        newVal = realVal.toFixed(countDecimals).replace('.', ',');
-                                    }
-
-                                    this.device.log.debug(
-                                        `[refreshCustomApp] value (formatted) of objId "${this.appDefinition.objId}" from ${realVal} to ${newVal} (${countDecimals} decimals) with "${numFormat}"`,
-                                    );
-                                }
-                            }
-
-                            const displayText = text
-                                .replace('%s', newVal as string)
-                                .replace('%u', this.objCache.unit ?? '')
-                                .trim();
+                            const displayText = this.formatDisplayText(text, val);
 
                             if (displayText.length > 0) {
                                 await this.pushApp(this.createAppRequestObj(displayText, val), 'state value');
@@ -391,6 +439,8 @@ export namespace AppType {
         }
 
         protected override async objectChanged(id: string, obj: ioBroker.Object | null | undefined): Promise<void> {
+            await super.objectChanged(id, obj);
+
             if (this.objCache && !this.isStaticText) {
                 if (id && id === this.appDefinition.objId) {
                     if (!obj) {

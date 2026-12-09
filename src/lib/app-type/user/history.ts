@@ -1,27 +1,19 @@
-import type { AppInfo, AwtrixClient, ClassicAppPayload } from 'awtrix-ng-api';
+import type { AppInfo, AwtrixClient, ClassicAppPayload, PayloadTiming } from 'awtrix-ng-api';
 import type { AwtrixDevice } from '../../device';
 import type { HistoryApp } from '../../adapter-config';
+import { readHistory } from '../../layout/bindings';
+import type { AppValues } from '../../layout/resolve';
 import { AppType as UserAppType } from '../user';
 
 // eslint-disable-next-line @typescript-eslint/no-namespace
 export namespace AppType {
-    export type HistoryOptions = {
-        start: number;
-        end: number;
-        limit: number;
-        aggregate?: 'none' | 'average' | 'min' | 'max' | 'count';
-        step?: number;
-        returnNewestEntries: boolean;
-        ignoreNull: number;
-        removeBorderValues: boolean;
-        ack: boolean;
-    };
-
     export class History extends UserAppType.UserApp {
         private appDefinition: HistoryApp;
         private isValidSourceInstance: boolean;
         private isValidObjId: boolean;
         private refreshTimeout: ioBroker.Timeout | undefined;
+        /** history data for elements of the layout with the source "app" */
+        private chartValues: number[] | undefined;
 
         public constructor(apiClient: AwtrixClient, device: AwtrixDevice, definition: HistoryApp) {
             super(apiClient, device, definition);
@@ -131,7 +123,13 @@ export namespace AppType {
                         await this.validateSource(false);
                     }
 
-                    if (this.isValidSourceInstance && this.isValidObjId) {
+                    if (this.hasLayout()) {
+                        this.chartValues =
+                            this.isValidSourceInstance && this.isValidObjId
+                                ? await this.readHistoryData(128)
+                                : undefined;
+                        refreshed = await this.refreshLayout();
+                    } else if (this.isValidSourceInstance && this.isValidObjId) {
                         refreshed = await this.refreshHistoryData();
                     }
                 }
@@ -158,50 +156,57 @@ export namespace AppType {
             return refreshed;
         }
 
-        private async refreshHistoryData(): Promise<boolean> {
-            const itemCount = this.appDefinition.icon ? 11 : 16; // can display 11 values with icon or 16 values without icon
+        /**
+         * Newest values of the configured state (rounded)
+         *
+         * @param limit - number of values
+         */
+        private async readHistoryData(limit: number): Promise<number[]> {
+            const values = await readHistory(this.device, {
+                instance: this.appDefinition.sourceInstance,
+                oid: this.appDefinition.objId,
+                mode: this.appDefinition.mode === 'aggregate' ? 'aggregate' : 'last',
+                aggregation: this.appDefinition.aggregation,
+                step: this.appDefinition.step,
+                limit,
+            });
+            const graphData = values.map(val => Math.round(val));
 
-            const options: HistoryOptions = {
-                start: 1,
-                end: Date.now(),
-                limit: itemCount,
-                returnNewestEntries: true,
-                ignoreNull: 0,
-                removeBorderValues: true,
-                ack: true,
+            this.device.log.debug(
+                `[refreshHistoryApp] Data for app "${this.appDefinition.name}" of "${this.appDefinition.objId}": ${JSON.stringify(graphData)}`,
+            );
+
+            return graphData;
+        }
+
+        protected override getAppValues(): AppValues {
+            return {
+                chart: this.chartValues,
+                icon: this.appDefinition.icon || undefined,
+                value: this.chartValues?.length ? this.chartValues[this.chartValues.length - 1] : undefined,
+            };
+        }
+
+        protected override getLayoutTiming(): PayloadTiming {
+            const timing: PayloadTiming = {
+                // Remove app if there is no update in configured interval (+ buffer)
+                lifetimeMs: (this.device.config.historyAppsRefreshInterval + 60) * 1000,
             };
 
-            if (this.appDefinition.mode == 'aggregate') {
-                options.aggregate = this.appDefinition.aggregation;
-                options.step = this.appDefinition.step ? this.appDefinition.step * 1_000 : 3_600_000;
-            } else {
-                // mode = last
-                options.aggregate = 'none';
+            if (this.appDefinition.duration > 0) {
+                timing.durationMs = this.appDefinition.duration * 1000;
             }
 
-            this.device.log.debug(
-                `[refreshHistoryApp] Getting history for app "${this.appDefinition.name}" of "${this.appDefinition.objId}" with options: ${JSON.stringify(options)}`,
-            );
+            return timing;
+        }
 
-            const historyData = await this.device.sendToAsync(
-                this.appDefinition.sourceInstance,
-                'getHistory',
-                {
-                    id: this.appDefinition.objId,
-                    options,
-                },
-                { timeout: 30_000 },
-            );
+        protected override refreshesHistoryItself(): boolean {
+            return true;
+        }
 
-            const result = (historyData as { result?: Array<ioBroker.State> } | undefined)?.result;
-            const graphData = (Array.isArray(result) ? result : [])
-                .filter(state => typeof state?.val === 'number' && state.ack)
-                .map(state => Math.round(state.val as number))
-                .slice(itemCount * -1);
-
-            this.device.log.debug(
-                `[refreshHistoryApp] Data for app "${this.appDefinition.name}" of "${this.appDefinition.objId}": ${JSON.stringify(historyData)} - filtered: ${JSON.stringify(graphData)}`,
-            );
+        private async refreshHistoryData(): Promise<boolean> {
+            const itemCount = this.appDefinition.icon ? 11 : 16; // can display 11 values with icon or 16 values without icon
+            const graphData = await this.readHistoryData(itemCount);
 
             if (graphData.length > 0) {
                 const moreOptions: ClassicAppPayload = {};
