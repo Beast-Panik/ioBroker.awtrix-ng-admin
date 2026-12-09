@@ -110,5 +110,7 @@
     "Web interface": "Interfejs WWW",
     "offline": "offline",
     "online": "online",
-    "seconds": "sekundy"
+    "seconds": "sekundy",
+    "Layout": "Układ",
+    "Optional: own layout for each display size. Without a layout the app is shown with the fields above.": "Opcjonalnie: własny układ dla każdego rozmiaru wyświetlacza. Bez układu aplikacja jest wyświetlana z polami powyżej."
 }
