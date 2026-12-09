@@ -21,6 +21,7 @@ __export(expert_exports, {
   AppType: () => AppType
 });
 module.exports = __toCommonJS(expert_exports);
+var import_model = require("../../layout/model");
 var import_user = require("../user");
 var AppType;
 ((AppType2) => {
@@ -44,7 +45,7 @@ var AppType;
     }
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     async init(appInfo) {
-      var _a, _b, _c, _d;
+      var _a, _b, _c, _d, _e, _f, _g;
       const appName = this.getName();
       const inputPrefix = this.getInputPrefix();
       const appObjects = await this.device.getObjectViewAsync("system", "state", {
@@ -55,9 +56,11 @@ var AppType;
         if (appObj.value.type === "state") {
           const appState = await this.device.getForeignStateAsync(appObj.id);
           if (appState) {
-            if ((_b = (_a = appObj.value) == null ? void 0 : _a.native) == null ? void 0 : _b.attribute) {
+            if ((_b = (_a = appObj.value) == null ? void 0 : _a.native) == null ? void 0 : _b.layoutElement) {
+              (_c = this.layoutBinding) == null ? void 0 : _c.inputs.set(appObj.value.native.layoutElement, appState.val);
+            } else if ((_e = (_d = appObj.value) == null ? void 0 : _d.native) == null ? void 0 : _e.attribute) {
               this.appStates[appObj.value.native.attribute] = appState.val;
-            } else if ((_d = (_c = appObj.value) == null ? void 0 : _c.native) == null ? void 0 : _d.isBaseObject) {
+            } else if ((_g = (_f = appObj.value) == null ? void 0 : _f.native) == null ? void 0 : _g.isBaseObject) {
               try {
                 this.baseObject = JSON.parse(appState.val);
               } catch (err) {
@@ -74,7 +77,26 @@ var AppType;
       );
       await super.init();
     }
+    getAppValues() {
+      const progress = this.appStates.progress;
+      return {
+        text: typeof this.appStates.text === "string" ? this.appStates.text : void 0,
+        color: typeof this.appStates.textColor === "string" ? this.appStates.textColor : void 0,
+        icon: typeof this.appStates.icon === "string" ? this.appStates.icon : void 0,
+        value: typeof progress === "number" && Number.isFinite(progress) ? progress : void 0
+      };
+    }
+    getLayoutTiming() {
+      const timing = { ...this.getLifetimeOptions() };
+      if (typeof this.appStates.durationMs === "number" && this.appStates.durationMs > 0) {
+        timing.durationMs = this.appStates.durationMs;
+      }
+      return timing;
+    }
     async refresh() {
+      if (this.hasLayout()) {
+        return await super.refresh() ? this.refreshLayout() : false;
+      }
       let refreshed = false;
       if (await super.refresh()) {
         this.device.log.debug(
@@ -445,6 +467,93 @@ var AppType;
         }
       });
     }
+    /**
+     * Input states of the layout elements with the source "input" below apps.<app>.layout.<element> - shared by
+     * all devices. Inputs of removed elements are deleted.
+     *
+     * @param adapter - adapter instance
+     * @param appNameC - clean name of the app
+     * @param rawLayout - layout of the app (configuration)
+     */
+    static async createLayoutInputObjects(adapter, appNameC, rawLayout) {
+      const prefix = `apps.${appNameC}.layout`;
+      const inputs = /* @__PURE__ */ new Map();
+      const layout = (0, import_model.normalizeLayout)(rawLayout);
+      if ((0, import_model.hasLayout)(layout)) {
+        for (const variant of Object.values(layout.variants)) {
+          for (const element of variant.elements) {
+            if ("source" in element && element.source === "input" && !inputs.has(element.id)) {
+              inputs.set(element.id, element);
+            }
+          }
+        }
+      }
+      if (inputs.size) {
+        await adapter.extendObject(prefix, {
+          type: "channel",
+          common: {
+            name: {
+              en: "Inputs of the layout",
+              de: "Eingaben des Layouts",
+              ru: "\u0412\u0445\u043E\u0434\u043D\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u043C\u0430\u043A\u0435\u0442\u0430",
+              pt: "Entradas do layout",
+              nl: "Invoer van de lay-out",
+              fr: "Entr\xE9es de la mise en page",
+              it: "Input del layout",
+              es: "Entradas del dise\xF1o",
+              pl: "Dane wej\u015Bciowe uk\u0142adu",
+              uk: "\u0412\u0445\u0456\u0434\u043D\u0456 \u0434\u0430\u043D\u0456 \u043C\u0430\u043A\u0435\u0442\u0430",
+              "zh-cn": "\u5E03\u5C40\u7684\u8F93\u5165"
+            }
+          },
+          native: {}
+        });
+      }
+      for (const [elementId, element] of inputs) {
+        const common = element.type === "progress" ? { type: "number", role: "value" } : element.type === "chart" ? { type: "string", role: "json", def: "[]" } : element.type === "icon" ? { type: "string", role: "text", def: "" } : { type: "mixed", role: "text" };
+        await adapter.extendObject(`${prefix}.${elementId}`, {
+          type: "state",
+          common: {
+            name: {
+              en: `Layout element ${elementId} (${element.type})`,
+              de: `Layout-Element ${elementId} (${element.type})`,
+              ru: `\u042D\u043B\u0435\u043C\u0435\u043D\u0442 \u043C\u0430\u043A\u0435\u0442\u0430 ${elementId} (${element.type})`,
+              pt: `Elemento do layout ${elementId} (${element.type})`,
+              nl: `Lay-outelement ${elementId} (${element.type})`,
+              fr: `\xC9l\xE9ment de mise en page ${elementId} (${element.type})`,
+              it: `Elemento del layout ${elementId} (${element.type})`,
+              es: `Elemento del dise\xF1o ${elementId} (${element.type})`,
+              pl: `Element uk\u0142adu ${elementId} (${element.type})`,
+              uk: `\u0415\u043B\u0435\u043C\u0435\u043D\u0442 \u043C\u0430\u043A\u0435\u0442\u0430 ${elementId} (${element.type})`,
+              "zh-cn": `\u5E03\u5C40\u5143\u7D20 ${elementId} (${element.type})`
+            },
+            read: true,
+            write: true,
+            ...common
+          },
+          native: {
+            layoutElement: elementId
+          }
+        });
+      }
+      const existing = await adapter.getObjectViewAsync("system", "state", {
+        startkey: `${adapter.namespace}.${prefix}.`,
+        endkey: `${adapter.namespace}.${prefix}.\u9999`
+      });
+      for (const row of existing.rows) {
+        const elementId = row.id.substring(`${adapter.namespace}.${prefix}.`.length);
+        if (!inputs.has(elementId)) {
+          adapter.log.debug(`[createLayoutInputObjects] Deleting input of removed layout element ${row.id}`);
+          await adapter.delForeignObjectAsync(row.id);
+        }
+      }
+      if (!inputs.size) {
+        const channel = await adapter.getObjectAsync(prefix);
+        if (channel) {
+          await adapter.delObjectAsync(prefix, { recursive: true });
+        }
+      }
+    }
     async unloadAsync(removeFromDevice) {
       if (this.refreshTimeout) {
         this.device.clearTimeout(this.refreshTimeout);
@@ -453,12 +562,18 @@ var AppType;
       await super.unloadAsync(removeFromDevice);
     }
     async stateChanged(id, state) {
-      var _a, _b;
+      var _a, _b, _c;
       await super.stateChanged(id, state);
       if (id && state && !state.ack && id.startsWith(`${this.getInputPrefix()}.`)) {
         const appName = this.getName();
         const obj = await this.device.getForeignObjectAsync(id);
-        if ((_a = obj == null ? void 0 : obj.native) == null ? void 0 : _a.attribute) {
+        if ((_a = obj == null ? void 0 : obj.native) == null ? void 0 : _a.layoutElement) {
+          const elementId = obj.native.layoutElement;
+          if (this.layoutBinding && this.layoutBinding.inputs.get(elementId) !== state.val) {
+            this.layoutBinding.inputs.set(elementId, state.val);
+            this.scheduleRefresh();
+          }
+        } else if ((_b = obj == null ? void 0 : obj.native) == null ? void 0 : _b.attribute) {
           const attr = obj.native.attribute;
           if (this.appStates[attr] !== state.val) {
             this.device.log.debug(
@@ -471,7 +586,7 @@ var AppType;
               `[onStateChange] New value for expert app "${appName}" IGNORED (not changed): "${state.val}" (${attr})`
             );
           }
-        } else if ((_b = obj == null ? void 0 : obj.native) == null ? void 0 : _b.isBaseObject) {
+        } else if ((_c = obj == null ? void 0 : obj.native) == null ? void 0 : _c.isBaseObject) {
           try {
             this.baseObject = JSON.parse(state.val);
             this.device.log.debug(

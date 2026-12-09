@@ -33,6 +33,8 @@ var AppType;
     apiClient;
     device;
     isEnabled;
+    /** app exists on the device (last known status) */
+    isPresent;
     slot;
     deviceSlot;
     stateChangeHandler;
@@ -43,6 +45,7 @@ var AppType;
       this.name = name;
       this.nameClean = cleanAppName(name, this.device.FORBIDDEN_CHARS);
       this.isEnabled = false;
+      this.isPresent = false;
       this.slot = null;
       this.deviceSlot = null;
       this.stateChangeHandler = this.onStateChange.bind(this);
@@ -90,6 +93,9 @@ var AppType;
      */
     async setAppStatus(present, lastError) {
       const appNameC = this.getNameClean();
+      if (present !== void 0) {
+        this.isPresent = present;
+      }
       try {
         if (present !== void 0) {
           await this.device.setStateChangedAsync(`apps.${appNameC}.present`, { val: present, ack: true });
@@ -107,14 +113,15 @@ var AppType;
     /**
      * Creates or replaces the app on the device (pushed app) and updates the status states.
      *
-     * @param payload - app definition
+     * @param payload - app definition (classic or layout)
      * @param context - description for log messages
+     * @param warning - shown in lastError after a successful transfer (e.g. parts of a layout the device cannot show)
      */
-    async pushApp(payload, context) {
+    async pushApp(payload, context, warning = null) {
       const appName = this.getName();
       try {
         await this.apiClient.apps.push(appName, payload);
-        await this.setAppStatus(true, null);
+        await this.setAppStatus(true, warning);
         return true;
       } catch (error) {
         this.device.log.warn(`[pushApp] Unable to update app "${appName}" (${context}): ${error}`);

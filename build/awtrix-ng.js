@@ -39,14 +39,19 @@ var import_device = require("./lib/device");
 var import_device_config = require("./lib/device-config");
 var import_discovery = require("./lib/discovery");
 var import_help = require("./lib/help");
+var import_model = require("./lib/layout/model");
+var import_preview = require("./lib/layout/preview");
 const DISCOVERY_CACHE_MS = 60 * 1e3;
 const DEFAULT_OVERLAYS = ["none", "rain", "snow", "drizzle", "storm", "thunder", "frost"];
+const APP_NOTIFICATION_OPTIONS = ["name", "hold", "stack", "wakeup", "sound", "durationMs", "repeat"];
 class AwtrixNg extends utils.Adapter {
   /** Recommended firmware version - a warning is logged for devices with an older version */
   supportedVersion;
   devices;
   discoveryCache;
   configLock;
+  /** images of icons for the layout editor (name -> data URL) */
+  iconImages;
   constructor(options = {}) {
     super({
       ...options,
@@ -57,6 +62,7 @@ class AwtrixNg extends utils.Adapter {
     this.devices = /* @__PURE__ */ new Map();
     this.discoveryCache = void 0;
     this.configLock = Promise.resolve();
+    this.iconImages = /* @__PURE__ */ new Map();
     this.on("ready", this.onReady.bind(this));
     this.on("stateChange", this.onStateChange.bind(this));
     this.on("objectChange", this.onObjectChange.bind(this));
@@ -150,6 +156,7 @@ class AwtrixNg extends utils.Adapter {
           native: {}
         });
         await import_expert.AppType.Expert.createInputObjects(this, appNameC, DEFAULT_OVERLAYS);
+        await import_expert.AppType.Expert.createLayoutInputObjects(this, appNameC, app.layout);
       }
       const channels = await this.getObjectViewAsync("system", "channel", {
         startkey: `${this.namespace}.apps.`,
@@ -235,7 +242,7 @@ class AwtrixNg extends utils.Adapter {
    * @param state - written state (ack false)
    */
   async handleAllDevicesWrite(id, state) {
-    var _a;
+    var _a, _b;
     const ack = () => this.setState(`${import_all_devices.ALL_FOLDER}.${id}`, { val: state.val, ack: true, c: "onStateChange" });
     try {
       if (id === "notification.text" || id === "notification.json") {
@@ -270,6 +277,24 @@ class AwtrixNg extends utils.Adapter {
         }
         return;
       }
+      if (id === "notification.app") {
+        const appName = state.val === null || state.val === void 0 ? "" : String(state.val).trim();
+        await ack();
+        if (!appName) {
+          return;
+        }
+        const options = {};
+        for (const option of import_all_devices.ALL_NOTIFICATION_OPTIONS) {
+          options[option] = (_b = await this.getStateAsync(`${import_all_devices.ALL_FOLDER}.notification.${option}`)) == null ? void 0 : _b.val;
+        }
+        const { text, icon, textColor, ...notification } = (0, import_all_devices.buildAllNotification)("", options);
+        notification.app = appName;
+        const answer = await this.sendNotificationToDevices(notification);
+        if (answer.error) {
+          this.log.warn(`[${import_all_devices.ALL_FOLDER}.${id}] ${answer.error}`);
+        }
+        return;
+      }
       if (import_all_devices.ALL_NOTIFICATION_OPTIONS.some((option) => id === `notification.${option}`)) {
         await ack();
         return;
@@ -298,7 +323,7 @@ class AwtrixNg extends utils.Adapter {
    * @param state - new value (ack: false)
    */
   async acknowledgeExpertInput(id, state) {
-    var _a, _b;
+    var _a, _b, _c;
     try {
       const obj = await this.getForeignObjectAsync(id);
       if ((_a = obj == null ? void 0 : obj.native) == null ? void 0 : _a.isBaseObject) {
@@ -308,7 +333,7 @@ class AwtrixNg extends utils.Adapter {
           this.log.error(`Invalid base object for expert app (${id}): ${state.val} (${error})`);
           return;
         }
-      } else if (!((_b = obj == null ? void 0 : obj.native) == null ? void 0 : _b.attribute)) {
+      } else if (!((_b = obj == null ? void 0 : obj.native) == null ? void 0 : _b.attribute) && !((_c = obj == null ? void 0 : obj.native) == null ? void 0 : _c.layoutElement)) {
         return;
       }
       await this.setForeignStateAsync(id, { val: state.val, ack: true, c: "onStateChange" });
@@ -417,6 +442,14 @@ class AwtrixNg extends utils.Adapter {
         return this.getIcons(options);
       case "notification":
         return this.sendNotificationToDevices(message);
+      case "getDisplays":
+        return this.getDisplays();
+      case "getIconImage":
+        return this.getIconImage(options);
+      case "getAppValues":
+        return this.getAppValues(options);
+      case "previewLayout":
+        return this.previewLayoutOnDevice(options);
       case "audio":
         return this.playAudio(message);
       case "sendNotification":
@@ -493,7 +526,133 @@ class AwtrixNg extends utils.Adapter {
     if (msgFiltered.icon && typeof msgFiltered.icon !== "string") {
       msgFiltered.icon = String(msgFiltered.icon);
     }
+    if (msgFiltered.app !== void 0) {
+      const appName = String(msgFiltered.app).trim();
+      if (!appName) {
+        return { error: 'Parameter "app" is empty' };
+      }
+      const options = Object.fromEntries(
+        Object.entries(msgFiltered).filter(([key]) => APP_NOTIFICATION_OPTIONS.includes(key))
+      );
+      const ignored = Object.keys(msgFiltered).filter(
+        (key) => key !== "app" && !APP_NOTIFICATION_OPTIONS.includes(key)
+      );
+      if (ignored.length) {
+        this.log.warn(
+          `[onMessage <notification>] Ignoring ${ignored.join(", ")} - the layout of app "${appName}" defines the content`
+        );
+      }
+      return this.runOnDevices(
+        selector,
+        async (client, device) => client.notifications.send({
+          ...await device.renderAppNotification(appName),
+          ...options
+        })
+      );
+    }
     return this.runOnDevices(selector, (client) => client.notifications.send(msgFiltered));
+  }
+  /**
+   * Message "getDisplays" (layout editor): devices with the size of the display, fonts and layout support
+   */
+  async getDisplays() {
+    var _a, _b, _c, _d, _e, _f;
+    const displays = [];
+    const sizes = new Set(import_model.STANDARD_SIZES.map((size) => (0, import_model.sizeKey)(size.width, size.height)));
+    for (const device of this.devices.values()) {
+      const info = device.getDisplayInfo();
+      const model = device.hasObjects() ? (_a = await device.getStateAsync("meta.model")) == null ? void 0 : _a.val : void 0;
+      displays.push({
+        name: device.name,
+        enabled: device.definition.enabled,
+        connected: device.isApiConnected(),
+        model: typeof model === "string" ? model : "",
+        width: (_b = info == null ? void 0 : info.width) != null ? _b : null,
+        height: (_c = info == null ? void 0 : info.height) != null ? _c : null,
+        layouts: (_d = info == null ? void 0 : info.layouts) != null ? _d : null,
+        fonts: (_e = info == null ? void 0 : info.fonts) != null ? _e : [],
+        uppercase: (_f = info == null ? void 0 : info.uppercase) != null ? _f : null
+      });
+      if (info) {
+        sizes.add((0, import_model.sizeKey)(info.width, info.height));
+      }
+    }
+    return { displays, sizes: [...sizes] };
+  }
+  /**
+   * Message "getAppValues" (layout editor): current values of the source "app" of an app, from the first device
+   * that shows it
+   *
+   * @param options - app (name of the app)
+   */
+  getAppValues(options) {
+    var _a, _b;
+    const name = String((_a = options.app) != null ? _a : "").trim();
+    for (const device of this.devices.values()) {
+      const values = (_b = device.findUserApp(name)) == null ? void 0 : _b.currentAppValues();
+      if (values) {
+        return { device: device.name, values };
+      }
+    }
+    return { error: `App "${name}" is not shown on a device` };
+  }
+  /**
+   * Message "getIconImage" (layout editor): image of an icon stored on a device as data URL
+   *
+   * @param options - icon (name without extension), device (optional, default: all connected devices)
+   */
+  async getIconImage(options) {
+    var _a;
+    const icon = String((_a = options.icon) != null ? _a : "").trim();
+    if (!/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}$/.test(icon)) {
+      return { error: "Invalid icon name" };
+    }
+    const cached = this.iconImages.get(icon);
+    if (cached) {
+      return { data: cached };
+    }
+    const devices = [...this.devices.values()].filter((device) => !options.device || device.name === options.device);
+    for (const device of devices) {
+      const client = device.getConnectedClient();
+      if (!client) {
+        continue;
+      }
+      for (const [extension, type] of [
+        ["gif", "image/gif"],
+        ["jpg", "image/jpeg"]
+      ]) {
+        try {
+          const bytes = await client.files.download(`/ICONS/${icon}.${extension}`);
+          const data = `data:${type};base64,${Buffer.from(bytes).toString("base64")}`;
+          if (this.iconImages.size >= 500) {
+            this.iconImages.delete(this.iconImages.keys().next().value);
+          }
+          this.iconImages.set(icon, data);
+          return { data };
+        } catch {
+        }
+      }
+    }
+    return { error: `Icon "${icon}" not found on a connected device` };
+  }
+  /**
+   * Message "previewLayout" (layout editor): shows the layout on a device and returns the pixels of the display
+   *
+   * @param options - device, layout, app (values of the source "app"), variant (optional)
+   */
+  async previewLayoutOnDevice(options) {
+    const device = options.device ? this.devices.get(String(options.device)) : [...this.devices.values()].find((d) => d.isApiConnected());
+    if (!device) {
+      return { error: options.device ? `Unknown device "${options.device}"` : "No device is connected" };
+    }
+    try {
+      return await (0, import_preview.previewLayout)(device, options.layout, {
+        app: typeof options.app === "string" && options.app ? options.app : void 0,
+        variant: typeof options.variant === "string" && options.variant ? options.variant : void 0
+      });
+    } catch (error) {
+      return { error: this.errorToString(error) };
+    }
   }
   /**
    * Message "audio": stored name, sound object or list of alternatives - for the selected devices
