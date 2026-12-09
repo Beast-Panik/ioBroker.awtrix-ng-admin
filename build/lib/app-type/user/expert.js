@@ -29,8 +29,8 @@ var AppType;
     appStates;
     refreshTimeout;
     baseObject;
-    constructor(apiClient, adapter, definition) {
-      super(apiClient, adapter, definition);
+    constructor(apiClient, device, definition) {
+      super(apiClient, device, definition);
       this.appDefinition = definition;
       this.appStates = {};
       this.refreshTimeout = void 0;
@@ -46,14 +46,14 @@ var AppType;
     async init(appInfo) {
       var _a, _b, _c, _d;
       const appName = this.getName();
-      const appNameC = this.getNameClean();
-      const appObjects = await this.adapter.getObjectViewAsync("system", "state", {
-        startkey: `${this.objPrefix}.apps.${appNameC}.`,
-        endkey: `${this.objPrefix}.apps.${appNameC}.\u9999`
+      const inputPrefix = this.getInputPrefix();
+      const appObjects = await this.device.getObjectViewAsync("system", "state", {
+        startkey: `${inputPrefix}.`,
+        endkey: `${inputPrefix}.\u9999`
       });
       for (const appObj of appObjects.rows) {
         if (appObj.value.type === "state") {
-          const appState = await this.adapter.getForeignStateAsync(appObj.id);
+          const appState = await this.device.getForeignStateAsync(appObj.id);
           if (appState) {
             if ((_b = (_a = appObj.value) == null ? void 0 : _a.native) == null ? void 0 : _b.attribute) {
               this.appStates[appObj.value.native.attribute] = appState.val;
@@ -61,19 +61,15 @@ var AppType;
               try {
                 this.baseObject = JSON.parse(appState.val);
               } catch (err) {
-                this.adapter.log.error(
+                this.device.log.error(
                   `[init] Failed to parse base object for expert app "${appName}": ${appState.val} (${err})`
                 );
               }
             }
-            if (!this.isMainInstance()) {
-              const idOwnNamespace = this.getObjIdOwnNamespace(appObj.id);
-              await this.adapter.setState(idOwnNamespace, { val: appState.val, ack: true, c: "init" });
-            }
           }
         }
       }
-      this.adapter.log.debug(
+      this.device.log.debug(
         `[initExpertApp] current states of app "${appName}": ${JSON.stringify(this.appStates)}`
       );
       await super.init();
@@ -81,7 +77,7 @@ var AppType;
     async refresh() {
       let refreshed = false;
       if (await super.refresh()) {
-        this.adapter.log.debug(
+        this.device.log.debug(
           `[refresh] Refreshing app with values "${this.appDefinition.name}": ${JSON.stringify(this.appStates)}`
         );
         const app = {
@@ -102,7 +98,7 @@ var AppType;
           app.durationMs = this.appStates.durationMs;
         }
         if (this.appStates.overlay && typeof this.appStates.overlay === "string" && this.appStates.overlay !== "none") {
-          if (this.adapter.getWeatherOverlays().includes(this.appStates.overlay)) {
+          if (this.device.getWeatherOverlays().includes(this.appStates.overlay)) {
             app.overlay = this.appStates.overlay;
           }
         }
@@ -119,10 +115,22 @@ var AppType;
       }
       return refreshed;
     }
-    async createObjects() {
-      await super.createObjects();
-      const appNameC = this.getNameClean();
-      await this.adapter.extendObject(`apps.${appNameC}.baseObject`, {
+    /**
+     * Id of the channel with the input states of the app, e.g. awtrix-ng-base.0.apps.weather
+     */
+    getInputPrefix() {
+      return `${this.device.adapter.namespace}.apps.${this.getNameClean()}`;
+    }
+    /**
+     * Creates the input states of an expert app below the instance (apps.<app>.*) - shared by all devices.
+     * Called by the adapter, which also acknowledges the values.
+     *
+     * @param adapter - adapter instance
+     * @param appNameC - clean name of the app
+     * @param overlays - available weather overlays
+     */
+    static async createInputObjects(adapter, appNameC, overlays) {
+      await adapter.extendObject(`apps.${appNameC}.baseObject`, {
         type: "state",
         common: {
           name: {
@@ -141,14 +149,14 @@ var AppType;
           type: "string",
           role: "json",
           read: true,
-          write: this.isMainInstance(),
+          write: true,
           def: "{}"
         },
         native: {
           isBaseObject: true
         }
       });
-      await this.adapter.extendObject(`apps.${appNameC}.text`, {
+      await adapter.extendObject(`apps.${appNameC}.text`, {
         type: "state",
         common: {
           name: {
@@ -167,14 +175,14 @@ var AppType;
           type: "string",
           role: "text",
           read: true,
-          write: this.isMainInstance(),
+          write: true,
           def: ""
         },
         native: {
           attribute: "text"
         }
       });
-      await this.adapter.extendObject(`apps.${appNameC}.textColor`, {
+      await adapter.extendObject(`apps.${appNameC}.textColor`, {
         type: "state",
         common: {
           name: {
@@ -193,14 +201,14 @@ var AppType;
           type: "string",
           role: "level.color.rgb",
           read: true,
-          write: this.isMainInstance(),
+          write: true,
           def: "#FFFFFF"
         },
         native: {
           attribute: "textColor"
         }
       });
-      await this.adapter.extendObject(`apps.${appNameC}.backgroundColor`, {
+      await adapter.extendObject(`apps.${appNameC}.backgroundColor`, {
         type: "state",
         common: {
           name: {
@@ -219,14 +227,14 @@ var AppType;
           type: "string",
           role: "level.color.rgb",
           read: true,
-          write: this.isMainInstance(),
+          write: true,
           def: "#000000"
         },
         native: {
           attribute: "background"
         }
       });
-      await this.adapter.extendObject(`apps.${appNameC}.icon`, {
+      await adapter.extendObject(`apps.${appNameC}.icon`, {
         type: "state",
         common: {
           name: {
@@ -245,14 +253,14 @@ var AppType;
           type: "string",
           role: "text",
           read: true,
-          write: this.isMainInstance(),
+          write: true,
           def: ""
         },
         native: {
           attribute: "icon"
         }
       });
-      await this.adapter.extendObject(`apps.${appNameC}.durationMs`, {
+      await adapter.extendObject(`apps.${appNameC}.durationMs`, {
         type: "state",
         common: {
           name: {
@@ -271,7 +279,7 @@ var AppType;
           type: "number",
           role: "level.timer",
           read: true,
-          write: this.isMainInstance(),
+          write: true,
           def: 0,
           unit: "ms"
         },
@@ -279,7 +287,7 @@ var AppType;
           attribute: "durationMs"
         }
       });
-      await this.adapter.extendObject(`apps.${appNameC}.overlay`, {
+      await adapter.extendObject(`apps.${appNameC}.overlay`, {
         type: "state",
         common: {
           name: {
@@ -298,17 +306,17 @@ var AppType;
           type: "string",
           role: "text",
           read: true,
-          write: this.isMainInstance(),
+          write: true,
           def: "none",
-          states: ((overlays) => {
-            return Object.fromEntries(overlays.map((item) => [item, item]));
-          })(this.adapter.getWeatherOverlays())
+          states: ((overlays2) => {
+            return Object.fromEntries(overlays2.map((item) => [item, item]));
+          })(overlays)
         },
         native: {
           attribute: "overlay"
         }
       });
-      await this.adapter.extendObject(`apps.${appNameC}.scrollSpeed`, {
+      await adapter.extendObject(`apps.${appNameC}.scrollSpeed`, {
         type: "state",
         common: {
           name: {
@@ -327,7 +335,7 @@ var AppType;
           type: "number",
           role: "level.timer",
           read: true,
-          write: this.isMainInstance(),
+          write: true,
           def: 100,
           unit: "%",
           min: 0,
@@ -337,7 +345,7 @@ var AppType;
           attribute: "scrollSpeed"
         }
       });
-      await this.adapter.extendObject(`apps.${appNameC}.progress`, {
+      await adapter.extendObject(`apps.${appNameC}.progress`, {
         type: "folder",
         common: {
           name: {
@@ -355,7 +363,7 @@ var AppType;
           }
         }
       });
-      await this.adapter.extendObject(`apps.${appNameC}.progress.percent`, {
+      await adapter.extendObject(`apps.${appNameC}.progress.percent`, {
         type: "state",
         common: {
           name: {
@@ -374,7 +382,7 @@ var AppType;
           type: "number",
           role: "level",
           read: true,
-          write: this.isMainInstance(),
+          write: true,
           def: 0,
           unit: "%",
           min: 0,
@@ -384,7 +392,7 @@ var AppType;
           attribute: "progress"
         }
       });
-      await this.adapter.extendObject(`apps.${appNameC}.progress.color`, {
+      await adapter.extendObject(`apps.${appNameC}.progress.color`, {
         type: "state",
         common: {
           name: {
@@ -403,14 +411,14 @@ var AppType;
           type: "string",
           role: "level.color.rgb",
           read: true,
-          write: this.isMainInstance(),
+          write: true,
           def: "#00FF00"
         },
         native: {
           attribute: "progressColor"
         }
       });
-      await this.adapter.extendObject(`apps.${appNameC}.progress.trackColor`, {
+      await adapter.extendObject(`apps.${appNameC}.progress.trackColor`, {
         type: "state",
         common: {
           name: {
@@ -429,102 +437,61 @@ var AppType;
           type: "string",
           role: "level.color.rgb",
           read: true,
-          write: this.isMainInstance(),
+          write: true,
           def: "#FFFFFF"
         },
         native: {
           attribute: "progressTrackColor"
         }
       });
-      if (!this.isMainInstance()) {
-        await this.adapter.subscribeForeignStatesAsync(`${this.objPrefix}.apps.${appNameC}.baseObject`);
-        await this.adapter.subscribeForeignStatesAsync(`${this.objPrefix}.apps.${appNameC}.text`);
-        await this.adapter.subscribeForeignStatesAsync(`${this.objPrefix}.apps.${appNameC}.textColor`);
-        await this.adapter.subscribeForeignStatesAsync(`${this.objPrefix}.apps.${appNameC}.backgroundColor`);
-        await this.adapter.subscribeForeignStatesAsync(`${this.objPrefix}.apps.${appNameC}.icon`);
-        await this.adapter.subscribeForeignStatesAsync(`${this.objPrefix}.apps.${appNameC}.durationMs`);
-        await this.adapter.subscribeForeignStatesAsync(`${this.objPrefix}.apps.${appNameC}.overlay`);
-        await this.adapter.subscribeForeignStatesAsync(`${this.objPrefix}.apps.${appNameC}.scrollSpeed`);
-        await this.adapter.subscribeForeignStatesAsync(`${this.objPrefix}.apps.${appNameC}.progress.percent`);
-        await this.adapter.subscribeForeignStatesAsync(`${this.objPrefix}.apps.${appNameC}.progress.color`);
-        await this.adapter.subscribeForeignStatesAsync(
-          `${this.objPrefix}.apps.${appNameC}.progress.trackColor`
-        );
-      }
     }
     async unloadAsync(removeFromDevice) {
       if (this.refreshTimeout) {
-        this.adapter.clearTimeout(this.refreshTimeout);
+        this.device.clearTimeout(this.refreshTimeout);
         this.refreshTimeout = void 0;
       }
       await super.unloadAsync(removeFromDevice);
     }
     async stateChanged(id, state) {
-      var _a, _b, _c, _d;
+      var _a, _b;
       await super.stateChanged(id, state);
-      if (id && state && !state.ack) {
+      if (id && state && !state.ack && id.startsWith(`${this.getInputPrefix()}.`)) {
         const appName = this.getName();
-        const appNameC = this.getNameClean();
-        const idOwnNamespace = this.getObjIdOwnNamespace(id);
-        if (id.startsWith(`${this.objPrefix}.apps.${appNameC}.`)) {
-          const obj = await this.adapter.getForeignObjectAsync(id);
-          if (obj && ((_a = obj == null ? void 0 : obj.native) == null ? void 0 : _a.attribute)) {
-            const attr = obj.native.attribute;
-            if (this.appStates[attr] !== state.val) {
-              this.adapter.log.debug(
-                `[onStateChange] New value for expert app "${appName}": "${state.val}" (${(_b = obj == null ? void 0 : obj.native) == null ? void 0 : _b.attribute})`
-              );
-              this.appStates[attr] = state.val;
-              if (!this.refreshTimeout) {
-                this.refreshTimeout = this.adapter.setTimeout(async () => {
-                  this.refreshTimeout = void 0;
-                  await this.refresh();
-                }, 100);
-              }
-              await this.adapter.setState(idOwnNamespace, {
-                val: state.val,
-                ack: true,
-                c: `onStateChange ${this.objPrefix}`
-              });
-            } else {
-              this.adapter.log.debug(
-                `[onStateChange] New value for expert app "${appName}" IGNORED (not changed): "${state.val}" (${(_c = obj == null ? void 0 : obj.native) == null ? void 0 : _c.attribute})`
-              );
-              await this.adapter.setState(idOwnNamespace, {
-                val: state.val,
-                ack: true,
-                c: `onStateChange ${this.objPrefix} (unchanged)`
-              });
-            }
-          } else if (obj && ((_d = obj == null ? void 0 : obj.native) == null ? void 0 : _d.isBaseObject)) {
-            try {
-              this.adapter.log.debug(
-                `[onStateChange] New base object for expert app "${appName}": ${state.val}`
-              );
-              this.baseObject = JSON.parse(state.val);
-              if (!this.refreshTimeout) {
-                this.refreshTimeout = this.adapter.setTimeout(async () => {
-                  this.refreshTimeout = void 0;
-                  await this.refresh();
-                }, 100);
-              }
-              await this.adapter.setState(idOwnNamespace, {
-                val: state.val,
-                ack: true,
-                c: `onStateChange ${this.objPrefix}`
-              });
-            } catch (err) {
-              this.adapter.log.error(
-                `[onStateChange] Failed to parse base object for expert app "${appName}": ${state.val} (${err})`
-              );
-              await this.adapter.setState(idOwnNamespace, {
-                val: state.val,
-                ack: false,
-                c: `onStateChange ${this.objPrefix} (error ${err})`
-              });
-            }
+        const obj = await this.device.getForeignObjectAsync(id);
+        if ((_a = obj == null ? void 0 : obj.native) == null ? void 0 : _a.attribute) {
+          const attr = obj.native.attribute;
+          if (this.appStates[attr] !== state.val) {
+            this.device.log.debug(
+              `[onStateChange] New value for expert app "${appName}": "${state.val}" (${attr})`
+            );
+            this.appStates[attr] = state.val;
+            this.scheduleRefresh();
+          } else {
+            this.device.log.debug(
+              `[onStateChange] New value for expert app "${appName}" IGNORED (not changed): "${state.val}" (${attr})`
+            );
+          }
+        } else if ((_b = obj == null ? void 0 : obj.native) == null ? void 0 : _b.isBaseObject) {
+          try {
+            this.baseObject = JSON.parse(state.val);
+            this.device.log.debug(
+              `[onStateChange] New base object for expert app "${appName}": ${state.val}`
+            );
+            this.scheduleRefresh();
+          } catch (err) {
+            this.device.log.debug(
+              `[onStateChange] Ignoring invalid base object for expert app "${appName}": ${state.val} (${err})`
+            );
           }
         }
+      }
+    }
+    scheduleRefresh() {
+      if (!this.refreshTimeout) {
+        this.refreshTimeout = this.device.setTimeout(async () => {
+          this.refreshTimeout = void 0;
+          await this.refresh();
+        }, 100);
       }
     }
   }

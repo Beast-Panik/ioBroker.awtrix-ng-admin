@@ -57,7 +57,7 @@ class Melody extends import_player.AudioPlayer {
   async loadItems(audioState) {
     const melodyList = await this.apiClient.audio.listMelodies();
     for (const melody of melodyList.melodies.filter((m) => !m.valid)) {
-      this.adapter.log.debug(`[${this.channel}] Skipping invalid melody "${melody.name}": ${melody.error}`);
+      this.device.log.debug(`[${this.channel}] Skipping invalid melody "${melody.name}": ${melody.error}`);
     }
     return melodyList.melodies.filter((m) => m.valid);
   }
@@ -68,7 +68,7 @@ class Melody extends import_player.AudioPlayer {
     await this.apiClient.audio.stop("alert");
   }
   async createItemExtraObjects(nameClean, item) {
-    await this.adapter.extendObject(`${this.channel}.${nameClean}.rtttl`, {
+    await this.device.extendObject(`${this.channel}.${nameClean}.rtttl`, {
       type: "state",
       common: {
         name: "RTTTL",
@@ -79,7 +79,7 @@ class Melody extends import_player.AudioPlayer {
       },
       native: {}
     });
-    await this.adapter.extendObject(`${this.channel}.${nameClean}.duration`, {
+    await this.device.extendObject(`${this.channel}.${nameClean}.duration`, {
       type: "state",
       common: {
         name: {
@@ -103,8 +103,8 @@ class Melody extends import_player.AudioPlayer {
       },
       native: {}
     });
-    await this.adapter.setStateChangedAsync(`${this.channel}.${nameClean}.rtttl`, { val: item.rtttl, ack: true });
-    await this.adapter.setStateChangedAsync(`${this.channel}.${nameClean}.duration`, {
+    await this.device.setStateChangedAsync(`${this.channel}.${nameClean}.rtttl`, { val: item.rtttl, ack: true });
+    await this.device.setStateChangedAsync(`${this.channel}.${nameClean}.duration`, {
       val: item.durationMs,
       ack: true
     });

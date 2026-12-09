@@ -30,10 +30,10 @@ var AppType;
     keepAliveTimeout;
     /** Interval to transfer the app again (if a lifetime is used) */
     static KEEP_ALIVE_INTERVAL_MS = 5 * 60 * 1e3;
-    constructor(apiClient, adapter, definition) {
-      super(apiClient, adapter, definition.name);
+    constructor(apiClient, device, definition) {
+      super(apiClient, device, definition.name);
       this.definition = definition;
-      this.ignoreNewValueForAppInTimeRange = Math.min(adapter.config.ignoreNewValueForAppInTimeRange, 10);
+      this.ignoreNewValueForAppInTimeRange = Math.min(device.config.ignoreNewValueForAppInTimeRange, 10);
       this.keepAliveTimeout = void 0;
     }
     /**
@@ -41,7 +41,7 @@ var AppType;
      * disappear from the device if the adapter is not running anymore (e.g. after a crash).
      */
     useLifetime() {
-      return !!this.adapter.config.removeAppsOnStop;
+      return !!this.device.config.removeAppsOnStop;
     }
     /**
      * Lifetime options for the app payload (just if lifetime is used)
@@ -60,10 +60,10 @@ var AppType;
         return;
       }
       this.clearKeepAlive();
-      this.keepAliveTimeout = this.adapter.setTimeout(async () => {
+      this.keepAliveTimeout = this.device.setTimeout(async () => {
         this.keepAliveTimeout = void 0;
-        if (this.adapter.isApiConnected()) {
-          this.adapter.log.debug(`[keepAlive] Transferring app "${this.getName()}" again`);
+        if (this.device.isApiConnected()) {
+          this.device.log.debug(`[keepAlive] Transferring app "${this.getName()}" again`);
           await this.refresh();
         } else {
           this.scheduleKeepAlive();
@@ -72,14 +72,14 @@ var AppType;
     }
     clearKeepAlive() {
       if (this.keepAliveTimeout) {
-        this.adapter.clearTimeout(this.keepAliveTimeout);
+        this.device.clearTimeout(this.keepAliveTimeout);
         this.keepAliveTimeout = void 0;
       }
     }
     async unloadAsync(removeFromDevice) {
       this.clearKeepAlive();
-      if (removeFromDevice && this.adapter.config.removeAppsOnStop) {
-        this.adapter.log.info(`[onUnload] Deleting app on Awtrix NG with name "${this.definition.name}"`);
+      if (removeFromDevice && this.device.config.removeAppsOnStop) {
+        this.device.log.info(`[onUnload] Deleting app on Awtrix NG with name "${this.definition.name}"`);
         await this.removeApp("instance stopped");
       }
       await super.unloadAsync(removeFromDevice);
