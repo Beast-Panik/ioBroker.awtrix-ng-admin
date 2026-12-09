@@ -66,8 +66,8 @@ addressed.
   plus up to 2 s and works without a configured or reachable device. With format "select": a list [{value, label,
   description}].
 - addDiscoveredDevices {devices}: used by the instance settings - searches the network and answers the given device
-  table with the missing devices added ({native: {devices}, result, args}; args name the devices with model and firmware,
-  e.g. "kitchen (TC002, 1.3.0)"); does not change the configuration.
+  table with the missing devices added and model / firmware of all found devices filled in ({native: {devices}, result,
+  args}; args name the devices with model and firmware, e.g. "kitchen (TC002, 1.3.0)"); does not change the configuration.
 An unknown command answers {error: "Unknown command ..."}, a message of the wrong type {error: "Invalid message ..."}.
 
 States below awtrix-ng-base.0.<device>, written with ack false:

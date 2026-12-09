@@ -21,6 +21,7 @@ __export(device_config_exports, {
   DEVICE_NAME_PATTERN: () => DEVICE_NAME_PATTERN,
   RESERVED_DEVICE_NAMES: () => RESERVED_DEVICE_NAMES,
   appMatchesDevice: () => appMatchesDevice,
+  boardName: () => boardName,
   checkDeviceName: () => checkDeviceName,
   describeDiscoveredDevice: () => describeDiscoveredDevice,
   labelDiscoveredDevice: () => labelDiscoveredDevice,
@@ -91,10 +92,13 @@ function resolveDeviceAuth(device, fallback) {
   return void 0;
 }
 const BOARD_NAMES = { tc002: "TC002", awtrixng: "ESP32", linux: "Linux" };
+function boardName(boardType) {
+  var _a;
+  return boardType ? (_a = BOARD_NAMES[boardType.toLowerCase()]) != null ? _a : boardType : "";
+}
 function describeDiscoveredDevice(device) {
-  var _a, _b;
-  const board = device.boardType ? (_a = BOARD_NAMES[device.boardType.toLowerCase()]) != null ? _a : device.boardType : "";
-  const parts = [board, (_b = device.version) != null ? _b : ""].filter(Boolean);
+  var _a;
+  const parts = [boardName(device.boardType), (_a = device.version) != null ? _a : ""].filter(Boolean);
   if (parts.length === 0 && device.authRequired) {
     parts.push("login required");
   }
@@ -122,6 +126,7 @@ function suggestDeviceName(device, taken) {
   return name;
 }
 function mergeDiscoveredDevices(rows, found) {
+  var _a;
   const devices = (Array.isArray(rows) ? rows : []).filter((row) => row && typeof row === "object").map((row) => {
     const entry = row;
     const port = Number(entry.port);
@@ -138,6 +143,15 @@ function mergeDiscoveredDevices(rows, found) {
     };
   });
   const matches = [];
+  const setInfo = (row, device) => {
+    const model = boardName(device.boardType);
+    if (model) {
+      row.model = model;
+    }
+    if (device.version) {
+      row.firmware = device.version;
+    }
+  };
   for (const device of found) {
     const byId = device.id ? devices.find((d) => (0, import_discovery.normalizeDeviceId)(d.deviceId) === device.id) : void 0;
     const byAddress = devices.find((d) => d.host === device.host && d.port === device.port);
@@ -147,12 +161,14 @@ function mergeDiscoveredDevices(rows, found) {
         byId.host = device.host;
         byId.port = device.port;
       }
+      setInfo(byId, device);
       matches.push({ name: byId.name || device.name, device, status: changed ? "updated" : "known" });
     } else if (byAddress) {
       const changed = !!device.id && !(0, import_discovery.normalizeDeviceId)(byAddress.deviceId);
       if (changed) {
         byAddress.deviceId = device.id;
       }
+      setInfo(byAddress, device);
       matches.push({ name: byAddress.name || device.name, device, status: changed ? "updated" : "known" });
     } else {
       const name = suggestDeviceName(
@@ -166,7 +182,9 @@ function mergeDiscoveredDevices(rows, found) {
         port: device.port,
         deviceId: device.id,
         userName: "",
-        userPassword: ""
+        userPassword: "",
+        model: boardName(device.boardType),
+        firmware: (_a = device.version) != null ? _a : ""
       });
       matches.push({ name, device, status: "added" });
     }
@@ -216,6 +234,7 @@ function appMatchesDevice(app, deviceName) {
   DEVICE_NAME_PATTERN,
   RESERVED_DEVICE_NAMES,
   appMatchesDevice,
+  boardName,
   checkDeviceName,
   describeDiscoveredDevice,
   labelDiscoveredDevice,
