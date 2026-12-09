@@ -463,7 +463,7 @@ class AwtrixNg extends utils.Adapter {
     const { devices, matches } = (0, import_device_config.mergeDiscoveredDevices)(rows, found);
     const labels = (status) => matches.filter((m) => m.status === status).map((m) => (0, import_device_config.labelDiscoveredDevice)(m.name, m.device)).join(", ") || "-";
     if (!matches.some((m) => m.status !== "known")) {
-      return { result: "noNewDevices", args: [labels("known")] };
+      return { native: { devices }, result: "noNewDevices", args: [labels("known")] };
     }
     return {
       native: { devices },
