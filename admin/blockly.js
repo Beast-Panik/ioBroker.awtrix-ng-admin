@@ -199,6 +199,19 @@ Blockly.Words['awtrix-ng-base_device'] = {
     uk: 'Пристрій (порожньо = усі)',
     'zh-cn': '设备（留空 = 全部）',
 };
+Blockly.Words['awtrix-ng-base_app'] = {
+    en: 'App layout (instead of text)',
+    de: 'App-Layout (statt Text)',
+    ru: 'Макет приложения (вместо текста)',
+    pt: 'Layout da aplicação (em vez de texto)',
+    nl: 'App-lay-out (in plaats van tekst)',
+    fr: "Mise en page de l'application (au lieu du texte)",
+    it: "Layout dell'app (invece del testo)",
+    es: 'Diseño de la aplicación (en lugar de texto)',
+    pl: 'Układ aplikacji (zamiast tekstu)',
+    uk: 'Макет застосунку (замість тексту)',
+    'zh-cn': '应用布局（代替文本）',
+};
 Blockly.Words['awtrix-ng-base_tooltip'] = {
     en: 'Send notification to Awtrix',
     de: 'Nachricht senden an Awtrix',
@@ -219,13 +232,16 @@ Blockly.Words['awtrix-ng-base_playsound_tooltip'] = {
     pt: 'Use uma opção (defina outras como nulas)',
     nl: 'Gebruik gewoon één optie (zet andere op null)',
     fr: 'Utilisez une option (nullez les autres)',
-    it: 'Usa un\'opzione (le altre sono nulle)',
+    it: "Usa un'opzione (le altre sono nulle)",
     es: 'Solo use una opción (ponga otras en nulo)',
     pl: 'Po prostu użyj jednej opcji (ustaw inne na null)',
     uk: 'Просто використовуйте один варіант (встановіть інші на null)',
     'zh-cn': '只需使用一个选项（将其他选项设置为空）',
 };
-Blockly.Words['awtrix-ng-base_help'] = { en: 'https://github.com/Beast-Panik/ioBroker.awtrix-ng-base/blob/main/docs/en/README.md', de: 'https://github.com/Beast-Panik/ioBroker.awtrix-ng-base/blob/main/docs/de/README.md' };
+Blockly.Words['awtrix-ng-base_help'] = {
+    en: 'https://github.com/Beast-Panik/ioBroker.awtrix-ng-base/blob/main/docs/en/README.md',
+    de: 'https://github.com/Beast-Panik/ioBroker.awtrix-ng-base/blob/main/docs/de/README.md',
+};
 
 Blockly.Sendto.blocks['awtrix-ng-base'] =
     '<block type="awtrix-ng-base">' +
@@ -242,6 +258,9 @@ Blockly.Sendto.blocks['awtrix-ng-base'] =
     '    <shadow type="text">' +
     '      <field name="TEXT">haus:automation</field>' +
     '    </shadow>' +
+    '  </value>' +
+    '  <value name="APP">' +
+    '    <shadow type="logic_null"></shadow>' +
     '  </value>' +
     '  <value name="COLOR">' +
     '    <shadow type="colour_picker">' +
@@ -288,17 +307,26 @@ Blockly.Blocks['awtrix-ng-base'] = {
 
         options.unshift([Blockly.Translate('awtrix-ng-base_anyInstance'), '']);
 
-        this.appendDummyInput('INSTANCE').appendField(Blockly.Translate('awtrix-ng-base_notification')).appendField(new Blockly.FieldDropdown(options), 'INSTANCE');
+        this.appendDummyInput('INSTANCE')
+            .appendField(Blockly.Translate('awtrix-ng-base_notification'))
+            .appendField(new Blockly.FieldDropdown(options), 'INSTANCE');
         this.appendValueInput('DEVICE').appendField(Blockly.Translate('awtrix-ng-base_device'));
         this.appendValueInput('MESSAGE').appendField(Blockly.Translate('awtrix-ng-base_message'));
+        this.appendValueInput('APP').appendField(Blockly.Translate('awtrix-ng-base_app'));
         this.appendValueInput('COLOR').appendField(Blockly.Translate('awtrix-ng-base_color'));
         this.appendValueInput('SOUND').appendField(Blockly.Translate('awtrix-ng-base_sound'));
         this.appendValueInput('ICON').appendField(Blockly.Translate('awtrix-ng-base_icon'));
         this.appendValueInput('REPEAT').appendField(Blockly.Translate('awtrix-ng-base_repeat'));
         this.appendValueInput('DURATION').appendField(Blockly.Translate('awtrix-ng-base_duration'));
-        this.appendDummyInput('STACK_INPUT').appendField(Blockly.Translate('awtrix-ng-base_stack')).appendField(new Blockly.FieldCheckbox('TRUE'), 'STACK');
-        this.appendDummyInput('WAKEUP_INPUT').appendField(Blockly.Translate('awtrix-ng-base_wakeup')).appendField(new Blockly.FieldCheckbox('TRUE'), 'WAKEUP');
-        this.appendDummyInput('HOLD_INPUT').appendField(Blockly.Translate('awtrix-ng-base_hold')).appendField(new Blockly.FieldCheckbox('FALSE'), 'HOLD');
+        this.appendDummyInput('STACK_INPUT')
+            .appendField(Blockly.Translate('awtrix-ng-base_stack'))
+            .appendField(new Blockly.FieldCheckbox('TRUE'), 'STACK');
+        this.appendDummyInput('WAKEUP_INPUT')
+            .appendField(Blockly.Translate('awtrix-ng-base_wakeup'))
+            .appendField(new Blockly.FieldCheckbox('TRUE'), 'WAKEUP');
+        this.appendDummyInput('HOLD_INPUT')
+            .appendField(Blockly.Translate('awtrix-ng-base_hold'))
+            .appendField(new Blockly.FieldCheckbox('FALSE'), 'HOLD');
 
         this.setInputsInline(false);
         this.setPreviousStatement(true, null);
@@ -323,6 +351,7 @@ function awtrixNgBaseDeviceCode(block) {
 Blockly.JavaScript['awtrix-ng-base'] = function (block) {
     const device = awtrixNgBaseDeviceCode(block);
     const message = Blockly.JavaScript.valueToCode(block, 'MESSAGE', Blockly.JavaScript.ORDER_ATOMIC);
+    const app = Blockly.JavaScript.valueToCode(block, 'APP', Blockly.JavaScript.ORDER_ATOMIC);
     const textColor = Blockly.JavaScript.valueToCode(block, 'COLOR', Blockly.JavaScript.ORDER_ATOMIC);
     const sound = Blockly.JavaScript.valueToCode(block, 'SOUND', Blockly.JavaScript.ORDER_ATOMIC);
     const icon = Blockly.JavaScript.valueToCode(block, 'ICON', Blockly.JavaScript.ORDER_ATOMIC);
@@ -338,19 +367,32 @@ Blockly.JavaScript['awtrix-ng-base'] = function (block) {
     let hold = block.getFieldValue('HOLD');
     hold = hold === 'TRUE' || hold === 'true' || hold === true;
 
-    const objText = [];
-    device && objText.push('device: ' + device);
+    // options of text and app notifications
+    const common = [];
+    device && common.push('device: ' + device);
+    sound && common.push('sound: ' + sound);
+    repeat && common.push('repeat: parseInt(' + repeat + ')');
+    duration && common.push('durationMs: parseInt(' + duration + ')');
+    common.push('stack: ' + stack);
+    common.push('wakeup: ' + wakeup);
+    common.push('hold: ' + hold);
+
+    const objText = [...common];
     message && objText.push('text: ' + message);
     textColor && objText.push('textColor: String(' + textColor + ').toUpperCase()');
-    sound && objText.push('sound: ' + sound);
     icon && objText.push('icon: ' + icon);
-    repeat && objText.push('repeat: parseInt(' + repeat + ')');
-    duration && objText.push('durationMs: parseInt(' + duration + ')');
-    objText.push('stack: ' + stack);
-    objText.push('wakeup: ' + wakeup);
-    objText.push('hold: ' + hold);
 
-    return `sendTo('awtrix-ng-base${block.getFieldValue('INSTANCE')}', 'notification', { ${objText.join(', ')} });`;
+    const target = `'awtrix-ng-base${block.getFieldValue('INSTANCE')}'`;
+
+    if (app && app !== 'null' && app !== "''") {
+        // layout of an app (with its current values) - the text is sent if the app name is empty
+        return (
+            `{\n    const awtrixApp = String(${app} ?? '').trim();\n` +
+            `    sendTo(${target}, 'notification', awtrixApp ? { ${common.join(', ')}, app: awtrixApp } : { ${objText.join(', ')} });\n}\n`
+        );
+    }
+
+    return `sendTo(${target}, 'notification', { ${objText.join(', ')} });`;
 };
 
 Blockly.Sendto.blocks['awtrix-ng-base_playsound'] =
@@ -393,7 +435,9 @@ Blockly.Blocks['awtrix-ng-base_playsound'] = {
 
         options.unshift([Blockly.Translate('awtrix-ng-base_anyInstance'), '']);
 
-        this.appendDummyInput('INSTANCE').appendField(Blockly.Translate('awtrix-ng-base_playsound')).appendField(new Blockly.FieldDropdown(options), 'INSTANCE');
+        this.appendDummyInput('INSTANCE')
+            .appendField(Blockly.Translate('awtrix-ng-base_playsound'))
+            .appendField(new Blockly.FieldDropdown(options), 'INSTANCE');
         this.appendValueInput('DEVICE').appendField(Blockly.Translate('awtrix-ng-base_device'));
         this.appendValueInput('SOUND').appendField(Blockly.Translate('awtrix-ng-base_sound'));
         this.appendValueInput('RTTTL').appendField(Blockly.Translate('awtrix-ng-base_rtttl'));
