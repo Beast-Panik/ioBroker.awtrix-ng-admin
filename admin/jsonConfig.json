@@ -8,9 +8,9 @@
             "label": "Devices",
             "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHJlY3QgeD0iMS41IiB5PSI3IiB3aWR0aD0iMjEiIGhlaWdodD0iMTAiIHJ4PSIxLjUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iY3VycmVudENvbG9yIiBzdHJva2Utd2lkdGg9IjEuOCIvPjxnIGZpbGw9ImN1cnJlbnRDb2xvciI+PHJlY3QgeD0iNCIgeT0iMTAiIHdpZHRoPSIyIiBoZWlnaHQ9IjIiLz48cmVjdCB4PSI3IiB5PSIxMCIgd2lkdGg9IjIiIGhlaWdodD0iMiIvPjxyZWN0IHg9IjExIiB5PSIxMCIgd2lkdGg9IjIiIGhlaWdodD0iNCIvPjxyZWN0IHg9IjE1IiB5PSIxMiIgd2lkdGg9IjIiIGhlaWdodD0iMiIvPjxyZWN0IHg9IjE4IiB5PSIxMCIgd2lkdGg9IjIiIGhlaWdodD0iMiIvPjwvZz48L3N2Zz4=",
             "items": {
-                "_tableStyle": {
+                "_style": {
                     "type": "staticText",
-                    "text": "<style>.MuiPaper-root:has(> .MuiTableContainer-root){background:transparent!important;box-shadow:none!important;border-radius:0!important}.MuiPaper-root:has(> .MuiTableContainer-root) .MuiTableCell-root{padding-left:8px!important;padding-right:8px!important}</style>",
+                    "text": "<style>.MuiPaper-root:has(> .MuiTableContainer-root),.MuiPaper-root:has(> .MuiAccordion-root),.MuiPaper-root:has(> .MuiAccordion-root) > .MuiAccordion-root,.MuiPaper-root:has(> .MuiAccordion-root) .MuiAccordionSummary-root,.MuiPaper-root:has(> .MuiAccordion-root) .MuiAccordionDetails-root > .MuiToolbar-root{background:transparent!important;box-shadow:none!important;border-radius:0!important}.MuiPaper-root:has(> .MuiAccordion-root) > .MuiAccordion-root{border:0!important;border-top:1px solid rgba(128,128,128,.3)!important;margin:0!important}.MuiPaper-root:has(> .MuiAccordion-root) > .MuiAccordion-root::before{display:none!important}.MuiPaper-root:has(> .MuiTableContainer-root) .MuiTableCell-root{padding-left:8px!important;padding-right:8px!important}</style>",
                     "format": "html",
                     "noTranslation": true,
                     "style": {
@@ -447,6 +447,15 @@
             "label": "Apps",
             "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1NzYgNTEyIj48IS0tISBGb250IEF3ZXNvbWUgUHJvIDYuNC4yIGJ5IEBmb250YXdlc29tZSAtIGh0dHBzOi8vZm9udGF3ZXNvbWUuY29tIExpY2Vuc2UgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbS9saWNlbnNlIChDb21tZXJjaWFsIExpY2Vuc2UpIENvcHlyaWdodCAyMDIzIEZvbnRpY29ucywgSW5jLiAtLT48cGF0aCBkPSJNNjQgMEMyOC43IDAgMCAyOC43IDAgNjRWMzUyYzAgMzUuMyAyOC43IDY0IDY0IDY0SDI0MGwtMTAuNyAzMkgxNjBjLTE3LjcgMC0zMiAxNC4zLTMyIDMyczE0LjMgMzIgMzIgMzJINDE2YzE3LjcgMCAzMi0xNC4zIDMyLTMycy0xNC4zLTMyLTMyLTMySDM0Ni43TDMzNiA0MTZINTEyYzM1LjMgMCA2NC0yOC43IDY0LTY0VjY0YzAtMzUuMy0yOC43LTY0LTY0LTY0SDY0ek01MTIgNjRWMzUySDY0VjY0SDUxMnoiLz48L3N2Zz4=",
             "items": {
+                "_style": {
+                    "type": "staticText",
+                    "text": "<style>.MuiPaper-root:has(> .MuiTableContainer-root),.MuiPaper-root:has(> .MuiAccordion-root),.MuiPaper-root:has(> .MuiAccordion-root) > .MuiAccordion-root,.MuiPaper-root:has(> .MuiAccordion-root) .MuiAccordionSummary-root,.MuiPaper-root:has(> .MuiAccordion-root) .MuiAccordionDetails-root > .MuiToolbar-root{background:transparent!important;box-shadow:none!important;border-radius:0!important}.MuiPaper-root:has(> .MuiAccordion-root) > .MuiAccordion-root{border:0!important;border-top:1px solid rgba(128,128,128,.3)!important;margin:0!important}.MuiPaper-root:has(> .MuiAccordion-root) > .MuiAccordion-root::before{display:none!important}.MuiPaper-root:has(> .MuiTableContainer-root) .MuiTableCell-root{padding-left:8px!important;padding-right:8px!important}</style>",
+                    "format": "html",
+                    "noTranslation": true,
+                    "style": {
+                        "display": "none"
+                    }
+                },
                 "_headerCustomApps": {
                     "newLine": true,
                     "type": "header",
@@ -1167,7 +1176,9 @@
                     "sm": 12,
                     "md": 12,
                     "lg": 12,
-                    "xl": 12
+                    "xl": 12,
+                    "height": "1px",
+                    "color": "rgba(128, 128, 128, 0.35)"
                 },
                 "removeAppsOnStop": {
                     "type": "checkbox",
@@ -1186,6 +1197,15 @@
             "label": "Expert options",
             "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48IS0tISBGb250IEF3ZXNvbWUgUHJvIDYuNC4yIGJ5IEBmb250YXdlc29tZSAtIGh0dHBzOi8vZm9udGF3ZXNvbWUuY29tIExpY2Vuc2UgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbS9saWNlbnNlIChDb21tZXJjaWFsIExpY2Vuc2UpIENvcHlyaWdodCAyMDIzIEZvbnRpY29ucywgSW5jLiAtLT48cGF0aCBkPSJNMjU2IDMyYzE0LjIgMCAyNy4zIDcuNSAzNC41IDE5LjhsMjE2IDM2OGM3LjMgMTIuNCA3LjMgMjcuNyAuMiA0MC4xUzQ4Ni4zIDQ4MCA0NzIgNDgwSDQwYy0xNC4zIDAtMjcuNi03LjctMzQuNy0yMC4xcy03LTI3LjggLjItNDAuMWwyMTYtMzY4QzIyOC43IDM5LjUgMjQxLjggMzIgMjU2IDMyem0wIDEyOGMtMTMuMyAwLTI0IDEwLjctMjQgMjRWMjk2YzAgMTMuMyAxMC43IDI0IDI0IDI0czI0LTEwLjcgMjQtMjRWMTg0YzAtMTMuMy0xMC43LTI0LTI0LTI0em0zMiAyMjRhMzIgMzIgMCAxIDAgLTY0IDAgMzIgMzIgMCAxIDAgNjQgMHoiLz48L3N2Zz4=",
             "items": {
+                "_style": {
+                    "type": "staticText",
+                    "text": "<style>.MuiPaper-root:has(> .MuiTableContainer-root),.MuiPaper-root:has(> .MuiAccordion-root),.MuiPaper-root:has(> .MuiAccordion-root) > .MuiAccordion-root,.MuiPaper-root:has(> .MuiAccordion-root) .MuiAccordionSummary-root,.MuiPaper-root:has(> .MuiAccordion-root) .MuiAccordionDetails-root > .MuiToolbar-root{background:transparent!important;box-shadow:none!important;border-radius:0!important}.MuiPaper-root:has(> .MuiAccordion-root) > .MuiAccordion-root{border:0!important;border-top:1px solid rgba(128,128,128,.3)!important;margin:0!important}.MuiPaper-root:has(> .MuiAccordion-root) > .MuiAccordion-root::before{display:none!important}.MuiPaper-root:has(> .MuiTableContainer-root) .MuiTableCell-root{padding-left:8px!important;padding-right:8px!important}</style>",
+                    "format": "html",
+                    "noTranslation": true,
+                    "style": {
+                        "display": "none"
+                    }
+                },
                 "_headerExpertApps": {
                     "newLine": true,
                     "type": "header",
