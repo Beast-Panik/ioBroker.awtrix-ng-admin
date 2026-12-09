@@ -189,6 +189,7 @@
   "native": {
     "awtrixIp": "192.168.0.123",
     "awtrixPort": 80,
+    "deviceId": "",
     "userName": "",
     "userPassword": "",
     "downloadScreenContent": false,

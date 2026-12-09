@@ -11,6 +11,7 @@ export const COMMANDS: { command: string; write: boolean }[] = [
     { command: 'audio', write: true },
     { command: 'getBackgroundEffects', write: false },
     { command: 'getIcons', write: false },
+    { command: 'discover', write: false },
 ];
 
 export const HELP = `ioBroker.awtrix-ng: controls an Awtrix NG pixel clock (e.g. Ulanzi TC001 / TC002, 32 x 8 pixels) over HTTP, one
@@ -34,6 +35,11 @@ Commands (sendTo awtrix-ng.0); answer {error: null, data} (data = the answer of 
   or a list of 1-4 alternatives (the device plays the first one it can). Which sources work depends on the device.
 - getBackgroundEffects {}: the names of the effects [{value, label}], made for the settings.
 - getIcons {}: the icons stored on the device [{value, label}].
+- discover {timeoutMs}: searches Awtrix NG devices in the local network (mDNS service _awtrixng._tcp and UDP
+  broadcast FIND_AWTRIXNG) and checks each one over HTTP. Answers {error: null, devices: [{id (uid / MAC), name,
+  host, port, version, boardType, reachable, authRequired, sources}]}. Takes timeoutMs (default 3000, 1000-10000)
+  plus up to 2 s and works without a configured or reachable device. With format "select": a list [{value, label,
+  description}] for the instance settings.
 A message of the wrong type answers {error: "Incomplete message"}, one without message {error: "Invalid message"}.
 
 States (awtrix-ng.0.*), written with ack false:

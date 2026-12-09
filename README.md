@@ -22,14 +22,6 @@
 
 Integrate your [Awtrix NG](https://github.com/Blueforcer/awtrix-ng) device (e.g. Ulanzi TC001) via HTTP
 
-Buy TC001 here: [Aliexpress.com](https://haus-auto.com/p/ali/UlanziTC001), here: [Amazon.de](https://haus-auto.com/p/amz/UlanziTC001) or here: [ulanzi.de](https://haus-auto.com/p/ula/UlanziTC001) (Affiliate-Links)
-
-Buy TC002 here: [Amazon.de](https://haus-auto.com/p/amz/UlanziTC002) or here: [ulanzi.de](https://haus-auto.com/p/ula/UlanziTC002) (Affiliate-Links)
-
-## Sponsored by
-
-[![ioBroker Master Kurs](https://haus-automatisierung.com/images/ads/ioBroker-Kurs.png?2024)](https://haus-automatisierung.com/iobroker-kurs/?refid=iobroker-awtrix-ng)
-
 ## Documentation
 
 [🇺🇸 Documentation](./docs/en/README.md)
@@ -41,6 +33,12 @@ Buy TC002 here: [Amazon.de](https://haus-auto.com/p/amz/UlanziTC002) or here: [u
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+
+* (@Beast-Panik) Devices are found in the network (mDNS `_awtrixng._tcp` and UDP broadcast) and can be selected in the instance configuration; new message `discover`
+* (@Beast-Panik) Added option `deviceId`: the instance checks the uid of the device and finds it again after its IP address has changed
+* (@Beast-Panik) Removed shop, affiliate and advertising links from the instance configuration and the documentation
+
 ### 0.7.0 (2026-12-02)
 
 * (@klein0r) Added the message "help": a description of all messages and states for AI agents (e.g. pi-agent) and script authors, and common.supportedMessages.help

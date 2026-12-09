@@ -19,7 +19,23 @@
                     "lg": 12,
                     "xl": 6
                 },
+                "_discoveredDevice": {
+                    "newLine": true,
+                    "type": "selectSendTo",
+                    "label": "Devices found in the network",
+                    "help": "Select a device to fill in address, port and device ID (the instance has to run, the search takes a few seconds)",
+                    "command": "discover",
+                    "data": { "format": "select" },
+                    "manual": false,
+                    "doNotSave": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 8,
+                    "lg": 8,
+                    "xl": 8
+                },
                 "awtrixIp": {
+                    "newLine": true,
                     "type": "text",
                     "label": "IP / Hostname",
                     "xs": 12,
@@ -30,7 +46,12 @@
                     "help": "IP address or hostname of your Awtrix NG device",
                     "validator": "String(data.awtrixIp).length > 0 && !String(data.awtrixIp).startsWith('http')",
                     "validatorErrorText": "Invalid IP address",
-                    "validatorNoSaveOnError": true
+                    "validatorNoSaveOnError": true,
+                    "onChange": {
+                        "alsoDependsOn": ["_discoveredDevice"],
+                        "calculateFunc": "data._discoveredDevice ? data._discoveredDevice.split('|')[1] : data.awtrixIp",
+                        "ignoreOwnChanges": true
+                    }
                 },
                 "awtrixPort": {
                     "type": "number",
@@ -42,7 +63,30 @@
                     "md": 2,
                     "lg": 2,
                     "xl": 2,
-                    "help": "Port of the web interface (default: 80)"
+                    "help": "Port of the web interface (default: 80)",
+                    "onChange": {
+                        "alsoDependsOn": ["_discoveredDevice"],
+                        "calculateFunc": "data._discoveredDevice ? Number(data._discoveredDevice.split('|')[2]) : data.awtrixPort",
+                        "ignoreOwnChanges": true
+                    }
+                },
+                "deviceId": {
+                    "type": "text",
+                    "label": "Device ID (MAC)",
+                    "help": "Set by the selection above - the adapter finds the device again after its IP address has changed (empty: no search)",
+                    "validator": "!data.deviceId || /^([0-9a-fA-F]{2}[:-]?){5}[0-9a-fA-F]{2}$/.test(data.deviceId)",
+                    "validatorErrorText": "Invalid device ID",
+                    "validatorNoSaveOnError": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4,
+                    "onChange": {
+                        "alsoDependsOn": ["_discoveredDevice"],
+                        "calculateFunc": "data._discoveredDevice ? data._discoveredDevice.split('|')[0] : data.deviceId",
+                        "ignoreOwnChanges": true
+                    }
                 },
                 "userName": {
                     "newLine": true,
@@ -109,79 +153,6 @@
                     "md": 6,
                     "lg": 6,
                     "xl": 6
-                },
-                "_headerOptionsSupport": {
-                    "newLine": true,
-                    "type": "header",
-                    "text": "Support this project",
-                    "size": 3,
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 12,
-                    "lg": 12,
-                    "xl": 12
-                },
-                "_buyDeviceLink": {
-                    "newLine": true,
-                    "type": "staticLink",
-                    "href": "https://haus-auto.com/p/ali/UlanziTC001",
-                    "label": {
-                        "en": "Buy on AliExpress",
-                        "de": "Kaufen bei AliExpress",
-                        "ru": "Купить на AliExpress",
-                        "pt": "Comprar na AliExpress",
-                        "nl": "Koop AliExpress",
-                        "fr": "Acheter sur AliExpress",
-                        "it": "Comprare su AliExpress",
-                        "es": "Comprar en AliExpress",
-                        "pl": "Buy on AliExpress",
-                        "uk": "Купити на AliExpress",
-                        "zh-cn": "购买于 AliExpress"
-                    },
-                    "button": true,
-                    "variant": "contained",
-                    "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1NzYgNTEyIj48IS0tISBGb250IEF3ZXNvbWUgUHJvIDYuNC4wIGJ5IEBmb250YXdlc29tZSAtIGh0dHBzOi8vZm9udGF3ZXNvbWUuY29tIExpY2Vuc2UgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbS9saWNlbnNlIChDb21tZXJjaWFsIExpY2Vuc2UpIENvcHlyaWdodCAyMDIzIEZvbnRpY29ucywgSW5jLiAtLT48cGF0aCBkPSJNMCAyNEMwIDEwLjcgMTAuNyAwIDI0IDBINjkuNWMyMiAwIDQxLjUgMTIuOCA1MC42IDMyaDQxMWMyNi4zIDAgNDUuNSAyNSAzOC42IDUwLjRsLTQxIDE1Mi4zYy04LjUgMzEuNC0zNyA1My4zLTY5LjUgNTMuM0gxNzAuN2w1LjQgMjguNWMyLjIgMTEuMyAxMi4xIDE5LjUgMjMuNiAxOS41SDQ4OGMxMy4zIDAgMjQgMTAuNyAyNCAyNHMtMTAuNyAyNC0yNCAyNEgxOTkuN2MtMzQuNiAwLTY0LjMtMjQuNi03MC43LTU4LjVMNzcuNCA1NC41Yy0uNy0zLjgtNC02LjUtNy45LTYuNUgyNEMxMC43IDQ4IDAgMzcuMyAwIDI0ek0xMjggNDY0YTQ4IDQ4IDAgMSAxIDk2IDAgNDggNDggMCAxIDEgLTk2IDB6bTMzNi00OGE0OCA0OCAwIDEgMSAwIDk2IDQ4IDQ4IDAgMSAxIDAtOTZ6Ii8+PC9zdmc+",
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 6,
-                    "lg": 6,
-                    "xl": 6
-                },
-                "_buyDeviceLink2": {
-                    "type": "staticLink",
-                    "href": "https://haus-auto.com/p/ula/UlanziTC001",
-                    "label": {
-                        "en": "Buy on ulanzi.de",
-                        "de": "Kaufen bei ulanzi.de",
-                        "ru": "Купить на ulanzi.de",
-                        "pt": "Comprar na ulanzi.de",
-                        "nl": "Koop ulanzi.de",
-                        "fr": "Acheter sur ulanzi.de",
-                        "it": "Comprare su ulanzi.de",
-                        "es": "Comprar en ulanzi.de",
-                        "pl": "Buy on ulanzi.de",
-                        "uk": "Купити на ulanzi.de",
-                        "zh-cn": "购买于 ulanzi.de"
-                    },
-                    "button": true,
-                    "variant": "contained",
-                    "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1NzYgNTEyIj48IS0tISBGb250IEF3ZXNvbWUgUHJvIDYuNC4wIGJ5IEBmb250YXdlc29tZSAtIGh0dHBzOi8vZm9udGF3ZXNvbWUuY29tIExpY2Vuc2UgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbS9saWNlbnNlIChDb21tZXJjaWFsIExpY2Vuc2UpIENvcHlyaWdodCAyMDIzIEZvbnRpY29ucywgSW5jLiAtLT48cGF0aCBkPSJNMCAyNEMwIDEwLjcgMTAuNyAwIDI0IDBINjkuNWMyMiAwIDQxLjUgMTIuOCA1MC42IDMyaDQxMWMyNi4zIDAgNDUuNSAyNSAzOC42IDUwLjRsLTQxIDE1Mi4zYy04LjUgMzEuNC0zNyA1My4zLTY5LjUgNTMuM0gxNzAuN2w1LjQgMjguNWMyLjIgMTEuMyAxMi4xIDE5LjUgMjMuNiAxOS41SDQ4OGMxMy4zIDAgMjQgMTAuNyAyNCAyNHMtMTAuNyAyNC0yNCAyNEgxOTkuN2MtMzQuNiAwLTY0LjMtMjQuNi03MC43LTU4LjVMNzcuNCA1NC41Yy0uNy0zLjgtNC02LjUtNy45LTYuNUgyNEMxMC43IDQ4IDAgMzcuMyAwIDI0ek0xMjggNDY0YTQ4IDQ4IDAgMSAxIDk2IDAgNDggNDggMCAxIDEgLTk2IDB6bTMzNi00OGE0OCA0OCAwIDEgMSAwIDk2IDQ4IDQ4IDAgMSAxIDAtOTZ6Ii8+PC9zdmc+",
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 6,
-                    "lg": 6,
-                    "xl": 6
-                },
-                "_ioBrokerKursBanner": {
-                    "newLine": true,
-                    "type": "staticImage",
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 6,
-                    "lg": 6,
-                    "xl": 6,
-                    "href": "https://haus-automatisierung.com/iobroker-kurs/?refid=iobroker-awtrix-ng",
-                    "src": "https://haus-automatisierung.com/images/ads/ioBroker-Kurs.png"
                 }
             }
         },

@@ -9,16 +9,26 @@
 - Admin Adapter 7.8.23 (oder neuer)
 - _Awtrix NG_ Gerät mit Firmware-Version _1.3.0_ (oder neuer) - z.B. Ulanzi TC001, Ulanzi TC002
 
-- TC001 kaufen: [Aliexpress.com](https://haus-auto.com/p/ali/UlanziTC001), [Amazon.de](https://haus-auto.com/p/amz/UlanziTC001) oder [ulanzi.de](https://haus-auto.com/p/ula/UlanziTC001) *(Affiliate-Links)*
-- TC002 kaufen: [Amazon.de](https://haus-auto.com/p/amz/UlanziTC002) oder [ulanzi.de](https://haus-auto.com/p/ula/UlanziTC002) *(Affiliate-Links)*
-
 ## Erste Schritte
 
 1. Flashe die Firmware auf das Gerät und füge es zu deinem lokalen Netzwerk per WLAN hinzu - siehe [Dokumentation](https://blueforcer.github.io/awtrix-ng/getting-started/flashing/)
 2. Installiere den awtrix-ng Adapter im ioBroker (und erstelle eine neue Instanz)
-3. Öffne die Instanz-Konfiguration und hinterlege die IP-Adresse des Gerätes im lokalen Netzwerk (und den Port, falls dieser am Gerät geändert wurde - Standard ist 80)
+3. Öffne die Instanz-Konfiguration und wähle dein Gerät unter **Im Netzwerk gefundene Uhren** aus - oder hinterlege die IP-Adresse des Gerätes im lokalen Netzwerk (und den Port, falls dieser am Gerät geändert wurde - Standard ist 80)
 
 Beim Adapterstart wird automatisch nach Firmware-Updates gesucht. Eine manuelle Prüfung lässt sich über `device.firmware.checkUpdate` auslösen. Das Ergebnis wird in `device.firmware.available` und die neueste Version in `device.firmware.latestVersion` angezeigt. `device.firmware.status` zeigt den Prüf- bzw. Installationsstatus und mögliche Fehler. Mit `device.firmware.install` wird ein verfügbares Update heruntergeladen, geprüft und auf dem Gerät installiert. Das Gerät startet anschließend neu.
+
+## Uhren im Netzwerk finden
+
+Die Instanz sucht Awtrix-NG-Geräte im lokalen Netzwerk, sobald die Instanz-Konfiguration geöffnet wird (die Instanz muss laufen). Sie nutzt beide Wege, die die Firmware anbietet:
+
+- **mDNS** (Dienst `_awtrixng._tcp`): funktioniert auch über Subnetze hinweg, wenn der Router mDNS weiterleitet
+- **UDP-Broadcast** (`FIND_AWTRIXNG` an Port 4210, Antwort an Port 4211): nur im selben Subnetz, für Netzwerke ohne mDNS
+
+Jedes gefundene Gerät wird mit `GET /api/v1/device` geprüft. Die Liste zeigt Name, Adresse, Board, Firmware-Version und welche Instanz das Gerät bereits verwendet. Die Auswahl eines Gerätes übernimmt Adresse, Port und **Geräte-ID** (uid / WLAN-MAC).
+
+Mit einer Geräte-ID prüft die Instanz, ob sie mit dem richtigen Gerät spricht: Antwortet unter der eingestellten Adresse ein anderes Gerät oder gar keines, sucht sie das Gerät im Netzwerk (höchstens alle 5 Minuten). Hat es eine neue IP-Adresse, wird diese in der Instanz-Konfiguration gespeichert und die Instanz startet neu. Ohne Geräte-ID ist das abgeschaltet.
+
+In Skripten: `sendTo('awtrix-ng.0', 'discover', { timeoutMs: 3000 }, result => ...)` antwortet mit `{ error: null, devices: [...] }`.
 
 ## FAQ (häufig gestellte Fragen)
 
