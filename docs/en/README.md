@@ -27,7 +27,7 @@ The devices are listed in the table of the tab **Devices** of the instance confi
 | Column | Meaning |
 |--------|---------|
 | Active | Disabled devices keep their folder, but are not contacted |
-| Name | Name of the folder: letters, digits, `_` and `-`, max. 32 characters, unique. `info` and `apps` are reserved |
+| Name | Name of the folder: letters, digits, `_` and `-`, max. 32 characters, unique. `info`, `apps` and `all` are reserved |
 | Model, Firmware | Just shown - filled in by the search (state at the last search), e.g. `TC002` and `1.3.0`. TC001 and other ESP32 devices just report `ESP32` |
 | IP / Hostname, Port | Address of the device in the local network |
 | Device ID (MAC) | uid / Wi-Fi MAC of the device - used to find the device again after its IP address has changed |
@@ -42,6 +42,7 @@ If a device is renamed or removed from the table, the instance deletes its old f
 ```
 awtrix-ng-base.0.info.connection         true if at least one device is connected
 awtrix-ng-base.0.apps.<expert app>       inputs of expert apps (shared by all devices)
+awtrix-ng-base.0.all.*                   goes to all enabled devices (see below)
 awtrix-ng-base.0.<device>.info.connection
 awtrix-ng-base.0.<device>.settings.*     settings of the device
 awtrix-ng-base.0.<device>.display.*      display, brightness, mood light, screen content
@@ -51,6 +52,14 @@ awtrix-ng-base.0.<device>.apps.*         apps of the device (order, enabled, bri
 awtrix-ng-base.0.<device>.audio.*        radio, MP3 files, melodies (if supported by the device)
 awtrix-ng-base.0.<device>.meta.*, .sensor.*, .notification.dismiss
 ```
+
+### All devices at once
+
+Writes below `awtrix-ng-base.0.all` go to **all enabled devices** of the table - also to devices which have just been added:
+
+- All writable states of a device exist there a second time, e.g. `all.display.power`, `all.settings.brightness.brightness`, `all.display.moodlight.*`, `all.indicator.1.*`, `all.notification.dismiss`, `all.apps.next` or `all.device.reboot`. A value there is written to the state of the same name of each enabled device. Exception: the firmware (`device.firmware.*`) - install an update per device.
+- `all.notification.text`: a text shows a notification on all enabled devices at once. Icon, text color, duration, hold, wakeup and sound are taken from the states next to it (`all.notification.icon`, `.textColor`, `.durationMs`, `.hold`, `.wakeup`, `.sound`) - so set them first.
+- `all.notification.json`: a notification with all options as JSON, e.g. `{"text": "Hello", "icon": "37620", "durationMs": 5000}`. With `"device": "kitchen"` it goes to this device only.
 
 ### Find devices in the network
 

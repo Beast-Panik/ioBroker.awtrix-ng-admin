@@ -25,6 +25,7 @@ Independent further development of [ioBroker.awtrix-ng](https://github.com/klein
 -->
 ### **WORK IN PROGRESS**
 
+* (@Beast-Panik) New folder `all`: writes there go to all enabled devices - a mirror of the writable states of a device (except the firmware) and `all.notification.text` / `all.notification.json` for a notification on all devices; `all` is reserved as device name
 * (@Beast-Panik) Each device can have its own username and password (columns of the device table, the password is stored encrypted); empty = credentials of the tab Options
 * (@Beast-Panik) The device table shows model and firmware of each device (columns filled in by the search); the message of the button "Add devices found in the network" names them too, e.g. "kitchen (TC002, 1.3.0)"
 

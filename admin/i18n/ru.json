@@ -56,7 +56,7 @@
     "Mode": "Режим",
     "Model": "Модель",
     "Name": "Имя",
-    "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)": "Имя папки: буквы, цифры, _ и -, не более 32 символов (уникальное, не info и не apps)",
+    "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info, apps or all)": "Имя папки: буквы, цифры, _ и -, не более 32 символов (уникальное, не info, apps и не all)",
     "No devices found in the network": "В сети не найдено устройств",
     "No new devices found - all devices in the network are already in the table: %s": "Новые устройства не найдены - все устройства в сети уже есть в таблице: %s",
     "Number format": "Формат номера",

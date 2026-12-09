@@ -56,7 +56,7 @@
     "Mode": "模式",
     "Model": "型号",
     "Name": "姓名",
-    "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)": "文件夹名称：字母、数字、_ 和 -，最多 32 个字符（唯一，不能是 info 或 apps）",
+    "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info, apps or all)": "文件夹名称：字母、数字、_ 和 -，最多 32 个字符（唯一，不能是 info、apps 或 all）",
     "No devices found in the network": "网络中未找到设备",
     "No new devices found - all devices in the network are already in the table: %s": "未找到新设备 - 网络中的所有设备都已在表中：%s",
     "Number format": "数字格式",

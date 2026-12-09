@@ -7,6 +7,13 @@ import type { AudioPlayRequest, AwtrixClient, ClassicAppPayload, NotificationPay
 
 import { AppType as AppTypeAbstract } from './lib/app-type/abstract';
 import { AppType as AppTypeExpert } from './lib/app-type/user/expert';
+import {
+    ALL_FOLDER,
+    ALL_NOTIFICATION_OPTIONS,
+    allDeviceObjects,
+    buildAllNotification,
+    mirroredObjects,
+} from './lib/all-devices';
 import { AwtrixDevice } from './lib/device';
 import type { DeviceAuth, DeviceConfig } from './lib/device-config';
 import {
@@ -137,6 +144,7 @@ export class AwtrixNg extends utils.Adapter {
 
         await this.deleteRemovedDevices(devices);
         await this.createExpertInputObjects();
+        await this.createAllDeviceObjects();
 
         await this.subscribeStatesAsync('*');
 
@@ -257,6 +265,128 @@ export class AwtrixNg extends utils.Adapter {
 
         if (state && !state.ack && id.startsWith(`${this.namespace}.apps.`)) {
             await this.acknowledgeExpertInput(id, state);
+        }
+
+        if (state && !state.ack && id.startsWith(`${this.namespace}.${ALL_FOLDER}.`)) {
+            await this.handleAllDevicesWrite(id.substring(`${this.namespace}.${ALL_FOLDER}.`.length), state);
+        }
+    }
+
+    /**
+     * Objects below <namespace>.all: mirror of the writable states of a device and the notification for all devices
+     */
+    private async createAllDeviceObjects(): Promise<void> {
+        try {
+            await this.extendObject(ALL_FOLDER, {
+                type: 'folder',
+                common: {
+                    name: {
+                        en: 'All devices',
+                        de: 'Alle Uhren',
+                        ru: 'Все устройства',
+                        pt: 'Todos os dispositivos',
+                        nl: 'Alle apparaten',
+                        fr: 'Tous les appareils',
+                        it: 'Tutti i dispositivi',
+                        es: 'Todos los dispositivos',
+                        pl: 'Wszystkie urządzenia',
+                        uk: 'Усі пристрої',
+                        'zh-cn': '所有设备',
+                    },
+                },
+                native: {},
+            });
+
+            const objects = allDeviceObjects();
+            const keep = new Set(objects.map(o => `${this.namespace}.${ALL_FOLDER}.${o._id}`));
+            for (const obj of objects) {
+                await this.extendObject(`${ALL_FOLDER}.${obj._id}`, {
+                    type: obj.type,
+                    common: obj.common,
+                    native: obj.native,
+                });
+            }
+
+            // objects which are not in the template anymore (e.g. renamed settings)
+            const existing = await this.getForeignObjectsAsync(`${this.namespace}.${ALL_FOLDER}.*`);
+            for (const id of Object.keys(existing).sort((a, b) => b.length - a.length)) {
+                if (!keep.has(id)) {
+                    this.log.debug(`[createAllDeviceObjects] Deleting obsolete object ${id}`);
+                    await this.delForeignObjectAsync(id);
+                }
+            }
+        } catch (error) {
+            this.log.warn(`[createAllDeviceObjects] Unable to create the states for all devices: ${error}`);
+        }
+    }
+
+    /**
+     * Write to <namespace>.all.*: sends the notification or sets the same state of all enabled devices
+     *
+     * @param id - id below the folder all, e.g. display.power
+     * @param state - written state (ack false)
+     */
+    private async handleAllDevicesWrite(id: string, state: ioBroker.State): Promise<void> {
+        const ack = (): Promise<unknown> =>
+            this.setState(`${ALL_FOLDER}.${id}`, { val: state.val, ack: true, c: 'onStateChange' });
+
+        try {
+            if (id === 'notification.text' || id === 'notification.json') {
+                let notification: Record<string, unknown>;
+
+                if (id === 'notification.text') {
+                    const text = state.val === null || state.val === undefined ? '' : String(state.val);
+                    if (!text) {
+                        await ack();
+                        return;
+                    }
+                    const options: Record<string, unknown> = {};
+                    for (const option of ALL_NOTIFICATION_OPTIONS) {
+                        options[option] = (await this.getStateAsync(`${ALL_FOLDER}.notification.${option}`))?.val;
+                    }
+                    notification = buildAllNotification(text, options);
+                } else {
+                    try {
+                        notification = JSON.parse(String(state.val));
+                    } catch (error) {
+                        this.log.error(`[all.notification.json] Invalid JSON: ${state.val} (${error})`);
+                        return;
+                    }
+                    if (!notification || typeof notification !== 'object' || Array.isArray(notification)) {
+                        this.log.error(`[all.notification.json] Expected an object: ${state.val}`);
+                        return;
+                    }
+                }
+
+                await ack();
+                const answer = await this.sendNotificationToDevices(notification);
+                if (answer.error) {
+                    this.log.warn(`[${ALL_FOLDER}.${id}] ${answer.error}`);
+                }
+                return;
+            }
+
+            if (ALL_NOTIFICATION_OPTIONS.some(option => id === `notification.${option}`)) {
+                await ack();
+                return;
+            }
+
+            if (!mirroredObjects().some(o => o.type === 'state' && o._id === id)) {
+                return;
+            }
+
+            // each device handles the write like a write to its own state (ack false)
+            const targets = [...this.devices.values()].filter(device => device.definition.enabled);
+            this.log.debug(
+                `[${ALL_FOLDER}.${id}] ${JSON.stringify(state.val)} -> ${targets.map(d => d.name).join(', ')}`,
+            );
+
+            for (const device of targets) {
+                await this.setState(`${device.name}.${id}`, { val: state.val, ack: false, c: ALL_FOLDER });
+            }
+            await ack();
+        } catch (error) {
+            this.log.warn(`[${ALL_FOLDER}.${id}] Unable to send to all devices: ${error}`);
         }
     }
 

@@ -56,7 +56,7 @@
     "Mode": "Tryb",
     "Model": "Model",
     "Name": "Nazwa",
-    "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)": "Nazwa folderu: litery, cyfry, _ i -, maks. 32 znaki (unikalna, nie info ani apps)",
+    "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info, apps or all)": "Nazwa folderu: litery, cyfry, _ i -, maks. 32 znaki (unikalna, nie info, apps ani all)",
     "No devices found in the network": "Nie znaleziono urządzeń w sieci",
     "No new devices found - all devices in the network are already in the table: %s": "Nie znaleziono nowych urządzeń - wszystkie urządzenia w sieci są już w tabeli: %s",
     "Number format": "Format liczbowy",

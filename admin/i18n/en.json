@@ -56,7 +56,7 @@
     "Mode": "Mode",
     "Model": "Model",
     "Name": "Name",
-    "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)": "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)",
+    "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info, apps or all)": "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info, apps or all)",
     "No devices found in the network": "No devices found in the network",
     "No new devices found - all devices in the network are already in the table: %s": "No new devices found - all devices in the network are already in the table: %s",
     "Number format": "Number format",

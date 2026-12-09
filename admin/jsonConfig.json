@@ -76,9 +76,9 @@
                             "title": "Name",
                             "width": "14%",
                             "default": "",
-                            "tooltip": "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)",
-                            "validator": "/^[A-Za-z0-9_-]{1,32}$/.test(data.name) && !['info', 'apps'].includes(String(data.name).toLowerCase()) && globalData.devices.filter(d => String(d.name).toLowerCase() === String(data.name).toLowerCase()).length === 1",
-                            "validatorErrorText": "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)",
+                            "tooltip": "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info, apps or all)",
+                            "validator": "/^[A-Za-z0-9_-]{1,32}$/.test(data.name) && !['info', 'apps', 'all'].includes(String(data.name).toLowerCase()) && globalData.devices.filter(d => String(d.name).toLowerCase() === String(data.name).toLowerCase()).length === 1",
+                            "validatorErrorText": "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info, apps or all)",
                             "validatorNoSaveOnError": true
                         },
                         {

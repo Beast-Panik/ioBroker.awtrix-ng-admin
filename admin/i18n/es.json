@@ -56,7 +56,7 @@
     "Mode": "Modo",
     "Model": "Modelo",
     "Name": "Nombre",
-    "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)": "Nombre de la carpeta: letras, dígitos, _ y -, máx. 32 caracteres (único, ni info ni apps)",
+    "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info, apps or all)": "Nombre de la carpeta: letras, dígitos, _ y -, máx. 32 caracteres (único, ni info, ni apps, ni all)",
     "No devices found in the network": "No se encontraron dispositivos en la red",
     "No new devices found - all devices in the network are already in the table: %s": "No se encontraron dispositivos nuevos - todos los dispositivos de la red ya están en la tabla: %s",
     "Number format": "Formato numérico",
