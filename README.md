@@ -25,6 +25,9 @@ Independent further development of [ioBroker.awtrix-ng](https://github.com/klein
 -->
 ### **WORK IN PROGRESS**
 
+* (@Beast-Panik) Layout editor: custom, history and expert apps can get their own layout with several texts, icons, progress bars, charts, rectangles and lines - drawn in a WYSIWYG editor in the instance configuration (pixel fonts of the clocks, current values, "Show on clock" with the real pixels of the display); one layout per display size (TC001 32x8, TC002 52x16), a missing size shows the next smaller layout centered. On the TC002 the elements become regions of the clock, on the TC001 the adapter draws them. Values come from fixed values, states, history adapters, the app itself or (expert apps) input states `apps.<app>.layout.<element>`. Needs Admin 8.3.10 or later
+* (@Beast-Panik) Notifications can show the layout of an app: parameter `app` of the message `notification`, field "App layout" of the Blockly block, states `all.notification.app` and `<device>.notification.app`
+* (@Beast-Panik) New messages `getDisplays`, `getIconImage`, `getAppValues` and `previewLayout` (used by the layout editor)
 * (@Beast-Panik) Documentation of the history apps (requirements, settings, modes, refresh)
 * (@Beast-Panik) New folder `all`: writes there go to all enabled devices - a mirror of the writable states of a device (except the firmware) and `all.notification.text` / `all.notification.json` for a notification on all devices; `all` is reserved as device name
 * (@Beast-Panik) Each device can have its own username and password (columns of the device table, the password is stored encrypted); empty = credentials of the tab Options

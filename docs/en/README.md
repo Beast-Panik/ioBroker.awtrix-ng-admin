@@ -6,7 +6,7 @@
 
 - nodejs 22 (or later)
 - js-controller 6.0.11 (or later)
-- Admin Adapter 7.8.23 (or later)
+- Admin Adapter 8.3.10 (or later)
 - _Awtrix NG_ device with firmware _1.3.0_ (or later) - e.g. Ulanzi TC001, Ulanzi TC002
 
 This adapter is an independent further development of [ioBroker.awtrix-ng](https://github.com/klein0r/ioBroker.awtrix-ng) (Matthias Kleine). **One instance controls all devices** - each device gets its own folder with its states.
@@ -43,7 +43,7 @@ The instance creates the folder of a device when it reached the device for the f
 
 ```
 awtrix-ng-base.0.info.connection         true if at least one device is connected
-awtrix-ng-base.0.apps.<expert app>       inputs of expert apps (shared by all devices)
+awtrix-ng-base.0.apps.<expert app>       inputs of expert apps (shared by all devices), .layout.* for layouts
 awtrix-ng-base.0.all.*                   goes to all enabled devices (see below)
 awtrix-ng-base.0.<device>.info.connection
 awtrix-ng-base.0.<device>.settings.*     settings of the device
@@ -52,7 +52,7 @@ awtrix-ng-base.0.<device>.device.*       device, firmware, reboot, sleep
 awtrix-ng-base.0.<device>.indicator.*    the three indicator LEDs
 awtrix-ng-base.0.<device>.apps.*         apps of the device (order, enabled, bring to front)
 awtrix-ng-base.0.<device>.audio.*        radio, MP3 files, melodies (if supported by the device)
-awtrix-ng-base.0.<device>.meta.*, .sensor.*, .notification.dismiss
+awtrix-ng-base.0.<device>.meta.*, .sensor.*, .notification.dismiss, .notification.app
 ```
 
 ### All devices at once
@@ -62,6 +62,7 @@ Writes below `awtrix-ng-base.0.all` go to **all enabled devices** of the table w
 - All writable states of a device exist there a second time, e.g. `all.display.power`, `all.settings.brightness.brightness`, `all.display.moodlight.*`, `all.indicator.1.*`, `all.notification.dismiss`, `all.apps.next` or `all.device.reboot`. A value there is written to the state of the same name of each enabled device. Exception: the firmware (`device.firmware.*`) - install an update per device.
 - `all.notification.text`: a text shows a notification on all enabled devices at once. Icon, text color, duration, hold, wakeup and sound are taken from the states next to it (`all.notification.icon`, `.textColor`, `.durationMs`, `.hold`, `.wakeup`, `.sound`) - so set them first.
 - `all.notification.json`: a notification with all options as JSON, e.g. `{"text": "Hello", "icon": "37620", "durationMs": 5000}`. With `"device": "kitchen"` it goes to this device only.
+- `all.notification.app`: the name of an app with a layout (see [Layout editor](#layout-editor)) shows its layout with the current values as a notification on all devices which show the app. Duration, hold, wakeup and sound come from the states next to it.
 
 ### Find devices in the network
 
@@ -160,6 +161,14 @@ sendTo(
 The message object supports all available options of the firmware. See [documentation](https://blueforcer.github.io/awtrix-ng/reference/payload/) for details.
 
 *You can also use a Blockly block to send a notification (doesn't provide all available options). The field "Device" takes the name of the device - empty means all devices.*
+
+A notification can also show the layout of an app (see [Layout editor](#layout-editor)) with its current values - e.g. a "doorbell" app with icon and text designed in the editor:
+
+```javascript
+sendTo('awtrix-ng-base.0', 'notification', { app: 'doorbell', durationMs: 8000, sound: 'gong' });
+```
+
+With `app` just `name`, `hold`, `stack`, `wakeup`, `sound`, `durationMs` and `repeat` are used, text options are ignored. A device on which the app is not shown answers an error. The Blockly block has the field "App layout" for it, the state `<device>.notification.app` does the same for one device.
 
 ### Sounds
 
@@ -324,3 +333,54 @@ Example: [Weather app](weather-app.md) (current weather of ioBroker.openweatherm
 The base object is a basic defition of an awtrix app to allow all possible attributes. *The base object will be extended with other attributes of the expert app.*
 
 See [documentation](https://blueforcer.github.io/awtrix-ng/reference/payload/) for available attributes.
+
+## Layout editor
+
+Custom apps, history apps and expert apps can get their own layout: several texts, icons, progress bars, charts, rectangles and lines at any position - e.g. temperature and humidity in one app. The editor is in each app row of the instance configuration (field "Layout"); it needs Admin 8.3.10 or later.
+
+**Without a layout** the app looks as before (fields of the row). As soon as a layout is created, the fields it replaces are greyed out (e.g. background, repeat). "Remove layout (classic display)" goes back.
+
+### One layout per display size
+
+The clocks have different displays: Ulanzi TC001 and other ESP32 clocks 32x8 pixels, Ulanzi TC002 52x16 pixels. The editor has a tab for each size (and for each other size a device reports):
+
+- A clock shows the layout of its size.
+- If there is none, it shows the next smaller layout centered - e.g. the TC002 shows the 32x8 layout in the middle of its display.
+- If there is no smaller one either, the clock does not show the app and writes the reason to `<device>.apps.<name>.lastError` (e.g. a TC001 without a 32x8 layout).
+
+"Copy from 32x8" takes the layout of another size as a start (centered; elements which do not fit are moved into the display and made smaller if needed).
+
+### Using the editor
+
+- **Add** elements with the buttons above the display: text, icon, progress bar, chart, rectangle, line (at most 16).
+- **Move** with the mouse, **resize** at the corners. Everything snaps to pixels and stays inside the display. Arrow keys move the selected element by one pixel, Shift + arrow keys change its size, Delete removes it, Esc ends the selection.
+- The **properties** of the selected element are on the right. Without a selection there are the settings of the page (background color, effect, weather overlay, font) and the list of elements. ▲ / ▼ change the order of the layers.
+- **Notes** below the display show what does not fit, e.g. a text which is wider than its box, or sizes without a layout.
+- **Show on clock** sends the layout with the current values for about a second to the selected clock and shows the real pixels of the display next to the drawing. The instance has to run for it (also for the clock list and the icons).
+
+The drawing in the editor uses the pixel fonts of the clocks and the current values of the states, so it is very close to the clock. The exact picture comes from "Show on clock".
+
+### Where values come from
+
+Each text, icon, progress bar and chart has a **source**:
+
+| Source | Value |
+|--------|-------|
+| Fixed | the value entered in the editor |
+| State | the value of a state (selected with the object browser) |
+| History | the recording of a history adapter (charts only, like the history apps: instance, state, last or aggregated values) |
+| Value of the app | what the app shows anyway: custom app - the formatted value with the threshold color / icon, history app - the chart values, expert app - the inputs `text`, `icon`, `progress` ... |
+| Input state | expert apps only: an own state `awtrix-ng-base.0.apps.<app>.layout.<element>` for scripts (text: text, icon: icon name, progress: number, chart: JSON list of numbers, e.g. `[1,3,2]`) |
+
+**Placeholders in texts:** `%s` = value, `%u` = unit of the first state; with several states `{1}`, `{2}` ... = their values and `{u1}`, `{u2}` ... = their units. Example: `{1}°  {2}%`. Numbers are formatted with the number format of the instance; "Decimals" rounds them.
+
+**Thresholds:** below or above a value, a text, icon or progress bar gets another color (and an icon another icon).
+
+States of the sources "State" and "Input state" count with every change, acknowledged or not (like a visualization). The value of a custom app (source "Value of the app") still takes acknowledged values only. A change is sent to the clocks right away - at most once within the time of the option "Ignore new values after state change".
+
+### Differences between TC002 and TC001
+
+- **TC002 (52x16 and other clocks with layout support):** each element becomes a region of the clock. Every text has its own font, alignment and scrolling.
+- **TC001 and other ESP32 clocks (32x8):** the clock knows just one text and icon of an app. The adapter draws the layout with drawing commands: the first scrolling text becomes the main text, other texts are drawn still, at most 4 more icons, progress bars and charts are drawn by the adapter. One font per page (setting of the page). Whatever does not fit appears as a note in the editor and in `lastError`.
+- **Case:** "as the clock" follows the setting of the clock (uppercase letters), "UPPERCASE" and "as typed" are fixed.
+

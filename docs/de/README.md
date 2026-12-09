@@ -6,7 +6,7 @@
 
 - nodejs 22 (oder neuer)
 - js-controller 6.0.11 (oder neuer)
-- Admin Adapter 7.8.23 (oder neuer)
+- Admin Adapter 8.3.10 (oder neuer)
 - _Awtrix NG_ Gerät mit Firmware-Version _1.3.0_ (oder neuer) - z.B. Ulanzi TC001, Ulanzi TC002
 
 Dieser Adapter ist eine eigenständige Weiterentwicklung von [ioBroker.awtrix-ng](https://github.com/klein0r/ioBroker.awtrix-ng) (Matthias Kleine). **Eine Instanz steuert alle Uhren** - jede Uhr bekommt einen eigenen Ordner mit ihren Datenpunkten.
@@ -43,7 +43,7 @@ Den Ordner einer Uhr legt die Instanz erst an, wenn sie die Uhr zum ersten Mal e
 
 ```
 awtrix-ng-base.0.info.connection      true, wenn mindestens eine Uhr verbunden ist
-awtrix-ng-base.0.apps.<Experten-App>  Eingaben der Experten-Apps (gemeinsam für alle Uhren)
+awtrix-ng-base.0.apps.<Experten-App>  Eingaben der Experten-Apps (gemeinsam für alle Uhren), .layout.* für Layouts
 awtrix-ng-base.0.all.*                geht an alle aktiven Uhren (siehe unten)
 awtrix-ng-base.0.<uhr>.info.connection
 awtrix-ng-base.0.<uhr>.settings.*     Einstellungen der Uhr
@@ -52,7 +52,7 @@ awtrix-ng-base.0.<uhr>.device.*       Gerät, Firmware, Neustart, Schlafmodus
 awtrix-ng-base.0.<uhr>.indicator.*    die drei Indikator-LEDs
 awtrix-ng-base.0.<uhr>.apps.*         Apps der Uhr (Reihenfolge, aktiviert, in den Vordergrund holen)
 awtrix-ng-base.0.<uhr>.audio.*        Radio, MP3-Dateien, Melodien (falls die Uhr es kann)
-awtrix-ng-base.0.<uhr>.meta.*, .sensor.*, .notification.dismiss
+awtrix-ng-base.0.<uhr>.meta.*, .sensor.*, .notification.dismiss, .notification.app
 ```
 
 ### Alle Uhren gleichzeitig
@@ -62,6 +62,7 @@ Unter `awtrix-ng-base.0.all` gehen Schreibzugriffe an **alle aktiven Uhren** der
 - Alle schreibbaren Datenpunkte einer Uhr gibt es dort ein zweites Mal, z.B. `all.display.power`, `all.settings.brightness.brightness`, `all.display.moodlight.*`, `all.indicator.1.*`, `all.notification.dismiss`, `all.apps.next` oder `all.device.reboot`. Ein Wert dort wird bei jeder aktiven Uhr in den gleichnamigen Datenpunkt geschrieben. Ausnahme: die Firmware (`device.firmware.*`) - ein Update installierst du pro Uhr.
 - `all.notification.text`: ein Text zeigt sofort eine Benachrichtigung auf allen aktiven Uhren. Symbol, Textfarbe, Dauer, Halten (`hold`), Aufwecken (`wakeup`) und Ton nimmt sie aus den Datenpunkten daneben (`all.notification.icon`, `.textColor`, `.durationMs`, `.hold`, `.wakeup`, `.sound`) - diese also vorher setzen.
 - `all.notification.json`: eine Benachrichtigung mit allen Optionen als JSON, z.B. `{"text": "Hallo", "icon": "37620", "durationMs": 5000}`. Mit `"device": "kueche"` geht sie nur an diese Uhr.
+- `all.notification.app`: der Name einer App mit Layout (siehe [Layout-Editor](#layout-editor)) zeigt deren Layout mit den aktuellen Werten als Benachrichtigung auf allen Uhren, die die App zeigen. Dauer, Halten, Aufwecken und Ton kommen aus den Datenpunkten daneben.
 
 ### Uhren im Netzwerk finden
 
@@ -160,6 +161,14 @@ sendTo(
 Das Nachrichten-Objekt unterstützt dabei alle Optionen, welche in der Firmware verfügbar sind. Siehe [Dokumentation](https://blueforcer.github.io/awtrix-ng/reference/payload/) für Details.
 
 *Außerdem kann ein Blockly-Block verwendet werden um die Benachrichtigung zu erstellen (dort werden nicht alle verfügbaren Optionen angeboten). Im Feld „Uhr“ steht der Name der Uhr - leer bedeutet alle Uhren.*
+
+Eine Benachrichtigung kann auch das Layout einer App zeigen (siehe [Layout-Editor](#layout-editor)), mit ihren aktuellen Werten - z.B. eine App „klingel“ mit Symbol und Text, gestaltet im Editor:
+
+```javascript
+sendTo('awtrix-ng-base.0', 'notification', { app: 'klingel', durationMs: 8000, sound: 'gong' });
+```
+
+Mit `app` zählen nur `name`, `hold`, `stack`, `wakeup`, `sound`, `durationMs` und `repeat`, Text-Optionen werden ignoriert. Eine Uhr, die die App nicht zeigt, antwortet mit einem Fehler. Der Blockly-Block hat dafür das Feld „App-Layout (statt Text)“, der Datenpunkt `<uhr>.notification.app` macht dasselbe für eine Uhr.
 
 ### Töne
 
@@ -324,3 +333,54 @@ Beispiel: [Wetter-App](weather-app.md) (aktuelles Wetter aus ioBroker.openweathe
 Das Basisobjekt ist eine grundlegende Definition für eine Awtrix-App, um alle existierenden Optionen setzen zu können. *Das Basisobjekt wird mit allen anderen Attributen der Experten-App erweitert.*
 
 Siehe [Dokumentation](https://blueforcer.github.io/awtrix-ng/reference/payload/) für alle verfügbaren Attribute.
+
+## Layout-Editor
+
+Benutzerdefinierte Apps, Verlaufs-Apps und Experten-Apps können ein eigenes Layout bekommen: mehrere Texte, Symbole, Fortschrittsbalken, Diagramme, Rechtecke und Linien an beliebiger Stelle - z.B. Temperatur und Luftfeuchte in einer App. Der Editor steht in jeder App-Zeile der Instanzeinstellungen (Feld „Layout“); er braucht Admin 8.3.10 oder neuer.
+
+**Ohne Layout** sieht die App aus wie bisher (Felder der Zeile). Sobald ein Layout angelegt ist, werden die Felder, die es ersetzt, ausgegraut (z.B. Hintergrund, Wiederholungen). „Layout entfernen (klassische Anzeige)“ führt zurück.
+
+### Ein Layout je Displaygröße
+
+Die Uhren haben verschiedene Displays: Ulanzi TC001 und andere ESP32-Uhren 32x8 Pixel, Ulanzi TC002 52x16 Pixel. Der Editor hat für jede Größe einen Reiter (und für jede weitere Größe, die eine Uhr meldet):
+
+- Eine Uhr zeigt das Layout ihrer Größe.
+- Gibt es keines, zeigt sie das nächstkleinere Layout zentriert - z.B. die TC002 das 32x8-Layout in der Mitte ihres Displays.
+- Gibt es auch kein kleineres, zeigt die Uhr die App nicht und schreibt den Grund in `<uhr>.apps.<name>.lastError` (z.B. eine TC001 ohne 32x8-Layout).
+
+„Von 32x8 übernehmen“ nimmt das Layout einer anderen Größe als Vorlage (zentriert; Elemente, die nicht passen, werden ins Display geschoben und wenn nötig verkleinert).
+
+### Bedienung
+
+- **Hinzufügen** mit den Knöpfen über dem Display: Text, Symbol, Fortschrittsbalken, Diagramm, Rechteck, Linie (höchstens 16).
+- **Verschieben** mit der Maus, **Größe ändern** an den Ecken. Alles rastet auf Pixel ein und bleibt im Display. Die Pfeiltasten verschieben das gewählte Element um ein Pixel, Umschalt + Pfeiltasten ändern seine Größe, Entf löscht es, Esc hebt die Auswahl auf.
+- Die **Eigenschaften** des gewählten Elements stehen rechts. Ohne Auswahl stehen dort die Einstellungen der Seite (Hintergrundfarbe, Effekt, Wetter-Overlay, Schrift) und die Liste der Elemente. ▲ / ▼ ändern die Reihenfolge der Ebenen.
+- **Hinweise** unter dem Display zeigen, was nicht passt, z.B. einen Text, der breiter als sein Kasten ist, oder Größen ohne Layout.
+- **Auf Uhr ansehen** schickt das Layout mit den aktuellen Werten für etwa eine Sekunde an die gewählte Uhr und zeigt die echten Pixel des Displays neben der Zeichnung. Dafür muss die Instanz laufen (auch für die Uhrenliste und die Symbole).
+
+Die Zeichnung im Editor nutzt die Pixelschriften der Uhren und die aktuellen Werte der Datenpunkte und kommt der Uhr damit sehr nahe. Das genaue Bild liefert „Auf Uhr ansehen“.
+
+### Woher die Werte kommen
+
+Jeder Text, jedes Symbol, jeder Fortschrittsbalken und jedes Diagramm hat eine **Quelle**:
+
+| Quelle | Wert |
+|--------|------|
+| Fest | der im Editor eingetragene Wert |
+| Datenpunkt | der Wert eines Datenpunkts (Auswahl über den Objekt-Browser) |
+| Verlauf | die Aufzeichnung eines History-Adapters (nur Diagramme, wie bei den Verlaufs-Apps: Instanz, Datenpunkt, letzte oder aggregierte Werte) |
+| Wert der App | was die App ohnehin zeigt: benutzerdefinierte App - der formatierte Wert mit Farbe / Symbol der Schwellwerte, Verlaufs-App - die Diagrammwerte, Experten-App - die Eingaben `text`, `icon`, `progress` ... |
+| Eingabe-Datenpunkt | nur Experten-Apps: ein eigener Datenpunkt `awtrix-ng-base.0.apps.<app>.layout.<element>` für Skripte (Text: Text, Symbol: Name des Symbols, Fortschritt: Zahl, Diagramm: JSON-Liste von Zahlen, z.B. `[1,3,2]`) |
+
+**Platzhalter in Texten:** `%s` = Wert, `%u` = Einheit des ersten Datenpunkts; bei mehreren Datenpunkten `{1}`, `{2}` ... = ihre Werte und `{u1}`, `{u2}` ... = ihre Einheiten. Beispiel: `{1}°  {2}%`. Zahlen werden im Zahlenformat der Instanz geschrieben; „Nachkommastellen“ rundet sie.
+
+**Schwellwerte:** unter oder über einem Wert bekommt ein Text, Symbol oder Fortschrittsbalken eine andere Farbe (und ein Symbol ein anderes Symbol).
+
+Datenpunkte der Quellen „Datenpunkt“ und „Eingabe-Datenpunkt“ zählen bei jeder Änderung, bestätigt oder nicht (wie in einer Visualisierung). Der Wert einer benutzerdefinierten App (Quelle „Wert der App“) nimmt weiterhin nur bestätigte Werte. Eine Änderung geht sofort an die Uhren - höchstens einmal innerhalb der Zeit der Option „Neue Werte nach Änderung ignorieren“.
+
+### Unterschiede zwischen TC002 und TC001
+
+- **TC002 (52x16 und andere Uhren mit Layout-Unterstützung):** Jedes Element wird ein Bereich der Uhr. Jeder Text hat eine eigene Schrift, Ausrichtung und Lauftext.
+- **TC001 und andere ESP32-Uhren (32x8):** Die Uhr kennt nur einen Text und ein Symbol je App. Der Adapter zeichnet das Layout mit Zeichenbefehlen: Der erste Lauftext wird der Haupttext, weitere Texte stehen still, höchstens 4 weitere Symbole, Fortschrittsbalken und Diagramme zeichnet der Adapter selbst. Eine Schrift je Seite (Einstellung der Seite). Was nicht passt, steht als Hinweis im Editor und in `lastError`.
+- **Schreibweise:** „wie die Uhr“ folgt der Einstellung der Uhr (Großbuchstaben), „GROSS“ und „wie eingegeben“ sind fest.
+
