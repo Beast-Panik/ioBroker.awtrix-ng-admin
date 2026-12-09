@@ -28,7 +28,8 @@ Die Uhren stehen in der Tabelle **Gespeicherte Uhren** im Tab **Uhren** der Inst
 |--------|-----------|
 | Aktiv | Ausgeschaltete Uhren behalten ihren Ordner, werden aber nicht angesprochen |
 | Name | Name des Ordners: Buchstaben, Ziffern, `_` und `-`, max. 32 Zeichen, eindeutig. `info`, `apps` und `all` sind reserviert |
-| Modell, Firmware | Nur zur Anzeige - trägt die Suche ein (Stand der letzten Suche), z.B. `TC002` und `1.3.0`. TC001 und andere ESP32-Uhren melden sich nur als `ESP32` |
+| Status | `online` oder `offline` - die Verbindung der laufenden Instanz zur Uhr (`<uhr>.info.connection`). Leer, solange die Uhr noch nie erreichbar war |
+| Modell, Firmware | Live von der Uhr (`<uhr>.meta.model`, `<uhr>.meta.version`), z.B. `TC002` und `1.3.0`. TC001 und andere ESP32-Uhren melden sich nur als `ESP32`. Leer, solange die Uhr noch nie erreichbar war |
 | IP / Hostname, Port | Adresse der Uhr im lokalen Netzwerk |
 | Geräte-ID (MAC) | uid / WLAN-MAC der Uhr - damit findet die Instanz die Uhr nach einem Wechsel der IP-Adresse wieder |
 | Webinterface | Knopf **Öffnen**: öffnet die Weboberfläche der Uhr (`http://<IP>/`) in einem neuen Tab |
@@ -36,7 +37,7 @@ Die Uhren stehen in der Tabelle **Gespeicherte Uhren** im Tab **Uhren** der Inst
 
 Benutzername und Passwort im Tab Optionen gelten für alle Uhren ohne eigene Zugangsdaten in der Tabelle, der HTTP-Timeout gilt für alle Uhren. Das Passwort in der Tabelle wird verschlüsselt gespeichert. Dafür braucht es einen aktuellen Admin (Komponente json-config 10.1.3 oder neuer, ab Mitte Oktober 2026) - ältere Versionen speicherten Passwörter in Tabellen fehlerhaft.
 
-Wird eine Uhr umbenannt oder aus der Tabelle entfernt, löscht die Instanz beim nächsten Start ihren alten Ordner.
+Den Ordner einer Uhr legt die Instanz erst an, wenn sie die Uhr zum ersten Mal erreicht hat - eine falsch eingetragene oder ausgeschaltete Uhr, die nie geantwortet hat, taucht unter den Objekten nicht auf. Ordner von Uhren, die nie erreichbar waren (von älteren Versionen angelegt), löscht die Instanz beim Start. Wird eine Uhr umbenannt oder aus der Tabelle entfernt, löscht die Instanz beim nächsten Start ihren alten Ordner.
 
 ### Datenpunkte
 
@@ -56,7 +57,7 @@ awtrix-ng-base.0.<uhr>.meta.*, .sensor.*, .notification.dismiss
 
 ### Alle Uhren gleichzeitig
 
-Unter `awtrix-ng-base.0.all` gehen Schreibzugriffe an **alle aktiven Uhren** der Tabelle - auch an Uhren, die gerade erst hinzugekommen sind:
+Unter `awtrix-ng-base.0.all` gehen Schreibzugriffe an **alle aktiven Uhren** der Tabelle, die schon einen Ordner haben - auch an Uhren, die gerade erst hinzugekommen sind:
 
 - Alle schreibbaren Datenpunkte einer Uhr gibt es dort ein zweites Mal, z.B. `all.display.power`, `all.settings.brightness.brightness`, `all.display.moodlight.*`, `all.indicator.1.*`, `all.notification.dismiss`, `all.apps.next` oder `all.device.reboot`. Ein Wert dort wird bei jeder aktiven Uhr in den gleichnamigen Datenpunkt geschrieben. Ausnahme: die Firmware (`device.firmware.*`) - ein Update installierst du pro Uhr.
 - `all.notification.text`: ein Text zeigt sofort eine Benachrichtigung auf allen aktiven Uhren. Symbol, Textfarbe, Dauer, Halten (`hold`), Aufwecken (`wakeup`) und Ton nimmt sie aus den Datenpunkten daneben (`all.notification.icon`, `.textColor`, `.durationMs`, `.hold`, `.wakeup`, `.sound`) - diese also vorher setzen.
@@ -72,7 +73,7 @@ Der Knopf **Uhren im Netzwerk suchen** sucht Awtrix-NG-Geräte im lokalen Netzwe
 Jedes gefundene Gerät wird mit `GET /api/v1/device` geprüft. Die Suche trennt dann:
 
 - **Neue Uhren** (weder Geräte-ID noch Adresse stehen unter **Gespeicherte Uhren**) erscheinen in der Liste **Gefundene Uhren** - mit einem Namen aus ihrem Hostnamen (z.B. `awtrixng-77b961`), Modell, Firmware, Adresse und einem Knopf zum Webinterface. Gibst du der Uhr in ihrer Weboberfläche einen eigenen Hostnamen (z.B. `kueche`), wird dieser vorgeschlagen. Hake die gewünschten Uhren an (alle sind vorausgewählt), ändere bei Bedarf den Namen und klicke auf **Ausgewählte Uhren übernehmen**: Sie wandern in die Tabelle **Gespeicherte Uhren**. Die Liste der gefundenen Uhren selbst wird nicht gespeichert.
-- **Gespeicherte Uhren** bleiben in ihrer Tabelle: Die Suche trägt nur Modell und Firmware ein sowie eine geänderte Adresse oder eine fehlende Geräte-ID.
+- **Gespeicherte Uhren** bleiben in ihrer Tabelle: Die Suche trägt nur eine geänderte Adresse oder eine fehlende Geräte-ID ein. Modell, Firmware und Status zeigt die Tabelle live von der Uhr.
 
 Die Meldung nennt die Uhren mit Modell und Firmware, z.B. `kueche (TC002, 1.3.0)`. Anschließend die Konfiguration speichern.
 

@@ -29,7 +29,7 @@ import { Melody } from './audio/melody';
 import { Mp3 } from './audio/mp3';
 import { Radio } from './audio/radio';
 import type { DeviceConfig } from './device-config';
-import { appMatchesDevice } from './device-config';
+import { appMatchesDevice, boardName } from './device-config';
 import { DEVICE_OBJECTS } from './device-objects';
 import { normalizeDeviceId } from './discovery';
 import { screenToSvg } from './screen';
@@ -190,6 +190,8 @@ export class AwtrixDevice extends EventEmitter {
     private lastRelocateAttempt: number;
     private wrongDeviceWarned: boolean;
     private unloaded: boolean;
+    /** The folder of the device exists (created with the first successful connection) */
+    private objectsCreated: boolean;
 
     private apps: Array<AppTypeAbstract.AbstractApp>;
 
@@ -249,6 +251,7 @@ export class AwtrixDevice extends EventEmitter {
         this.lastRelocateAttempt = 0;
         this.wrongDeviceWarned = false;
         this.unloaded = false;
+        this.objectsCreated = false;
 
         this.apps = [];
     }
@@ -322,8 +325,12 @@ export class AwtrixDevice extends EventEmitter {
      * Creates the objects of the device and connects to it
      */
     public async start(): Promise<void> {
-        await this.createDeviceObjects();
-        await this.setState('info.connection', { val: false, ack: true });
+        // The folder is created with the first successful connection - devices which have never been
+        // reached do not appear in the object tree
+        if (await this.wasConnectedBefore()) {
+            await this.createDeviceObjects();
+            await this.setState('info.connection', { val: false, ack: true });
+        }
 
         if (!this.definition.enabled) {
             this.log.info('Device is disabled in the instance configuration');
@@ -364,6 +371,32 @@ export class AwtrixDevice extends EventEmitter {
         this.melody = new Melody(this, this.apiClient);
 
         this.refreshState();
+    }
+
+    /** The folder of the device exists - false until the device was reached once */
+    public hasObjects(): boolean {
+        return this.objectsCreated;
+    }
+
+    /**
+     * True if the folder of the device exists and the device answered before (meta.version is set).
+     * A folder without answer (created by older versions before the first connection) is deleted.
+     */
+    private async wasConnectedBefore(): Promise<boolean> {
+        if (!(await this.adapter.getObjectAsync(this.name))) {
+            return false;
+        }
+
+        const version = (await this.getStateAsync('meta.version'))?.val;
+        if (version !== null && version !== undefined && version !== '') {
+            return true;
+        }
+
+        this.log.info(
+            'Deleting the objects of the device - it was never reachable (created with the first connection)',
+        );
+        await this.adapter.delObjectAsync(this.name, { recursive: true });
+        return false;
     }
 
     /**
@@ -413,6 +446,8 @@ export class AwtrixDevice extends EventEmitter {
                 await this.delObjectAsync(idNoNamespace);
             }
         }
+
+        this.objectsCreated = true;
     }
 
     /**
@@ -980,6 +1015,11 @@ export class AwtrixDevice extends EventEmitter {
                 }
                 this.wrongDeviceWarned = false;
 
+                if (!this.objectsCreated) {
+                    this.log.info('Device reached for the first time - creating its objects');
+                    await this.createDeviceObjects();
+                }
+
                 // uptime decreased since last request -> device was rebooted between two requests
                 const rebootDetected =
                     this.apiConnected &&
@@ -1023,6 +1063,7 @@ export class AwtrixDevice extends EventEmitter {
                 await this.setStateChangedAsync('meta.uid', { val: content.uid, ack: true });
                 await this.setStateChangedAsync('meta.version', { val: content.version, ack: true });
                 await this.setStateChangedAsync('meta.boardType', { val: content.boardType, ack: true });
+                await this.setStateChangedAsync('meta.model', { val: boardName(content.boardType), ack: true });
                 await this.setStateChangedAsync('meta.soc', { val: content.soc, ack: true });
 
                 await this.setStateChangedAsync('sensor.lux', { val: content.lightLevel ?? null, ack: true });

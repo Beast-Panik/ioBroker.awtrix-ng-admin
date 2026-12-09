@@ -28,7 +28,8 @@ The devices are listed in the table **Saved devices** of the tab **Devices** of 
 |--------|---------|
 | Active | Disabled devices keep their folder, but are not contacted |
 | Name | Name of the folder: letters, digits, `_` and `-`, max. 32 characters, unique. `info`, `apps` and `all` are reserved |
-| Model, Firmware | Just shown - filled in by the search (state at the last search), e.g. `TC002` and `1.3.0`. TC001 and other ESP32 devices just report `ESP32` |
+| Status | `online` or `offline` - connection of the running instance to the device (`<device>.info.connection`). Empty as long as the device has never been reached |
+| Model, Firmware | Live from the device (`<device>.meta.model`, `<device>.meta.version`), e.g. `TC002` and `1.3.0`. TC001 and other ESP32 devices just report `ESP32`. Empty as long as the device has never been reached |
 | IP / Hostname, Port | Address of the device in the local network |
 | Device ID (MAC) | uid / Wi-Fi MAC of the device - used to find the device again after its IP address has changed |
 | Web interface | Button **Open**: opens the web interface of the device (`http://<IP>/`) in a new tab |
@@ -36,7 +37,7 @@ The devices are listed in the table **Saved devices** of the tab **Devices** of 
 
 Username and password of the tab Options apply to all devices without own credentials in the table, the HTTP timeout applies to all devices. The password of the table is stored encrypted. This needs a current admin (component json-config 10.1.3 or later, from mid October 2026) - older versions stored passwords of tables incorrectly.
 
-If a device is renamed or removed from the table, the instance deletes its old folder on the next start.
+The instance creates the folder of a device when it reached the device for the first time - a mistyped or disabled device which has never answered does not appear in the object tree. Folders of devices which have never been reached (created by older versions) are deleted on start. If a device is renamed or removed from the table, the instance deletes its old folder on the next start.
 
 ### States
 
@@ -56,7 +57,7 @@ awtrix-ng-base.0.<device>.meta.*, .sensor.*, .notification.dismiss
 
 ### All devices at once
 
-Writes below `awtrix-ng-base.0.all` go to **all enabled devices** of the table - also to devices which have just been added:
+Writes below `awtrix-ng-base.0.all` go to **all enabled devices** of the table which already have a folder - also to devices which have just been added:
 
 - All writable states of a device exist there a second time, e.g. `all.display.power`, `all.settings.brightness.brightness`, `all.display.moodlight.*`, `all.indicator.1.*`, `all.notification.dismiss`, `all.apps.next` or `all.device.reboot`. A value there is written to the state of the same name of each enabled device. Exception: the firmware (`device.firmware.*`) - install an update per device.
 - `all.notification.text`: a text shows a notification on all enabled devices at once. Icon, text color, duration, hold, wakeup and sound are taken from the states next to it (`all.notification.icon`, `.textColor`, `.durationMs`, `.hold`, `.wakeup`, `.sound`) - so set them first.
@@ -72,7 +73,7 @@ The button **Search devices in the network** searches Awtrix NG devices in the l
 Each device found is checked with `GET /api/v1/device`. Then the search separates:
 
 - **New devices** (neither device ID nor address are under **Saved devices**) are listed under **Found devices** - with a name from their hostname (e.g. `awtrixng-77b961`), model, firmware, address and a button to the web interface. If you give the device its own hostname in its web interface (e.g. `kitchen`), this one is suggested. Check the devices you want (all are preselected), change the name if you like and click **Adopt selected devices**: they move to the table **Saved devices**. The list of found devices itself is not saved.
-- **Saved devices** stay in their table: the search just fills in model and firmware as well as a changed address or a missing device ID.
+- **Saved devices** stay in their table: the search just fills in a changed address or a missing device ID. The table shows model, firmware and status live from the device.
 
 The message names the devices with model and firmware, e.g. `kitchen (TC002, 1.3.0)`. Save the configuration afterwards.
 
