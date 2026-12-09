@@ -188,26 +188,35 @@ export function suggestDeviceName(device: Pick<DiscoveredDevice, 'name' | 'id'>,
     return name;
 }
 
+/** One device of the search that is not in the device table yet (row of the list "found devices" in the admin) */
+export type FoundDevice = {
+    /** checked = move it to the device table with "adopt" */
+    adopt: boolean;
+    /** suggested name of the folder - may be changed before adopting */
+    name: string;
+    host: string;
+    port: number;
+    deviceId: string;
+    model: string;
+    firmware: string;
+};
+
+/** What happened to a device of the search */
+export type DiscoveredMatch = {
+    /** name of its row in the device table, or the suggested name of a new device */
+    name: string;
+    device: DiscoveredDevice;
+    /** new = not in the table (listed as found device), updated = address or uid changed, known = unchanged */
+    status: 'new' | 'updated' | 'known';
+};
+
 /**
- * Adds devices found in the network to the device table. A device is known if its uid or its address
- * (host and port) is already in the table. Known devices get the uid (if missing) and a changed address
- * (if found by uid).
+ * Normalizes the rows of the device table without dropping invalid ones (the admin shows their errors)
  *
  * @param rows - current table (may contain unsaved changes of the admin)
- * @param found - result of the search
  */
-export function mergeDiscoveredDevices(
-    rows: unknown,
-    found: ReadonlyArray<DiscoveredDevice>,
-): {
-    devices: DeviceConfig[];
-    added: string[];
-    updated: string[];
-    /** every found device with the name of its row and what happened */
-    matches: Array<{ name: string; device: DiscoveredDevice; status: 'added' | 'updated' | 'known' }>;
-} {
-    // keep all rows (also invalid ones - the admin shows the error), just fill in defaults
-    const devices: DeviceConfig[] = (Array.isArray(rows) ? rows : [])
+function tableRows(rows: unknown): DeviceConfig[] {
+    return (Array.isArray(rows) ? rows : [])
         .filter(row => row && typeof row === 'object')
         .map(row => {
             const entry = row as Record<string, unknown>;
@@ -224,8 +233,29 @@ export function mergeDiscoveredDevices(
                 userPassword: typeof entry.userPassword === 'string' ? entry.userPassword : '',
             };
         });
+}
 
-    const matches: Array<{ name: string; device: DiscoveredDevice; status: 'added' | 'updated' | 'known' }> = [];
+/**
+ * Sorts the devices found in the network: a device is known if its uid or its address (host and port) is already
+ * in the table. Known devices get the uid (if missing), a changed address (if found by uid), model and firmware.
+ * The others are returned as found devices with a suggested name - they are not added to the table.
+ *
+ * @param rows - current table (may contain unsaved changes of the admin)
+ * @param found - result of the search
+ */
+export function mergeDiscoveredDevices(
+    rows: unknown,
+    found: ReadonlyArray<DiscoveredDevice>,
+): {
+    devices: DeviceConfig[];
+    /** devices which are not in the table */
+    found: FoundDevice[];
+    /** every device of the search with the name of its row and what happened */
+    matches: DiscoveredMatch[];
+} {
+    const devices = tableRows(rows);
+    const newDevices: FoundDevice[] = [];
+    const matches: DiscoveredMatch[] = [];
 
     // model and firmware are shown in the table - unknown values (e.g. login required) keep the old ones
     const setInfo = (row: DeviceConfig, device: DiscoveredDevice): void => {
@@ -258,30 +288,87 @@ export function mergeDiscoveredDevices(
             setInfo(byAddress, device);
             matches.push({ name: byAddress.name || device.name, device, status: changed ? 'updated' : 'known' });
         } else {
-            const name = suggestDeviceName(
-                device,
-                devices.map(d => d.name),
-            );
-            devices.push({
-                enabled: true,
+            const name = suggestDeviceName(device, [...devices.map(d => d.name), ...newDevices.map(d => d.name)]);
+            newDevices.push({
+                adopt: true,
                 name,
                 host: device.host,
                 port: device.port,
                 deviceId: device.id,
-                userName: '',
-                userPassword: '',
                 model: boardName(device.boardType),
                 firmware: device.version ?? '',
             });
-            matches.push({ name, device, status: 'added' });
+            matches.push({ name, device, status: 'new' });
         }
+    }
+
+    return { devices, found: newDevices, matches };
+}
+
+/**
+ * Moves the checked found devices to the device table. Their names must be valid and unique (case is ignored)
+ * - otherwise nothing is moved and the errors are returned.
+ *
+ * @param rows - current device table (may contain unsaved changes of the admin)
+ * @param foundRows - list of found devices of the admin (column adopt = move it)
+ */
+export function adoptFoundDevices(
+    rows: unknown,
+    foundRows: unknown,
+): { devices: DeviceConfig[]; found: FoundDevice[]; adopted: string[]; errors: string[] } {
+    const devices = tableRows(rows);
+    const found: FoundDevice[] = (Array.isArray(foundRows) ? foundRows : [])
+        .filter(row => row && typeof row === 'object')
+        .map(row => {
+            const entry = row as Record<string, unknown>;
+            const port = Number(entry.port);
+            return {
+                adopt: entry.adopt === true,
+                name: typeof entry.name === 'string' ? entry.name.trim() : '',
+                host: typeof entry.host === 'string' ? entry.host.trim() : '',
+                port: Number.isInteger(port) && port > 0 && port < 65536 ? port : DEFAULT_PORT,
+                deviceId: typeof entry.deviceId === 'string' ? entry.deviceId.trim() : '',
+                model: typeof entry.model === 'string' ? entry.model : '',
+                firmware: typeof entry.firmware === 'string' ? entry.firmware : '',
+            };
+        });
+
+    const names = new Set(devices.map(d => d.name.trim().toLowerCase()));
+    const errors: string[] = [];
+    const adopt = found.filter(row => row.adopt);
+
+    for (const row of adopt) {
+        const nameError = checkDeviceName(row.name);
+        if (nameError) {
+            errors.push(nameError);
+        } else if (names.has(row.name.toLowerCase())) {
+            errors.push(`name "${row.name}" is used more than once`);
+        }
+        names.add(row.name.toLowerCase());
+    }
+    if (errors.length) {
+        return { devices, found, adopted: [], errors };
+    }
+
+    for (const row of adopt) {
+        devices.push({
+            enabled: true,
+            name: row.name,
+            host: row.host,
+            port: row.port,
+            deviceId: row.deviceId,
+            userName: '',
+            userPassword: '',
+            model: row.model,
+            firmware: row.firmware,
+        });
     }
 
     return {
         devices,
-        added: matches.filter(m => m.status === 'added').map(m => m.name),
-        updated: matches.filter(m => m.status === 'updated').map(m => m.name),
-        matches,
+        found: found.filter(row => !row.adopt),
+        adopted: adopt.map(row => row.name),
+        errors,
     };
 }
 

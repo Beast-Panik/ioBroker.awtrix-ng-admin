@@ -29,11 +29,11 @@
                     "lg": 12,
                     "xl": 12
                 },
-                "_addDiscoveredDevices": {
+                "_findDevices": {
                     "newLine": true,
                     "type": "sendTo",
-                    "label": "Add devices found in the network",
-                    "command": "addDiscoveredDevices",
+                    "label": "Search devices in the network",
+                    "command": "findDevices",
                     "jsonData": "{\"devices\": ${JSON.stringify(data.devices || [])}}",
                     "useNative": true,
                     "showProcess": true,
@@ -41,11 +41,158 @@
                     "icon": "search",
                     "disabled": "!_alive",
                     "result": {
-                        "devicesAdded": "Added: %s. Updated (address or device ID): %s. Please save the configuration.",
+                        "devicesFound": "New: %s - check them under \"Found devices\" and click \"Adopt selected devices\". Updated (address or device ID): %s.",
                         "noNewDevices": "No new devices found - all devices in the network are already in the table: %s",
                         "noDevicesFound": "No devices found in the network"
                     },
-                    "help": "Searches Awtrix NG devices in the network and adds the missing ones to the table (the instance has to be running)",
+                    "help": "Searches Awtrix NG devices in the network: new devices are listed under \"Found devices\", saved devices get their current address, model and firmware (the instance has to be running)",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_headerFound": {
+                    "newLine": true,
+                    "type": "header",
+                    "text": "Found devices",
+                    "size": 4,
+                    "hidden": "!data._found || !data._found.length",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_foundInfo": {
+                    "newLine": true,
+                    "type": "staticText",
+                    "text": "Devices in the network which are not saved yet. Check the ones to add (adjust the name if you like) and click \"Adopt selected devices\". This list is not saved.",
+                    "hidden": "!data._found || !data._found.length",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_found": {
+                    "newLine": true,
+                    "type": "table",
+                    "noDelete": true,
+                    "hidden": "!data._found || !data._found.length",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12,
+                    "items": [
+                        {
+                            "type": "checkbox",
+                            "attr": "adopt",
+                            "title": "Adopt",
+                            "width": "6%",
+                            "default": true
+                        },
+                        {
+                            "type": "text",
+                            "attr": "name",
+                            "title": "Name",
+                            "width": "20%",
+                            "default": "",
+                            "tooltip": "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info, apps or all)",
+                            "validator": "!data.adopt || (/^[A-Za-z0-9_-]{1,32}$/.test(data.name) && !['info', 'apps', 'all'].includes(String(data.name).toLowerCase()) && !globalData.devices.some(d => String(d.name).toLowerCase() === String(data.name).toLowerCase()) && globalData._found.filter(d => d.adopt && String(d.name).toLowerCase() === String(data.name).toLowerCase()).length === 1)",
+                            "validatorErrorText": "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info, apps or all)",
+                            "noClearButton": true
+                        },
+                        {
+                            "type": "text",
+                            "attr": "model",
+                            "title": "Model",
+                            "width": "8%",
+                            "default": "",
+                            "readOnly": true
+                        },
+                        {
+                            "type": "text",
+                            "attr": "firmware",
+                            "title": "Firmware",
+                            "width": "8%",
+                            "default": "",
+                            "readOnly": true
+                        },
+                        {
+                            "type": "text",
+                            "attr": "host",
+                            "title": "IP / Hostname",
+                            "width": "16%",
+                            "default": "",
+                            "readOnly": true
+                        },
+                        {
+                            "type": "number",
+                            "attr": "port",
+                            "title": "Port",
+                            "width": "7%",
+                            "default": 80,
+                            "readOnly": true
+                        },
+                        {
+                            "type": "text",
+                            "attr": "deviceId",
+                            "title": "Device ID (MAC)",
+                            "width": "17%",
+                            "default": "",
+                            "readOnly": true
+                        },
+                        {
+                            "type": "staticLink",
+                            "attr": "_web",
+                            "title": "Web interface",
+                            "label": "Open",
+                            "width": "12%",
+                            "button": true,
+                            "variant": "outlined",
+                            "icon": "web",
+                            "href": "http://${data.host}${data.port && Number(data.port) !== 80 ? ':' + data.port : ''}/",
+                            "target": "_blank",
+                            "hidden": "!data.host",
+                            "tooltip": "Opens the web interface of the device in a new tab",
+                            "controlStyle": {
+                                "minWidth": 0,
+                                "whiteSpace": "nowrap"
+                            }
+                        }
+                    ]
+                },
+                "_adoptDevices": {
+                    "newLine": true,
+                    "type": "sendTo",
+                    "label": "Adopt selected devices",
+                    "command": "adoptDevices",
+                    "jsonData": "{\"devices\": ${JSON.stringify(data.devices || [])}, \"found\": ${JSON.stringify(data._found || [])}}",
+                    "useNative": true,
+                    "variant": "contained",
+                    "icon": "send",
+                    "disabled": "!_alive",
+                    "hidden": "!data._found || !data._found.length",
+                    "result": {
+                        "devicesAdopted": "Adopted: %s. Please save the configuration.",
+                        "noDevicesSelected": "No device selected - check the column \"Adopt\" of the devices to add"
+                    },
+                    "error": {
+                        "invalidDeviceNames": "Not adopted: %s"
+                    },
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_headerSaved": {
+                    "newLine": true,
+                    "type": "header",
+                    "text": "Saved devices",
+                    "size": 4,
                     "xs": 12,
                     "sm": 12,
                     "md": 12,
@@ -67,19 +214,20 @@
                             "type": "checkbox",
                             "attr": "enabled",
                             "title": "Active",
-                            "width": "5%",
+                            "width": "4%",
                             "default": true
                         },
                         {
                             "type": "text",
                             "attr": "name",
                             "title": "Name",
-                            "width": "18%",
+                            "width": "16%",
                             "default": "",
                             "tooltip": "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info, apps or all)",
                             "validator": "/^[A-Za-z0-9_-]{1,32}$/.test(data.name) && !['info', 'apps', 'all'].includes(String(data.name).toLowerCase()) && globalData.devices.filter(d => String(d.name).toLowerCase() === String(data.name).toLowerCase()).length === 1",
                             "validatorErrorText": "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info, apps or all)",
-                            "validatorNoSaveOnError": true
+                            "validatorNoSaveOnError": true,
+                            "noClearButton": true
                         },
                         {
                             "type": "text",
@@ -108,13 +256,14 @@
                             "tooltip": "IP address or hostname of your Awtrix NG device",
                             "validator": "(!!data.host && !String(data.host).startsWith('http')) || (!data.host && !!data.deviceId)",
                             "validatorErrorText": "IP address or device ID required",
-                            "validatorNoSaveOnError": true
+                            "validatorNoSaveOnError": true,
+                            "noClearButton": true
                         },
                         {
                             "type": "number",
                             "attr": "port",
                             "title": "Port",
-                            "width": "6%",
+                            "width": "9%",
                             "default": 80,
                             "min": 1,
                             "max": 65535
@@ -128,21 +277,41 @@
                             "tooltip": "Used to find the device again after its IP address has changed",
                             "validator": "!data.deviceId || /^([0-9a-fA-F]{2}[:-]?){5}[0-9a-fA-F]{2}$/.test(data.deviceId)",
                             "validatorErrorText": "Invalid device ID",
-                            "validatorNoSaveOnError": true
+                            "validatorNoSaveOnError": true,
+                            "noClearButton": true
+                        },
+                        {
+                            "type": "staticLink",
+                            "attr": "_web",
+                            "title": "Web interface",
+                            "label": "Open",
+                            "width": "6%",
+                            "button": true,
+                            "variant": "outlined",
+                            "icon": "web",
+                            "href": "http://${data.host}${data.port && Number(data.port) !== 80 ? ':' + data.port : ''}/",
+                            "target": "_blank",
+                            "hidden": "!data.host",
+                            "tooltip": "Opens the web interface of the device in a new tab",
+                            "controlStyle": {
+                                "minWidth": 0,
+                                "whiteSpace": "nowrap"
+                            }
                         },
                         {
                             "type": "text",
                             "attr": "userName",
                             "title": "Username",
-                            "width": "12%",
+                            "width": "9%",
                             "default": "",
-                            "tooltip": "Just if this device has its own login - empty = username / password of the tab Options"
+                            "tooltip": "Just if this device has its own login - empty = username / password of the tab Options",
+                            "noClearButton": true
                         },
                         {
                             "type": "password",
                             "attr": "userPassword",
                             "title": "Password",
-                            "width": "12%",
+                            "width": "10%",
                             "default": "",
                             "repeat": false,
                             "visible": true,
