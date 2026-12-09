@@ -98,7 +98,7 @@ class AwtrixDevice extends import_node_events.EventEmitter {
   definition;
   /** Name of the folder below the instance */
   name;
-  /** Full id of the folder, e.g. awtrix-ng-base.0.kitchen */
+  /** Full id of the folder, e.g. awtrix-ng-admin.0.kitchen */
   namespace;
   log;
   // Functions of the adapter which do not depend on the folder of the device
