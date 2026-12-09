@@ -2416,6 +2416,31 @@ const DEVICE_OBJECTS = [
       write: true
     },
     native: {}
+  },
+  {
+    _id: "notification.app",
+    type: "state",
+    common: {
+      name: {
+        en: "Show app as notification (name of an app with layout)",
+        de: "App als Benachrichtigung zeigen (Name einer App mit Layout)",
+        ru: "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u043A\u0430\u043A \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0435 (\u0438\u043C\u044F \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F \u0441 \u043C\u0430\u043A\u0435\u0442\u043E\u043C)",
+        pt: "Mostrar aplica\xE7\xE3o como notifica\xE7\xE3o (nome de uma aplica\xE7\xE3o com layout)",
+        nl: "App als melding tonen (naam van een app met lay-out)",
+        fr: "Afficher l'application comme notification (nom d'une application avec mise en page)",
+        it: "Mostra l'app come notifica (nome di un'app con layout)",
+        es: "Mostrar la aplicaci\xF3n como notificaci\xF3n (nombre de una aplicaci\xF3n con dise\xF1o)",
+        pl: "Poka\u017C aplikacj\u0119 jako powiadomienie (nazwa aplikacji z uk\u0142adem)",
+        uk: "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u0438 \u0437\u0430\u0441\u0442\u043E\u0441\u0443\u043D\u043E\u043A \u044F\u043A \u0441\u043F\u043E\u0432\u0456\u0449\u0435\u043D\u043D\u044F (\u043D\u0430\u0437\u0432\u0430 \u0437\u0430\u0441\u0442\u043E\u0441\u0443\u043D\u043A\u0443 \u0437 \u043C\u0430\u043A\u0435\u0442\u043E\u043C)",
+        "zh-cn": "\u5C06\u5E94\u7528\u663E\u793A\u4E3A\u901A\u77E5\uFF08\u5E26\u5E03\u5C40\u7684\u5E94\u7528\u540D\u79F0\uFF09"
+      },
+      type: "string",
+      role: "text",
+      read: true,
+      write: true,
+      def: ""
+    },
+    native: {}
   }
 ];
 // Annotate the CommonJS export names for ESM import in node:

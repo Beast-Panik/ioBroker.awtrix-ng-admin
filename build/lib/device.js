@@ -25,6 +25,7 @@ var import_node_events = require("node:events");
 var import_awtrix_ng_api = require("awtrix-ng-api");
 var import_builtin = require("./app-type/builtin");
 var import_script = require("./app-type/script");
+var import_user = require("./app-type/user");
 var import_custom = require("./app-type/user/custom");
 var import_expert = require("./app-type/user/expert");
 var import_history = require("./app-type/user/history");
@@ -87,7 +88,10 @@ const DEFAULT_CAPABILITIES = {
   radio: false,
   mp3: false,
   melody: false,
-  sleep: false
+  sleep: false,
+  display: null,
+  layouts: false,
+  fonts: []
 };
 class AwtrixDevice extends import_node_events.EventEmitter {
   adapter;
@@ -134,6 +138,8 @@ class AwtrixDevice extends import_node_events.EventEmitter {
   unloaded;
   /** The folder of the device exists (created with the first successful connection) */
   objectsCreated;
+  /** global setting "uppercase" of the device (texts of layouts drawn by the adapter) */
+  uppercase = false;
   apps;
   constructor(adapter, definition) {
     super();
@@ -514,6 +520,17 @@ class AwtrixDevice extends import_node_events.EventEmitter {
           }).catch((error) => {
             this.log.warn(`(device/reboot) Unable to execute action: ${error}`);
           });
+        } else if (idNoNamespace === "notification.app") {
+          const appName = state.val === null || state.val === void 0 ? "" : String(state.val).trim();
+          if (appName) {
+            this.renderAppNotification(appName).then((payload) => this.apiClient.notifications.send(payload)).then(async () => {
+              await this.setState(idNoNamespace, { val: state.val, ack: true });
+            }).catch((error) => {
+              this.log.warn(`(notification.app) Unable to show app "${appName}": ${error}`);
+            });
+          } else {
+            await this.setState(idNoNamespace, { val: state.val, ack: true });
+          }
         } else if (idNoNamespace === "notification.dismiss") {
           this.apiClient.notifications.dismiss().then(async () => {
             this.log.info("dismissed notifications");
@@ -572,6 +589,67 @@ class AwtrixDevice extends import_node_events.EventEmitter {
         );
       }
     }
+  }
+  /**
+   * Display of the device for layouts (undefined: capabilities not loaded yet)
+   */
+  getDisplayInfo() {
+    if (!this.capabilities.loaded || !this.capabilities.display) {
+      return void 0;
+    }
+    return {
+      width: this.capabilities.display.width,
+      height: this.capabilities.display.height,
+      layouts: this.capabilities.layouts,
+      fonts: this.capabilities.fonts,
+      uppercase: this.uppercase
+    };
+  }
+  /**
+   * Layout of an app with the current values as notification page (without the lifetime of the app)
+   *
+   * @param name - name of an app with layout (custom, history or expert app shown on this device)
+   */
+  async renderAppNotification(name) {
+    var _a;
+    const app = this.findUserApp(name);
+    if (!app) {
+      throw new Error(`App "${name}" is not shown on this device`);
+    }
+    if (!app.hasLayout()) {
+      throw new Error(`App "${name}" has no layout`);
+    }
+    const result = await app.renderLayout();
+    if (!result.payload) {
+      throw new Error((_a = result.error) != null ? _a : "unable to render the layout");
+    }
+    const { lifetimeMs, lifetimeExpiry, ...payload } = result.payload;
+    return payload;
+  }
+  /**
+   * Fonts of the device (for the layout editor)
+   */
+  getFonts() {
+    return this.capabilities.fonts;
+  }
+  /**
+   * Shows the apps with a layout again (e.g. after a change of the setting "uppercase")
+   */
+  async refreshLayoutApps() {
+    for (const app of this.apps) {
+      if (app instanceof import_user.AppType.UserApp && app.hasLayout()) {
+        await app.refresh();
+      }
+    }
+  }
+  /**
+   * App of this adapter (custom, history or expert app) by name
+   *
+   * @param name - name of the app
+   */
+  findUserApp(name) {
+    const app = this.findAppWithName(name);
+    return app instanceof import_user.AppType.UserApp ? app : void 0;
   }
   getWeatherOverlays() {
     return ["none", ...this.capabilities.overlays];
@@ -886,6 +964,12 @@ class AwtrixDevice extends import_node_events.EventEmitter {
     var _a, _b;
     try {
       const content = this.flattenObject(await this.apiClient.settings.get());
+      if (typeof content.uppercase === "boolean" && content.uppercase !== this.uppercase) {
+        this.uppercase = content.uppercase;
+        if (this.capabilities.loaded && !this.capabilities.layouts) {
+          await this.refreshLayoutApps();
+        }
+      }
       const settingsStates = await this.getObjectViewAsync("system", "state", {
         startkey: `${this.namespace}.settings.`,
         endkey: `${this.namespace}.settings.\u9999`
@@ -921,7 +1005,7 @@ class AwtrixDevice extends import_node_events.EventEmitter {
     }
   }
   async refreshCapabilities() {
-    var _a, _b, _c, _d, _e, _f, _g, _h;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i;
     const capabilities = await this.apiClient.device.capabilities();
     this.log.debug(`[refreshCapabilities] Existing capabilities "${JSON.stringify(capabilities)}"`);
     this.capabilities = {
@@ -935,7 +1019,10 @@ class AwtrixDevice extends import_node_events.EventEmitter {
       mp3: ((_g = capabilities.audio) == null ? void 0 : _g.mp3) === true,
       melody: ((_h = capabilities.audio) == null ? void 0 : _h.rtttl) === true,
       // platform is missing on older firmware (ESP32 only)
-      sleep: !capabilities.platform || capabilities.platform.id === "esp32"
+      sleep: !capabilities.platform || capabilities.platform.id === "esp32",
+      display: capabilities.display && capabilities.display.width > 0 && capabilities.display.height > 0 ? { width: capabilities.display.width, height: capabilities.display.height } : null,
+      layouts: !!capabilities.layouts,
+      fonts: ((_i = capabilities.fonts) != null ? _i : []).map((f) => f.name).filter((name) => typeof name === "string")
     };
     const states = {};
     for (const transition of this.capabilities.transitions) {

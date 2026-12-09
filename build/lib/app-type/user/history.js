@@ -21,6 +21,7 @@ __export(history_exports, {
   AppType: () => AppType
 });
 module.exports = __toCommonJS(history_exports);
+var import_bindings = require("../../layout/bindings");
 var import_user = require("../user");
 var AppType;
 ((AppType2) => {
@@ -29,6 +30,8 @@ var AppType;
     isValidSourceInstance;
     isValidObjId;
     refreshTimeout;
+    /** history data for elements of the layout with the source "app" */
+    chartValues;
     constructor(apiClient, device, definition) {
       super(apiClient, device, definition);
       this.appDefinition = definition;
@@ -118,7 +121,10 @@ var AppType;
           if (!this.isValidSourceInstance || !this.isValidObjId) {
             await this.validateSource(false);
           }
-          if (this.isValidSourceInstance && this.isValidObjId) {
+          if (this.hasLayout()) {
+            this.chartValues = this.isValidSourceInstance && this.isValidObjId ? await this.readHistoryData(128) : void 0;
+            refreshed = await this.refreshLayout();
+          } else if (this.isValidSourceInstance && this.isValidObjId) {
             refreshed = await this.refreshHistoryData();
           }
         }
@@ -139,40 +145,50 @@ var AppType;
       );
       return refreshed;
     }
+    /**
+     * Newest values of the configured state (rounded)
+     *
+     * @param limit - number of values
+     */
+    async readHistoryData(limit) {
+      const values = await (0, import_bindings.readHistory)(this.device, {
+        instance: this.appDefinition.sourceInstance,
+        oid: this.appDefinition.objId,
+        mode: this.appDefinition.mode === "aggregate" ? "aggregate" : "last",
+        aggregation: this.appDefinition.aggregation,
+        step: this.appDefinition.step,
+        limit
+      });
+      const graphData = values.map((val) => Math.round(val));
+      this.device.log.debug(
+        `[refreshHistoryApp] Data for app "${this.appDefinition.name}" of "${this.appDefinition.objId}": ${JSON.stringify(graphData)}`
+      );
+      return graphData;
+    }
+    getAppValues() {
+      var _a;
+      return {
+        chart: this.chartValues,
+        icon: this.appDefinition.icon || void 0,
+        value: ((_a = this.chartValues) == null ? void 0 : _a.length) ? this.chartValues[this.chartValues.length - 1] : void 0
+      };
+    }
+    getLayoutTiming() {
+      const timing = {
+        // Remove app if there is no update in configured interval (+ buffer)
+        lifetimeMs: (this.device.config.historyAppsRefreshInterval + 60) * 1e3
+      };
+      if (this.appDefinition.duration > 0) {
+        timing.durationMs = this.appDefinition.duration * 1e3;
+      }
+      return timing;
+    }
+    refreshesHistoryItself() {
+      return true;
+    }
     async refreshHistoryData() {
       const itemCount = this.appDefinition.icon ? 11 : 16;
-      const options = {
-        start: 1,
-        end: Date.now(),
-        limit: itemCount,
-        returnNewestEntries: true,
-        ignoreNull: 0,
-        removeBorderValues: true,
-        ack: true
-      };
-      if (this.appDefinition.mode == "aggregate") {
-        options.aggregate = this.appDefinition.aggregation;
-        options.step = this.appDefinition.step ? this.appDefinition.step * 1e3 : 36e5;
-      } else {
-        options.aggregate = "none";
-      }
-      this.device.log.debug(
-        `[refreshHistoryApp] Getting history for app "${this.appDefinition.name}" of "${this.appDefinition.objId}" with options: ${JSON.stringify(options)}`
-      );
-      const historyData = await this.device.sendToAsync(
-        this.appDefinition.sourceInstance,
-        "getHistory",
-        {
-          id: this.appDefinition.objId,
-          options
-        },
-        { timeout: 3e4 }
-      );
-      const result = historyData == null ? void 0 : historyData.result;
-      const graphData = (Array.isArray(result) ? result : []).filter((state) => typeof (state == null ? void 0 : state.val) === "number" && state.ack).map((state) => Math.round(state.val)).slice(itemCount * -1);
-      this.device.log.debug(
-        `[refreshHistoryApp] Data for app "${this.appDefinition.name}" of "${this.appDefinition.objId}": ${JSON.stringify(historyData)} - filtered: ${JSON.stringify(graphData)}`
-      );
+      const graphData = await this.readHistoryData(itemCount);
       if (graphData.length > 0) {
         const moreOptions = {};
         if (this.appDefinition.duration > 0) {
