@@ -58,6 +58,8 @@ declare global {
         interface AdapterConfig {
             awtrixIp: string;
             awtrixPort: number;
+            /** uid (Wi-Fi MAC) of the device - used to find it again after its address has changed */
+            deviceId: string;
             userName: string;
             userPassword: string;
             downloadScreenContent: boolean;

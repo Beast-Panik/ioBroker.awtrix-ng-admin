@@ -9,16 +9,26 @@
 - Admin Adapter 7.8.23 (or later)
 - _Awtrix NG_ device with firmware _1.3.0_ (or later) - e.g. Ulanzi TC001, Ulanzi TC002
 
-- Buy TC001: [Aliexpress.com](https://haus-auto.com/p/ali/UlanziTC001), [Amazon.de](https://haus-auto.com/p/amz/UlanziTC001) or [ulanzi.de](https://haus-auto.com/p/ula/UlanziTC001) *(Affiliate-Links)*
-- Buy TC002: [Amazon.de](https://haus-auto.com/p/amz/UlanziTC002) or [ulanzi.de](https://haus-auto.com/p/ula/UlanziTC002) *(Affiliate-Links)*
-
 ## Getting started
 
 1. Flash the firmware on your device and add it to your WiFi network - see [documentation](https://blueforcer.github.io/awtrix-ng/getting-started/flashing/)
 2. Install the awtrix-ng adapter in ioBroker (and add a new instance)
-3. Open the instance configuration and enter the IP address of the device in your local network (and the port, if you changed it on the device - default is 80)
+3. Open the instance configuration and select your device in **Devices found in the network** - or enter the IP address of the device in your local network (and the port, if you changed it on the device - default is 80)
 
 The adapter automatically checks for firmware updates at startup. A manual check can be triggered with `device.firmware.checkUpdate`. The result is shown in `device.firmware.available`, and the latest version in `device.firmware.latestVersion`. `device.firmware.status` reports check/install progress and errors. Use `device.firmware.install` to download, verify, and install an available update. The device will reboot afterwards.
+
+## Find devices in the network
+
+The instance searches Awtrix NG devices in the local network when the instance configuration is opened (the instance has to run). It uses both ways the firmware offers:
+
+- **mDNS** (service `_awtrixng._tcp`): also works across subnets if the router forwards mDNS
+- **UDP broadcast** (`FIND_AWTRIXNG` to port 4210, answer to port 4211): only within the same subnet, for networks without mDNS
+
+Each device found is checked with `GET /api/v1/device`. The list shows name, address, board, firmware version and which instance already uses the device. Selecting a device fills in address, port and **device ID** (uid / Wi-Fi MAC).
+
+With a device ID, the instance checks that it talks to the right device: if another device answers at the configured address, or no device answers at all, it searches the device in the network (at most every 5 minutes). If the device has a new IP address, it is saved in the instance configuration and the instance restarts. Leave the device ID empty to switch this off.
+
+In scripts: `sendTo('awtrix-ng.0', 'discover', { timeoutMs: 3000 }, result => ...)` answers `{ error: null, devices: [...] }`.
 
 ## FAQ
 
