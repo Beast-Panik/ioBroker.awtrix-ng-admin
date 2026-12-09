@@ -1,5 +1,5 @@
 import type { AudioState, AwtrixClient } from 'awtrix-ng-api';
-import type { AwtrixNg } from '../../awtrix-ng';
+import type { AwtrixDevice } from '../device';
 
 /** An item which can be played (e.g. radio station or mp3 file) */
 export type PlayerItem = {
@@ -12,7 +12,7 @@ export type PlayerItem = {
  * The items are maintained on the device - ioBroker just plays them.
  */
 export abstract class AudioPlayer<Item extends PlayerItem> {
-    protected adapter: AwtrixNg;
+    protected device: AwtrixDevice;
     protected apiClient: AwtrixClient;
 
     /** clean name (object id) -> item name */
@@ -39,8 +39,8 @@ export abstract class AudioPlayer<Item extends PlayerItem> {
     /** Check the playback state every few seconds while playing (e.g. short mp3 files) */
     protected readonly followPlayback: boolean = false;
 
-    public constructor(adapter: AwtrixNg, apiClient: AwtrixClient) {
-        this.adapter = adapter;
+    public constructor(device: AwtrixDevice, apiClient: AwtrixClient) {
+        this.device = device;
         this.apiClient = apiClient;
 
         this.items = new Map();
@@ -124,16 +124,16 @@ export abstract class AudioPlayer<Item extends PlayerItem> {
         this.itemsHash = undefined;
         this.lastState = undefined;
 
-        const channelObj = await this.adapter.getObjectAsync(this.channel);
+        const channelObj = await this.device.getObjectAsync(this.channel);
         if (channelObj) {
-            this.adapter.log.debug(`[${this.channel}] Not supported by device - deleting objects`);
-            await this.adapter.delObjectAsync(this.channel, { recursive: true });
+            this.device.log.debug(`[${this.channel}] Not supported by device - deleting objects`);
+            await this.device.delObjectAsync(this.channel, { recursive: true });
         }
     }
 
     public unload(): void {
         if (this.refreshTimeout) {
-            this.adapter.clearTimeout(this.refreshTimeout);
+            this.device.clearTimeout(this.refreshTimeout);
             this.refreshTimeout = undefined;
         }
     }
@@ -147,9 +147,9 @@ export abstract class AudioPlayer<Item extends PlayerItem> {
     public async onStateChange(idNoNamespace: string, state: ioBroker.State): Promise<void> {
         if (idNoNamespace === `${this.channel}.stop`) {
             await this.stop();
-            this.adapter.log.debug(`[${this.channel}] Stopped playback`);
+            this.device.log.debug(`[${this.channel}] Stopped playback`);
 
-            await this.adapter.setState(idNoNamespace, { val: state.val, ack: true });
+            await this.device.setState(idNoNamespace, { val: state.val, ack: true });
 
             if (this.hasPlaybackState()) {
                 await this.setPlayingStates(null);
@@ -164,33 +164,33 @@ export abstract class AudioPlayer<Item extends PlayerItem> {
             itemId.length === 2 && itemId[1] === this.getItemStateId() ? this.items.get(itemId[0]) : undefined;
 
         if (!itemName) {
-            this.adapter.log.warn(`[${this.channel}] Unknown item for state ${idNoNamespace}`);
+            this.device.log.warn(`[${this.channel}] Unknown item for state ${idNoNamespace}`);
             return;
         }
 
         // Button "play" - playback state is unknown
         if (!this.hasPlaybackState()) {
             await this.play(itemName);
-            this.adapter.log.debug(`[${this.channel}] Playing "${itemName}"`);
+            this.device.log.debug(`[${this.channel}] Playing "${itemName}"`);
 
-            await this.adapter.setState(idNoNamespace, { val: state.val, ack: true });
+            await this.device.setState(idNoNamespace, { val: state.val, ack: true });
 
             return;
         }
 
         if (state.val) {
             await this.play(itemName);
-            this.adapter.log.debug(`[${this.channel}] Playing "${itemName}"`);
+            this.device.log.debug(`[${this.channel}] Playing "${itemName}"`);
 
             await this.setPlayingStates(itemName);
         } else if (this.lastState && this.getPlaying(this.lastState) === itemName) {
             await this.stop();
-            this.adapter.log.debug(`[${this.channel}] Stopped "${itemName}"`);
+            this.device.log.debug(`[${this.channel}] Stopped "${itemName}"`);
 
             await this.setPlayingStates(null);
         } else {
             // Item is not playing - nothing to stop
-            await this.adapter.setState(idNoNamespace, { val: false, ack: true });
+            await this.device.setState(idNoNamespace, { val: false, ack: true });
         }
 
         // Starting a stream takes some time - check the real state again
@@ -208,14 +208,14 @@ export abstract class AudioPlayer<Item extends PlayerItem> {
         }
 
         for (const [nameClean, itemName] of this.items) {
-            await this.adapter.setState(`${this.channel}.${nameClean}.playing`, {
+            await this.device.setState(`${this.channel}.${nameClean}.playing`, {
                 val: itemName === name,
                 ack: true,
             });
         }
 
-        await this.adapter.setStateChangedAsync(`${this.channel}.playing`, { val: name !== null, ack: true });
-        await this.adapter.setStateChangedAsync(`${this.channel}.${this.currentStateId}`, {
+        await this.device.setStateChangedAsync(`${this.channel}.playing`, { val: name !== null, ack: true });
+        await this.device.setStateChangedAsync(`${this.channel}.${this.currentStateId}`, {
             val: name ?? '',
             ack: true,
         });
@@ -229,12 +229,12 @@ export abstract class AudioPlayer<Item extends PlayerItem> {
     private scheduleRefresh(): void {
         this.unload();
 
-        this.refreshTimeout = this.adapter.setTimeout(async () => {
+        this.refreshTimeout = this.device.setTimeout(async () => {
             this.refreshTimeout = undefined;
 
-            if (this.adapter.isApiConnected()) {
+            if (this.device.isApiConnected()) {
                 await this.refresh(false).catch(error => {
-                    this.adapter.log.debug(`[${this.channel}] Unable to refresh state: ${error}`);
+                    this.device.log.debug(`[${this.channel}] Unable to refresh state: ${error}`);
                 });
             }
         }, 5_000);
@@ -245,15 +245,15 @@ export abstract class AudioPlayer<Item extends PlayerItem> {
 
         const playing = this.getPlaying(audioState);
 
-        await this.adapter.setStateChangedAsync(`${this.channel}.playing`, { val: playing !== null, ack: true });
-        await this.adapter.setStateChangedAsync(`${this.channel}.${this.currentStateId}`, {
+        await this.device.setStateChangedAsync(`${this.channel}.playing`, { val: playing !== null, ack: true });
+        await this.device.setStateChangedAsync(`${this.channel}.${this.currentStateId}`, {
             val: playing ?? '',
             ack: true,
         });
         await this.updateExtraStates(audioState);
 
         for (const [nameClean, name] of this.items) {
-            await this.adapter.setStateChangedAsync(`${this.channel}.${nameClean}.playing`, {
+            await this.device.setStateChangedAsync(`${this.channel}.${nameClean}.playing`, {
                 val: playing === name,
                 ack: true,
             });
@@ -262,7 +262,7 @@ export abstract class AudioPlayer<Item extends PlayerItem> {
 
     private cleanName(name: string): string {
         return name
-            .replace(this.adapter.FORBIDDEN_CHARS, '_')
+            .replace(this.device.FORBIDDEN_CHARS, '_')
             .replace(/[.\s/]+/g, '_')
             .replace(/_{2,}/g, '_')
             .replace(/^_+|_+$/g, '');
@@ -284,12 +284,12 @@ export abstract class AudioPlayer<Item extends PlayerItem> {
             const nameClean = this.cleanName(item.name);
 
             if (!nameClean || reservedNames.includes(nameClean)) {
-                this.adapter.log.warn(`[${this.channel}] Name "${item.name}" is reserved or invalid - skipping`);
+                this.device.log.warn(`[${this.channel}] Name "${item.name}" is reserved or invalid - skipping`);
                 continue;
             }
 
             if (this.items.has(nameClean)) {
-                this.adapter.log.warn(
+                this.device.log.warn(
                     `[${this.channel}] "${item.name}" has the same object id as "${this.items.get(nameClean)}" - skipping`,
                 );
                 continue;
@@ -297,7 +297,7 @@ export abstract class AudioPlayer<Item extends PlayerItem> {
 
             this.items.set(nameClean, item.name);
 
-            await this.adapter.extendObject(`${this.channel}.${nameClean}`, {
+            await this.device.extendObject(`${this.channel}.${nameClean}`, {
                 type: 'channel',
                 common: {
                     name: item.name,
@@ -308,7 +308,7 @@ export abstract class AudioPlayer<Item extends PlayerItem> {
             });
 
             if (this.hasPlaybackState()) {
-                await this.adapter.extendObject(`${this.channel}.${nameClean}.playing`, {
+                await this.device.extendObject(`${this.channel}.${nameClean}.playing`, {
                     type: 'state',
                     common: {
                         name: {
@@ -334,7 +334,7 @@ export abstract class AudioPlayer<Item extends PlayerItem> {
                     native: {},
                 });
             } else {
-                await this.adapter.extendObject(`${this.channel}.${nameClean}.play`, {
+                await this.device.extendObject(`${this.channel}.${nameClean}.play`, {
                     type: 'state',
                     common: {
                         name: {
@@ -363,26 +363,26 @@ export abstract class AudioPlayer<Item extends PlayerItem> {
         }
 
         // Delete items which have been removed on the device
-        const channels = await this.adapter.getObjectViewAsync('system', 'channel', {
-            startkey: `${this.adapter.namespace}.${this.channel}.`,
-            endkey: `${this.adapter.namespace}.${this.channel}.香`,
+        const channels = await this.device.getObjectViewAsync('system', 'channel', {
+            startkey: `${this.device.namespace}.${this.channel}.`,
+            endkey: `${this.device.namespace}.${this.channel}.香`,
         });
 
         for (const channel of channels.rows) {
-            const idNoNamespace = this.adapter.removeNamespace(channel.id);
+            const idNoNamespace = this.device.removeNamespace(channel.id);
             const nameClean = idNoNamespace.substring(this.channel.length + 1);
 
             if (!nameClean.includes('.') && !this.items.has(nameClean)) {
-                this.adapter.log.debug(`[${this.channel}] "${nameClean}" has been removed - deleting objects`);
-                await this.adapter.delObjectAsync(idNoNamespace, { recursive: true });
+                this.device.log.debug(`[${this.channel}] "${nameClean}" has been removed - deleting objects`);
+                await this.device.delObjectAsync(idNoNamespace, { recursive: true });
             }
         }
 
-        this.adapter.log.debug(`[${this.channel}] Available: ${JSON.stringify([...this.items.values()])}`);
+        this.device.log.debug(`[${this.channel}] Available: ${JSON.stringify([...this.items.values()])}`);
     }
 
     private async createBaseObjects(): Promise<void> {
-        await this.adapter.extendObject(this.channel, {
+        await this.device.extendObject(this.channel, {
             type: 'channel',
             common: {
                 name: this.channelName,
@@ -394,7 +394,7 @@ export abstract class AudioPlayer<Item extends PlayerItem> {
             await this.createPlaybackStateObjects();
         }
 
-        await this.adapter.extendObject(`${this.channel}.stop`, {
+        await this.device.extendObject(`${this.channel}.stop`, {
             type: 'state',
             common: {
                 name: this.stopStateName,
@@ -410,7 +410,7 @@ export abstract class AudioPlayer<Item extends PlayerItem> {
     }
 
     private async createPlaybackStateObjects(): Promise<void> {
-        await this.adapter.extendObject(`${this.channel}.playing`, {
+        await this.device.extendObject(`${this.channel}.playing`, {
             type: 'state',
             common: {
                 name: {
@@ -435,7 +435,7 @@ export abstract class AudioPlayer<Item extends PlayerItem> {
             native: {},
         });
 
-        await this.adapter.extendObject(`${this.channel}.${this.currentStateId}`, {
+        await this.device.extendObject(`${this.channel}.${this.currentStateId}`, {
             type: 'state',
             common: {
                 name: this.currentStateName,

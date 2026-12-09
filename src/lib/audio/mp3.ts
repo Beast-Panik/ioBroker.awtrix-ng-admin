@@ -90,7 +90,7 @@ export class Mp3 extends AudioPlayer<Mp3File> {
     }
 
     protected override async createItemExtraObjects(nameClean: string, item: Mp3File): Promise<void> {
-        await this.adapter.extendObject(`${this.channel}.${nameClean}.size`, {
+        await this.device.extendObject(`${this.channel}.${nameClean}.size`, {
             type: 'state',
             common: {
                 name: {
@@ -115,6 +115,6 @@ export class Mp3 extends AudioPlayer<Mp3File> {
             native: {},
         });
 
-        await this.adapter.setStateChangedAsync(`${this.channel}.${nameClean}.size`, { val: item.size, ack: true });
+        await this.device.setStateChangedAsync(`${this.channel}.${nameClean}.size`, { val: item.size, ack: true });
     }
 }

@@ -75,7 +75,7 @@ export class Radio extends AudioPlayer<RadioStation> {
     }
 
     protected override async createExtraObjects(): Promise<void> {
-        await this.adapter.extendObject(`${this.channel}.title`, {
+        await this.device.extendObject(`${this.channel}.title`, {
             type: 'state',
             common: {
                 name: {
@@ -104,11 +104,11 @@ export class Radio extends AudioPlayer<RadioStation> {
     protected override async updateExtraStates(audioState: AudioState): Promise<void> {
         const { playing, title } = audioState.radio;
 
-        await this.adapter.setStateChangedAsync(`${this.channel}.title`, { val: playing ? title : '', ack: true });
+        await this.device.setStateChangedAsync(`${this.channel}.title`, { val: playing ? title : '', ack: true });
     }
 
     protected override async createItemExtraObjects(nameClean: string, item: RadioStation): Promise<void> {
-        await this.adapter.extendObject(`${this.channel}.${nameClean}.url`, {
+        await this.device.extendObject(`${this.channel}.${nameClean}.url`, {
             type: 'state',
             common: {
                 name: {
@@ -132,6 +132,6 @@ export class Radio extends AudioPlayer<RadioStation> {
             native: {},
         });
 
-        await this.adapter.setStateChangedAsync(`${this.channel}.${nameClean}.url`, { val: item.url, ack: true });
+        await this.device.setStateChangedAsync(`${this.channel}.${nameClean}.url`, { val: item.url, ack: true });
     }
 }

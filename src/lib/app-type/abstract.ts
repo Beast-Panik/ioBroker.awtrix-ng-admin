@@ -1,16 +1,29 @@
-import type { AwtrixNg } from '../../awtrix-ng';
+import type { AwtrixDevice } from '../device';
 import type { AppInfo, AwtrixClient, ClassicAppPayload } from 'awtrix-ng-api';
 
 // eslint-disable-next-line @typescript-eslint/no-namespace
 export namespace AppType {
+    /**
+     * Name of the app as object id (e.g. channel apps.<nameClean>)
+     *
+     * @param name - name of the app on the device
+     * @param forbiddenChars - FORBIDDEN_CHARS of the adapter
+     */
+    export function cleanAppName(name: string, forbiddenChars: RegExp): string {
+        return name
+            .replace(forbiddenChars, '_')
+            .replace(/[.\s/]+/g, '_')
+            .replace(/_{2,}/g, '_')
+            .replace(/^_+|_+$/g, '');
+    }
+
     export abstract class AbstractApp {
         private name: string;
         private nameClean: string;
 
         protected apiClient: AwtrixClient;
-        protected adapter: AwtrixNg;
+        protected device: AwtrixDevice;
 
-        protected objPrefix: string;
         protected isEnabled: boolean;
         protected slot: number | null;
         private deviceSlot: number | null;
@@ -18,32 +31,23 @@ export namespace AppType {
         private readonly stateChangeHandler: (id: string, state: ioBroker.State | null | undefined) => Promise<void>;
         private readonly objectChangeHandler: (id: string, obj: ioBroker.Object | null | undefined) => Promise<void>;
 
-        public constructor(apiClient: AwtrixClient, adapter: AwtrixNg, name: string) {
+        public constructor(apiClient: AwtrixClient, device: AwtrixDevice, name: string) {
             this.apiClient = apiClient;
-            this.adapter = adapter;
+            this.device = device;
 
             this.name = name;
-            this.nameClean = name
-                .replace(this.adapter.FORBIDDEN_CHARS, '_')
-                .replace(/[.\s/]+/g, '_')
-                .replace(/_{2,}/g, '_')
-                .replace(/^_+|_+$/g, '');
+            this.nameClean = cleanAppName(name, this.device.FORBIDDEN_CHARS);
 
             this.isEnabled = false;
             this.slot = null;
             this.deviceSlot = null;
 
-            if (this.adapter.isMainInstance()) {
-                this.objPrefix = this.adapter.namespace;
-            } else {
-                this.objPrefix = this.adapter.config.foreignSettingsInstance;
-            }
-
             this.stateChangeHandler = this.onStateChange.bind(this);
             this.objectChangeHandler = this.onObjectChange.bind(this);
 
-            adapter.on('stateChange', this.stateChangeHandler);
-            adapter.on('objectChange', this.objectChangeHandler);
+            // Events of the device (forwarded by the adapter)
+            device.on('stateChange', this.stateChangeHandler);
+            device.on('objectChange', this.objectChangeHandler);
         }
 
         /**
@@ -53,17 +57,15 @@ export namespace AppType {
          */
         // eslint-disable-next-line @typescript-eslint/require-await, @typescript-eslint/no-unused-vars
         public async unloadAsync(removeFromDevice: boolean): Promise<void> {
-            this.adapter.removeListener('stateChange', this.stateChangeHandler);
-            this.adapter.removeListener('objectChange', this.objectChangeHandler);
+            this.device.removeListener('stateChange', this.stateChangeHandler);
+            this.device.removeListener('objectChange', this.objectChangeHandler);
         }
 
         public async init(appInfo?: AppInfo): Promise<void> {
             const appNameC = this.getNameClean();
 
-            const appEnabledState = await this.adapter.getForeignStateAsync(
-                `${this.objPrefix}.apps.${appNameC}.enabled`,
-            );
-            const appSlotState = await this.adapter.getForeignStateAsync(`${this.objPrefix}.apps.${appNameC}.slot`);
+            const appEnabledState = await this.device.getStateAsync(`apps.${appNameC}.enabled`);
+            const appSlotState = await this.device.getStateAsync(`apps.${appNameC}.slot`);
 
             const appInfoDevice = appInfo && appInfo.origin !== 'module' ? appInfo : undefined;
 
@@ -74,13 +76,13 @@ export namespace AppType {
                 this.isEnabled = appInfoDevice?.enabled ?? true;
             }
 
-            // Missing slots are assigned by the adapter (see AwtrixNg.normalizeAppOrder)
+            // Missing slots are assigned by the device (see AwtrixDevice.normalizeAppOrder)
             this.slot = appSlotState && typeof appSlotState.val === 'number' ? appSlotState.val : null;
             this.deviceSlot = appInfoDevice?.slot ?? null;
 
             // Ack if changed while instance was stopped
             if (!appEnabledState || !appEnabledState?.ack || appEnabledState?.val !== this.isEnabled) {
-                await this.adapter.setState(`apps.${appNameC}.enabled`, {
+                await this.device.setState(`apps.${appNameC}.enabled`, {
                     val: this.isEnabled,
                     ack: true,
                     c: 'init',
@@ -101,16 +103,16 @@ export namespace AppType {
 
             try {
                 if (present !== undefined) {
-                    await this.adapter.setStateChangedAsync(`apps.${appNameC}.present`, { val: present, ack: true });
+                    await this.device.setStateChangedAsync(`apps.${appNameC}.present`, { val: present, ack: true });
                 }
                 if (lastError !== undefined) {
-                    await this.adapter.setStateChangedAsync(`apps.${appNameC}.lastError`, {
+                    await this.device.setStateChangedAsync(`apps.${appNameC}.lastError`, {
                         val: lastError,
                         ack: true,
                     });
                 }
             } catch (error) {
-                this.adapter.log.debug(`[setAppStatus] Unable to update status of app "${this.getName()}": ${error}`);
+                this.device.log.debug(`[setAppStatus] Unable to update status of app "${this.getName()}": ${error}`);
             }
         }
 
@@ -129,7 +131,7 @@ export namespace AppType {
 
                 return true;
             } catch (error) {
-                this.adapter.log.warn(`[pushApp] Unable to update app "${appName}" (${context}): ${error}`);
+                this.device.log.warn(`[pushApp] Unable to update app "${appName}" (${context}): ${error}`);
                 await this.setAppStatus(undefined, error instanceof Error ? error.message : String(error));
 
                 return false;
@@ -144,7 +146,7 @@ export namespace AppType {
         protected async removeApp(context: string): Promise<boolean> {
             const appName = this.getName();
 
-            this.adapter.log.debug(`[removeApp] Going to remove app "${appName}" (${context})`);
+            this.device.log.debug(`[removeApp] Going to remove app "${appName}" (${context})`);
 
             try {
                 await this.apiClient.apps.delete(appName);
@@ -152,7 +154,7 @@ export namespace AppType {
 
                 return true;
             } catch (error) {
-                this.adapter.log.warn(`[removeApp] Unable to remove app "${appName}" (${context}): ${error}`);
+                this.device.log.warn(`[removeApp] Unable to remove app "${appName}" (${context}): ${error}`);
                 await this.setAppStatus(undefined, error instanceof Error ? error.message : String(error));
 
                 return false;
@@ -192,7 +194,7 @@ export namespace AppType {
         }
 
         /**
-         * Sets the position of the app - just called by the adapter, which keeps all slots dense (0 ... n-1)
+         * Sets the position of the app - just called by the device, which keeps all slots dense (0 ... n-1)
          *
          * @param slot - new position
          */
@@ -200,29 +202,13 @@ export namespace AppType {
             this.slot = slot;
         }
 
-        public isMainInstance(): boolean {
-            return this.adapter.isMainInstance();
-        }
-
-        protected getObjIdOwnNamespace(id: string): string {
-            return this.adapter.removeNamespace(
-                this.isMainInstance() ? id : id.replace(this.objPrefix, this.adapter.namespace),
-            );
-        }
-
-        private hasOwnActivateState(): boolean {
-            return this.isMainInstance() || !this.adapter.config.foreignSettingsInstanceActivateApps;
-        }
-
         public async createObjects(): Promise<void> {
             const appName = this.getName();
             const appNameC = this.getNameClean();
 
-            this.adapter.log.debug(
-                `[createObjects] Creating objects for app "${appName}" (${this.isMainInstance() ? 'main' : this.objPrefix})`,
-            );
+            this.device.log.debug(`[createObjects] Creating objects for app "${appName}"`);
 
-            await this.adapter.extendObject(`apps.${appNameC}.enabled`, {
+            await this.device.extendObject(`apps.${appNameC}.enabled`, {
                 type: 'state',
                 common: {
                     name: {
@@ -241,13 +227,13 @@ export namespace AppType {
                     type: 'boolean',
                     role: 'switch.enable',
                     read: true,
-                    write: this.isMainInstance(),
-                    def: true,
+                    write: true,
+                    // no def: a default value would be taken as stored value by init() and switch on apps which are off on the device
                 },
                 native: {},
             });
 
-            await this.adapter.extendObject(`apps.${appNameC}.slot`, {
+            await this.device.extendObject(`apps.${appNameC}.slot`, {
                 type: 'state',
                 common: {
                     name: {
@@ -266,12 +252,12 @@ export namespace AppType {
                     type: 'number',
                     role: 'level',
                     read: true,
-                    write: this.isMainInstance(),
+                    write: true,
                 },
                 native: {},
             });
 
-            await this.adapter.extendObject(`apps.${appNameC}.present`, {
+            await this.device.extendObject(`apps.${appNameC}.present`, {
                 type: 'state',
                 common: {
                     name: {
@@ -296,7 +282,7 @@ export namespace AppType {
                 native: {},
             });
 
-            await this.adapter.extendObject(`apps.${appNameC}.lastError`, {
+            await this.device.extendObject(`apps.${appNameC}.lastError`, {
                 type: 'state',
                 common: {
                     name: {
@@ -320,39 +306,29 @@ export namespace AppType {
                 native: {},
             });
 
-            if (!this.isMainInstance()) {
-                await this.adapter.subscribeForeignStatesAsync(`${this.objPrefix}.apps.${appNameC}.enabled`);
-                await this.adapter.subscribeForeignStatesAsync(`${this.objPrefix}.apps.${appNameC}.slot`);
-            }
-
-            if (this.hasOwnActivateState()) {
-                await this.adapter.extendObject(`apps.${appNameC}.activate`, {
-                    type: 'state',
-                    common: {
-                        name: {
-                            en: 'Activate',
-                            de: 'Aktivieren',
-                            ru: 'Активировать',
-                            pt: 'Ativar',
-                            nl: 'Activeren',
-                            fr: 'Activer',
-                            it: 'Attivare',
-                            es: 'Activar',
-                            pl: 'Aktywuj',
-                            uk: 'Активувати',
-                            'zh-cn': '启用',
-                        },
-                        type: 'boolean',
-                        role: 'button',
-                        read: false,
-                        write: true,
+            await this.device.extendObject(`apps.${appNameC}.activate`, {
+                type: 'state',
+                common: {
+                    name: {
+                        en: 'Activate',
+                        de: 'Aktivieren',
+                        ru: 'Активировать',
+                        pt: 'Ativar',
+                        nl: 'Activeren',
+                        fr: 'Activer',
+                        it: 'Attivare',
+                        es: 'Activar',
+                        pl: 'Aktywuj',
+                        uk: 'Активувати',
+                        'zh-cn': '启用',
                     },
-                    native: {},
-                });
-            } else {
-                await this.adapter.delObjectAsync(`apps.${appNameC}.activate`);
-                await this.adapter.subscribeForeignStatesAsync(`${this.objPrefix}.apps.${appNameC}.activate`);
-            }
+                    type: 'boolean',
+                    role: 'button',
+                    read: false,
+                    write: true,
+                },
+                native: {},
+            });
         }
 
         private async onStateChange(id: string, state: ioBroker.State | null | undefined): Promise<void> {
@@ -363,30 +339,29 @@ export namespace AppType {
                 // Handle default states for all apps
                 if (state && !state.ack) {
                     // activate app
-                    if (
-                        id ===
-                        `${this.hasOwnActivateState() ? this.adapter.namespace : this.objPrefix}.apps.${appNameC}.activate`
-                    ) {
+                    if (id === `${this.device.namespace}.apps.${appNameC}.activate`) {
                         if (state.val) {
                             if (this.isEnabled) {
                                 this.apiClient.apps
                                     .switchTo(appName)
                                     .then(async () => {
-                                        const idOwnNamespace = this.getObjIdOwnNamespace(id);
-                                        await this.adapter.setState(idOwnNamespace, { val: state.val, ack: true });
+                                        await this.device.setState(this.device.removeNamespace(id), {
+                                            val: state.val,
+                                            ack: true,
+                                        });
                                     })
                                     .catch(error => {
-                                        this.adapter.log.warn(
+                                        this.device.log.warn(
                                             `[onStateChange] ${appName}: (apps/activate) Unable to execute action: ${error}`,
                                         );
                                     });
                             } else {
-                                this.adapter.log.warn(
+                                this.device.log.warn(
                                     `[onStateChange] ${appName}: App is not enabled - unable to activate`,
                                 );
                             }
                         } else {
-                            this.adapter.log.warn(`[onStateChange] ${appName}: Received invalid value for state ${id}`);
+                            this.device.log.warn(`[onStateChange] ${appName}: Received invalid value for state ${id}`);
                         }
                     }
                 }
@@ -396,23 +371,17 @@ export namespace AppType {
         }
 
         protected async stateChanged(id: string, state: ioBroker.State | null | undefined): Promise<void> {
-            // Slot changed in the main instance (moves of other apps are acknowledged) - follow the order of the main instance
-            if (id && state && !this.isMainInstance() && id === `${this.objPrefix}.apps.${this.getNameClean()}.slot`) {
-                this.adapter.scheduleAppOrderSync();
-                return;
-            }
-
             // Handle all states for user apps
             if (id && state && !state.ack) {
                 const appName = this.getName();
                 const appNameC = this.getNameClean();
 
-                const idOwnNamespace = this.getObjIdOwnNamespace(id);
+                const idOwnNamespace = this.device.removeNamespace(id);
 
-                if (id === `${this.objPrefix}.apps.${appNameC}.enabled`) {
+                if (id === `${this.device.namespace}.apps.${appNameC}.enabled`) {
                     const enabled = !!state.val;
 
-                    this.adapter.log.debug(`[onStateChange] ${appName}: Enabled of app changed to ${enabled}`);
+                    this.device.log.debug(`[onStateChange] ${appName}: Enabled of app changed to ${enabled}`);
 
                     // Switches just this app on or off - it keeps its place in the order
                     await this.apiClient.apps
@@ -420,29 +389,29 @@ export namespace AppType {
                         .then(async () => {
                             this.isEnabled = enabled;
 
-                            await this.adapter.setState(idOwnNamespace, {
+                            await this.device.setState(idOwnNamespace, {
                                 val: enabled,
                                 ack: true,
-                                c: `onStateChange ${this.objPrefix}`,
+                                c: 'onStateChange',
                             });
                         })
                         .catch(error => {
-                            this.adapter.log.warn(
+                            this.device.log.warn(
                                 `[onStateChange] ${appName}: Unable to change enabled state of app: ${error}`,
                             );
                         });
-                } else if (id === `${this.objPrefix}.apps.${appNameC}.slot`) {
-                    // Main instance: move app to the given position (other apps are shifted)
+                } else if (id === `${this.device.namespace}.apps.${appNameC}.slot`) {
+                    // Move app to the given position (other apps are shifted)
                     if (typeof state.val === 'number' && Number.isFinite(state.val)) {
-                        this.adapter.log.debug(`[onStateChange] ${appName}: Moving app to position ${state.val}`);
+                        this.device.log.debug(`[onStateChange] ${appName}: Moving app to position ${state.val}`);
 
-                        await this.adapter.moveApp(this, state.val);
+                        await this.device.moveApp(this, state.val);
                     } else {
-                        this.adapter.log.warn(
+                        this.device.log.warn(
                             `[onStateChange] ${appName}: Invalid position "${state.val}" - expected a number`,
                         );
 
-                        await this.adapter.setState(idOwnNamespace, {
+                        await this.device.setState(idOwnNamespace, {
                             val: this.slot,
                             ack: true,
                             c: 'invalid value',

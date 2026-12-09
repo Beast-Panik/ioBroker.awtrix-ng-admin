@@ -17,7 +17,7 @@ Blockly.Translate =
     };
 
 /// --- SendTo Awtrix NG --------------------------------------------------
-Blockly.Words['awtrix-ng_notification'] = {
+Blockly.Words['awtrix-ng-base_notification'] = {
     en: 'Awtrix-NG notification',
     de: 'Awtrix-NG Benachrichtigung',
     ru: 'Awtrix-NG уведомление',
@@ -30,7 +30,7 @@ Blockly.Words['awtrix-ng_notification'] = {
     uk: 'Awtrix-NG повідомлення',
     'zh-cn': 'Awtrix-NG 发出通知',
 };
-Blockly.Words['awtrix-ng_playsound'] = {
+Blockly.Words['awtrix-ng-base_playsound'] = {
     en: 'Awtrix-NG Play sound',
     de: 'Awtrix-NG Sound spielen',
     ru: 'Awtrix-NG Играть звук',
@@ -43,7 +43,7 @@ Blockly.Words['awtrix-ng_playsound'] = {
     uk: 'Awtrix-NG Грати звук',
     'zh-cn': 'Awtrix-NG 声音',
 };
-Blockly.Words['awtrix-ng_message'] = {
+Blockly.Words['awtrix-ng-base_message'] = {
     en: 'Message',
     de: 'Nachricht',
     ru: 'Сообщение',
@@ -56,7 +56,7 @@ Blockly.Words['awtrix-ng_message'] = {
     uk: 'Новини',
     'zh-cn': '导 言',
 };
-Blockly.Words['awtrix-ng_color'] = {
+Blockly.Words['awtrix-ng-base_color'] = {
     en: 'Color',
     de: 'Farbe',
     ru: 'Цвет',
@@ -69,7 +69,7 @@ Blockly.Words['awtrix-ng_color'] = {
     uk: 'Колір',
     'zh-cn': '科 法 律',
 };
-Blockly.Words['awtrix-ng_sound'] = {
+Blockly.Words['awtrix-ng-base_sound'] = {
     en: 'Sound',
     de: 'Ton',
     ru: 'Звук',
@@ -82,7 +82,7 @@ Blockly.Words['awtrix-ng_sound'] = {
     uk: 'Звуковий',
     'zh-cn': '保密',
 };
-Blockly.Words['awtrix-ng_rtttl'] = {
+Blockly.Words['awtrix-ng-base_rtttl'] = {
     en: 'Ring Tones Text (RTTTL)',
     de: 'Klingeltontext (RTTTL)',
     ru: 'Текст мелодий звонка (RTTTL)',
@@ -95,7 +95,7 @@ Blockly.Words['awtrix-ng_rtttl'] = {
     uk: 'Текст дзвінків (RTTTL)',
     'zh-cn': '铃声文本 (RTTTL)',
 };
-Blockly.Words['awtrix-ng_icon'] = {
+Blockly.Words['awtrix-ng-base_icon'] = {
     en: 'Icon',
     de: 'Icon',
     ru: 'Икона',
@@ -108,7 +108,7 @@ Blockly.Words['awtrix-ng_icon'] = {
     uk: 'Ікона',
     'zh-cn': '一. 导言',
 };
-Blockly.Words['awtrix-ng_repeat'] = {
+Blockly.Words['awtrix-ng-base_repeat'] = {
     en: 'Repetitions',
     de: 'Wiederholungen',
     ru: 'Повторение',
@@ -121,7 +121,7 @@ Blockly.Words['awtrix-ng_repeat'] = {
     uk: 'Рекорди',
     'zh-cn': '重复',
 };
-Blockly.Words['awtrix-ng_duration'] = {
+Blockly.Words['awtrix-ng-base_duration'] = {
     en: 'Duration (ms)',
     de: 'Dauer (ms)',
     ru: 'Продолжительность (ms)',
@@ -134,7 +134,7 @@ Blockly.Words['awtrix-ng_duration'] = {
     uk: 'Тривалість (ms)',
     'zh-cn': '期间 (ms)',
 };
-Blockly.Words['awtrix-ng_stack'] = {
+Blockly.Words['awtrix-ng-base_stack'] = {
     en: 'Stack',
     de: 'Stapeln',
     ru: 'Стек',
@@ -147,7 +147,7 @@ Blockly.Words['awtrix-ng_stack'] = {
     uk: 'Стейк',
     'zh-cn': '包装',
 };
-Blockly.Words['awtrix-ng_wakeup'] = {
+Blockly.Words['awtrix-ng-base_wakeup'] = {
     en: 'Wakeup',
     de: 'Aufwecken',
     ru: 'Вакеп',
@@ -160,7 +160,7 @@ Blockly.Words['awtrix-ng_wakeup'] = {
     uk: 'Вейкап',
     'zh-cn': '瓦克鲁',
 };
-Blockly.Words['awtrix-ng_hold'] = {
+Blockly.Words['awtrix-ng-base_hold'] = {
     en: 'Hold',
     de: 'Halten',
     ru: 'Стойте',
@@ -173,7 +173,7 @@ Blockly.Words['awtrix-ng_hold'] = {
     uk: 'Прованс',
     'zh-cn': '坚持住',
 };
-Blockly.Words['awtrix-ng_anyInstance'] = {
+Blockly.Words['awtrix-ng-base_anyInstance'] = {
     en: 'All instances',
     de: 'Alle Instanzen',
     ru: 'Все экземпляры',
@@ -186,7 +186,20 @@ Blockly.Words['awtrix-ng_anyInstance'] = {
     uk: 'Всі екземпляри',
     'zh-cn': '所有案件',
 };
-Blockly.Words['awtrix-ng_tooltip'] = {
+Blockly.Words['awtrix-ng-base_device'] = {
+    en: 'Device (empty = all)',
+    de: 'Uhr (leer = alle)',
+    ru: 'Устройство (пусто = все)',
+    pt: 'Dispositivo (vazio = todos)',
+    nl: 'Apparaat (leeg = alle)',
+    fr: 'Appareil (vide = tous)',
+    it: 'Dispositivo (vuoto = tutti)',
+    es: 'Dispositivo (vacío = todos)',
+    pl: 'Urządzenie (puste = wszystkie)',
+    uk: 'Пристрій (порожньо = усі)',
+    'zh-cn': '设备（留空 = 全部）',
+};
+Blockly.Words['awtrix-ng-base_tooltip'] = {
     en: 'Send notification to Awtrix',
     de: 'Nachricht senden an Awtrix',
     ru: 'Отправить уведомление в Awtrix',
@@ -199,7 +212,7 @@ Blockly.Words['awtrix-ng_tooltip'] = {
     uk: 'Надіслати повідомлення на Awtrix',
     'zh-cn': '向Awtrix发出通知',
 };
-Blockly.Words['awtrix-ng_playsound_tooltip'] = {
+Blockly.Words['awtrix-ng-base_playsound_tooltip'] = {
     en: 'Just use one option (set others to null)',
     de: 'Nur eine Option nutzen (andere auf null setzen)',
     ru: 'Просто используйте один вариант (установите для других значение null)',
@@ -212,11 +225,16 @@ Blockly.Words['awtrix-ng_playsound_tooltip'] = {
     uk: 'Просто використовуйте один варіант (встановіть інші на null)',
     'zh-cn': '只需使用一个选项（将其他选项设置为空）',
 };
-Blockly.Words['awtrix-ng_help'] = { en: 'https://github.com/klein0r/ioBroker.awtrix-ng/blob/main/docs/en/README.md', de: 'https://github.com/klein0r/ioBroker.awtrix-ng/blob/main/docs/de/README.md' };
+Blockly.Words['awtrix-ng-base_help'] = { en: 'https://github.com/Beast-Panik/ioBroker.awtrix-ng-base/blob/main/docs/en/README.md', de: 'https://github.com/Beast-Panik/ioBroker.awtrix-ng-base/blob/main/docs/de/README.md' };
 
-Blockly.Sendto.blocks['awtrix-ng'] =
-    '<block type="awtrix-ng">' +
+Blockly.Sendto.blocks['awtrix-ng-base'] =
+    '<block type="awtrix-ng-base">' +
     '  <field name="INSTANCE"></field>' +
+    '  <value name="DEVICE">' +
+    '    <shadow type="text">' +
+    '      <field name="TEXT"></field>' +
+    '    </shadow>' +
+    '  </value>' +
     '  <field name="STACK">TRUE</field>' +
     '  <field name="WAKEUP">TRUE</field>' +
     '  <field name="HOLD">FALSE</field>' +
@@ -248,50 +266,62 @@ Blockly.Sendto.blocks['awtrix-ng'] =
     '  </value>' +
     '</block>';
 
-Blockly.Blocks['awtrix-ng'] = {
+Blockly.Blocks['awtrix-ng-base'] = {
     init: function () {
         const options = [];
 
         if (typeof main !== 'undefined' && main.instances) {
             for (let i = 0; i < main.instances.length; i++) {
-                const m = main.instances[i].match(/^system.adapter.awtrix-ng.(\d+)$/);
+                const m = main.instances[i].match(/^system.adapter.awtrix-ng-base.(\d+)$/);
                 if (m) {
                     const n = parseInt(m[1], 10);
-                    options.push(['awtrix-ng.' + n, '.' + n]);
+                    options.push(['awtrix-ng-base.' + n, '.' + n]);
                 }
             }
         }
 
         if (!options.length) {
             for (let k = 0; k <= 4; k++) {
-                options.push(['awtrix-ng.' + k, '.' + k]);
+                options.push(['awtrix-ng-base.' + k, '.' + k]);
             }
         }
 
-        options.unshift([Blockly.Translate('awtrix-ng_anyInstance'), '']);
+        options.unshift([Blockly.Translate('awtrix-ng-base_anyInstance'), '']);
 
-        this.appendDummyInput('INSTANCE').appendField(Blockly.Translate('awtrix-ng_notification')).appendField(new Blockly.FieldDropdown(options), 'INSTANCE');
-        this.appendValueInput('MESSAGE').appendField(Blockly.Translate('awtrix-ng_message'));
-        this.appendValueInput('COLOR').appendField(Blockly.Translate('awtrix-ng_color'));
-        this.appendValueInput('SOUND').appendField(Blockly.Translate('awtrix-ng_sound'));
-        this.appendValueInput('ICON').appendField(Blockly.Translate('awtrix-ng_icon'));
-        this.appendValueInput('REPEAT').appendField(Blockly.Translate('awtrix-ng_repeat'));
-        this.appendValueInput('DURATION').appendField(Blockly.Translate('awtrix-ng_duration'));
-        this.appendDummyInput('STACK_INPUT').appendField(Blockly.Translate('awtrix-ng_stack')).appendField(new Blockly.FieldCheckbox('TRUE'), 'STACK');
-        this.appendDummyInput('WAKEUP_INPUT').appendField(Blockly.Translate('awtrix-ng_wakeup')).appendField(new Blockly.FieldCheckbox('TRUE'), 'WAKEUP');
-        this.appendDummyInput('HOLD_INPUT').appendField(Blockly.Translate('awtrix-ng_hold')).appendField(new Blockly.FieldCheckbox('FALSE'), 'HOLD');
+        this.appendDummyInput('INSTANCE').appendField(Blockly.Translate('awtrix-ng-base_notification')).appendField(new Blockly.FieldDropdown(options), 'INSTANCE');
+        this.appendValueInput('DEVICE').appendField(Blockly.Translate('awtrix-ng-base_device'));
+        this.appendValueInput('MESSAGE').appendField(Blockly.Translate('awtrix-ng-base_message'));
+        this.appendValueInput('COLOR').appendField(Blockly.Translate('awtrix-ng-base_color'));
+        this.appendValueInput('SOUND').appendField(Blockly.Translate('awtrix-ng-base_sound'));
+        this.appendValueInput('ICON').appendField(Blockly.Translate('awtrix-ng-base_icon'));
+        this.appendValueInput('REPEAT').appendField(Blockly.Translate('awtrix-ng-base_repeat'));
+        this.appendValueInput('DURATION').appendField(Blockly.Translate('awtrix-ng-base_duration'));
+        this.appendDummyInput('STACK_INPUT').appendField(Blockly.Translate('awtrix-ng-base_stack')).appendField(new Blockly.FieldCheckbox('TRUE'), 'STACK');
+        this.appendDummyInput('WAKEUP_INPUT').appendField(Blockly.Translate('awtrix-ng-base_wakeup')).appendField(new Blockly.FieldCheckbox('TRUE'), 'WAKEUP');
+        this.appendDummyInput('HOLD_INPUT').appendField(Blockly.Translate('awtrix-ng-base_hold')).appendField(new Blockly.FieldCheckbox('FALSE'), 'HOLD');
 
         this.setInputsInline(false);
         this.setPreviousStatement(true, null);
         this.setNextStatement(true, null);
 
         this.setColour(Blockly.Sendto.HUE);
-        this.setTooltip(Blockly.Translate('awtrix-ng_tooltip'));
-        this.setHelpUrl(Blockly.Translate('awtrix-ng_help'));
+        this.setTooltip(Blockly.Translate('awtrix-ng-base_tooltip'));
+        this.setHelpUrl(Blockly.Translate('awtrix-ng-base_help'));
     },
 };
 
-Blockly.JavaScript['awtrix-ng'] = function (block) {
+/**
+ * Code of the input DEVICE (null if not connected - the message goes to all devices then)
+ *
+ * @param block - block with the input DEVICE
+ */
+function awtrixNgBaseDeviceCode(block) {
+    const device = Blockly.JavaScript.valueToCode(block, 'DEVICE', Blockly.JavaScript.ORDER_ATOMIC);
+    return device && device !== 'null' && device !== "''" ? device : null;
+}
+
+Blockly.JavaScript['awtrix-ng-base'] = function (block) {
+    const device = awtrixNgBaseDeviceCode(block);
     const message = Blockly.JavaScript.valueToCode(block, 'MESSAGE', Blockly.JavaScript.ORDER_ATOMIC);
     const textColor = Blockly.JavaScript.valueToCode(block, 'COLOR', Blockly.JavaScript.ORDER_ATOMIC);
     const sound = Blockly.JavaScript.valueToCode(block, 'SOUND', Blockly.JavaScript.ORDER_ATOMIC);
@@ -309,6 +339,7 @@ Blockly.JavaScript['awtrix-ng'] = function (block) {
     hold = hold === 'TRUE' || hold === 'true' || hold === true;
 
     const objText = [];
+    device && objText.push('device: ' + device);
     message && objText.push('text: ' + message);
     textColor && objText.push('textColor: String(' + textColor + ').toUpperCase()');
     sound && objText.push('sound: ' + sound);
@@ -319,12 +350,17 @@ Blockly.JavaScript['awtrix-ng'] = function (block) {
     objText.push('wakeup: ' + wakeup);
     objText.push('hold: ' + hold);
 
-    return `sendTo('awtrix-ng${block.getFieldValue('INSTANCE')}', 'notification', { ${objText.join(', ')} });`;
+    return `sendTo('awtrix-ng-base${block.getFieldValue('INSTANCE')}', 'notification', { ${objText.join(', ')} });`;
 };
 
-Blockly.Sendto.blocks['awtrix-ng_playsound'] =
-    '<block type="awtrix-ng_playsound">' +
+Blockly.Sendto.blocks['awtrix-ng-base_playsound'] =
+    '<block type="awtrix-ng-base_playsound">' +
     '  <field name="INSTANCE"></field>' +
+    '  <value name="DEVICE">' +
+    '    <shadow type="text">' +
+    '      <field name="TEXT"></field>' +
+    '    </shadow>' +
+    '  </value>' +
     '  <value name="SOUND">' +
     '    <shadow type="text">' +
     '      <field name="TEXT">...</field>' +
@@ -335,53 +371,56 @@ Blockly.Sendto.blocks['awtrix-ng_playsound'] =
     '  </value>' +
     '</block>';
 
-Blockly.Blocks['awtrix-ng_playsound'] = {
+Blockly.Blocks['awtrix-ng-base_playsound'] = {
     init: function () {
         const options = [];
 
         if (typeof main !== 'undefined' && main.instances) {
             for (let i = 0; i < main.instances.length; i++) {
-                const m = main.instances[i].match(/^system.adapter.awtrix-ng.(\d+)$/);
+                const m = main.instances[i].match(/^system.adapter.awtrix-ng-base.(\d+)$/);
                 if (m) {
                     const n = parseInt(m[1], 10);
-                    options.push(['awtrix-ng.' + n, '.' + n]);
+                    options.push(['awtrix-ng-base.' + n, '.' + n]);
                 }
             }
         }
 
         if (!options.length) {
             for (let k = 0; k <= 4; k++) {
-                options.push(['awtrix-ng.' + k, '.' + k]);
+                options.push(['awtrix-ng-base.' + k, '.' + k]);
             }
         }
 
-        options.unshift([Blockly.Translate('awtrix-ng_anyInstance'), '']);
+        options.unshift([Blockly.Translate('awtrix-ng-base_anyInstance'), '']);
 
-        this.appendDummyInput('INSTANCE').appendField(Blockly.Translate('awtrix-ng_playsound')).appendField(new Blockly.FieldDropdown(options), 'INSTANCE');
-        this.appendValueInput('SOUND').appendField(Blockly.Translate('awtrix-ng_sound'));
-        this.appendValueInput('RTTTL').appendField(Blockly.Translate('awtrix-ng_rtttl'));
+        this.appendDummyInput('INSTANCE').appendField(Blockly.Translate('awtrix-ng-base_playsound')).appendField(new Blockly.FieldDropdown(options), 'INSTANCE');
+        this.appendValueInput('DEVICE').appendField(Blockly.Translate('awtrix-ng-base_device'));
+        this.appendValueInput('SOUND').appendField(Blockly.Translate('awtrix-ng-base_sound'));
+        this.appendValueInput('RTTTL').appendField(Blockly.Translate('awtrix-ng-base_rtttl'));
 
         this.setInputsInline(false);
         this.setPreviousStatement(true, null);
         this.setNextStatement(true, null);
 
         this.setColour(Blockly.Sendto.HUE);
-        this.setTooltip(Blockly.Translate('awtrix-ng_playsound_tooltip'));
-        this.setHelpUrl(Blockly.Translate('awtrix-ng_help'));
+        this.setTooltip(Blockly.Translate('awtrix-ng-base_playsound_tooltip'));
+        this.setHelpUrl(Blockly.Translate('awtrix-ng-base_help'));
     },
 };
 
-Blockly.JavaScript['awtrix-ng_playsound'] = function (block) {
+Blockly.JavaScript['awtrix-ng-base_playsound'] = function (block) {
+    const device = awtrixNgBaseDeviceCode(block);
     const sound = Blockly.JavaScript.valueToCode(block, 'SOUND', Blockly.JavaScript.ORDER_ATOMIC);
     const rtttl = Blockly.JavaScript.valueToCode(block, 'RTTTL', Blockly.JavaScript.ORDER_ATOMIC);
 
     // Firmware 1.2.0: exactly one source (stored name of an MP3 / melody, or RTTTL)
     const objText = [];
-    if (sound) {
+    device && objText.push('device: ' + device);
+    if (sound && sound !== 'null') {
         objText.push('file: ' + sound);
-    } else if (rtttl) {
+    } else if (rtttl && rtttl !== 'null') {
         objText.push('rtttl: ' + rtttl);
     }
 
-    return `sendTo('awtrix-ng${block.getFieldValue('INSTANCE')}', 'audio', { ${objText.join(', ')} });`;
+    return `sendTo('awtrix-ng-base${block.getFieldValue('INSTANCE')}', 'audio', { ${objText.join(', ')} });`;
 };

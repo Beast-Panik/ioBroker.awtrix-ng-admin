@@ -1,26 +1,16 @@
-![Logo](admin/awtrix-ng.png)
+![Logo](admin/awtrix-ng-base.png)
 
-# ioBroker.awtrix-ng
+# ioBroker.awtrix-ng-base
 
-[![NPM version](https://img.shields.io/npm/v/iobroker.awtrix-ng?style=flat-square)](https://www.npmjs.com/package/iobroker.awtrix-ng)
-[![Downloads](https://img.shields.io/npm/dm/iobroker.awtrix-ng?label=npm%20downloads&style=flat-square)](https://www.npmjs.com/package/iobroker.awtrix-ng)
-![node-lts](https://img.shields.io/node/v-lts/iobroker.awtrix-ng?style=flat-square)
-![Libraries.io dependency status for latest release](https://img.shields.io/librariesio/release/npm/iobroker.awtrix-ng?label=npm%20dependencies&style=flat-square)
+![GitHub](https://img.shields.io/github/license/Beast-Panik/ioBroker.awtrix-ng-base?style=flat-square)
+![GitHub repo size](https://img.shields.io/github/repo-size/Beast-Panik/ioBroker.awtrix-ng-base?logo=github&style=flat-square)
+![GitHub commit activity](https://img.shields.io/github/commit-activity/m/Beast-Panik/ioBroker.awtrix-ng-base?logo=github&style=flat-square)
+![GitHub last commit](https://img.shields.io/github/last-commit/Beast-Panik/ioBroker.awtrix-ng-base?logo=github&style=flat-square)
+![GitHub issues](https://img.shields.io/github/issues/Beast-Panik/ioBroker.awtrix-ng-base?logo=github&style=flat-square)
 
-![GitHub](https://img.shields.io/github/license/klein0r/iobroker.awtrix-ng?style=flat-square)
-![GitHub repo size](https://img.shields.io/github/repo-size/klein0r/iobroker.awtrix-ng?logo=github&style=flat-square)
-![GitHub commit activity](https://img.shields.io/github/commit-activity/m/klein0r/iobroker.awtrix-ng?logo=github&style=flat-square)
-![GitHub last commit](https://img.shields.io/github/last-commit/klein0r/iobroker.awtrix-ng?logo=github&style=flat-square)
-![GitHub issues](https://img.shields.io/github/issues/klein0r/iobroker.awtrix-ng?logo=github&style=flat-square)
-![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/klein0r/iobroker.awtrix-ng/test-and-release.yml?branch=main&logo=github&style=flat-square)
+Control several [Awtrix NG](https://github.com/Blueforcer/awtrix-ng) devices (e.g. Ulanzi TC001, TC002) with one instance via HTTP.
 
-## Versions
-
-![Beta](https://img.shields.io/npm/v/iobroker.awtrix-ng.svg?color=red&label=beta)
-![Stable](http://iobroker.live/badges/awtrix-ng-stable.svg)
-![Installed](http://iobroker.live/badges/awtrix-ng-installed.svg)
-
-Integrate your [Awtrix NG](https://github.com/Blueforcer/awtrix-ng) device (e.g. Ulanzi TC001) via HTTP
+Independent further development of [ioBroker.awtrix-ng](https://github.com/klein0r/ioBroker.awtrix-ng) by Matthias Kleine - not compatible with its objects and configuration.
 
 ## Documentation
 
@@ -33,44 +23,17 @@ Integrate your [Awtrix NG](https://github.com/Blueforcer/awtrix-ng) device (e.g.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.1.0 (2026-12-09)
 
-* (@Beast-Panik) Devices are found in the network (mDNS `_awtrixng._tcp` and UDP broadcast) and can be selected in the instance configuration; new message `discover`
-* (@Beast-Panik) Added option `deviceId`: the instance checks the uid of the device and finds it again after its IP address has changed
+* (@Beast-Panik) First version of awtrix-ng-base, based on ioBroker.awtrix-ng 0.7.0 by @klein0r
+* (@Beast-Panik) **Breaking change:** one instance controls several devices: table "Devices" in the instance configuration, states below `<device>.*`, `info.connection` of the instance is true if at least one device is connected
+* (@Beast-Panik) Custom, history and expert apps are configured once and assigned to devices (column "Devices", empty = all); the inputs of expert apps are shared (`apps.<name>.*` below the instance)
+* (@Beast-Panik) `notification` and `audio` take an optional parameter `device` (name or list) and answer `{error, data, results}`; Blockly blocks got a field "Device"
+* (@Beast-Panik) Devices are found in the network (mDNS `_awtrixng._tcp` and UDP broadcast): button "Add devices found in the network", new messages `discover`, `addDiscoveredDevices` and `getDevices`
+* (@Beast-Panik) The instance checks the device ID of each device and finds it again after its IP address has changed
+* (@Beast-Panik) New apps take the enabled state of the device (apps switched off on the device were switched on at the first start)
+* (@Beast-Panik) Removed the option to use the app settings of another instance (replaced by the device selection of each app)
 * (@Beast-Panik) Removed shop, affiliate and advertising links from the instance configuration and the documentation
-
-### 0.7.0 (2026-12-02)
-
-* (@klein0r) Added the message "help": a description of all messages and states for AI agents (e.g. pi-agent) and script authors, and common.supportedMessages.help
-* (@klein0r) Updated recommended Awtrix NG firmware version to 1.3.0
-
-### 0.6.0 (2026-11-26)
-
-* (@Voodoo2man) Added states to check for and install Awtrix NG firmware updates.
-* (@klein0r) Added state `display.overlay` to set a global weather overlay for all apps
-* (@klein0r) Updated recommended Awtrix NG firmware version to 1.2.3
-
-### 0.5.0 (2026-10-12)
-
-* (@klein0r) Icons of custom and history apps can be selected from the icons of the device in the instance configuration
-* (@klein0r) Added volume settings (`settings.audio.volume`, `.alertVolume`, `.appVolume`, `.radioVolume`)
-* (@klein0r) Custom apps: thresholds "less than" and "greater than" may now have the same value
-
-### 0.4.0 (2026-10-08)
-
-* (@klein0r) `apps.<name>.enabled` switches just this app on or off (firmware 1.1.3)
-* (@klein0r) Updated recommended Awtrix NG firmware version to 1.2.2
-* (@klein0r) Added state `device.usbPower` (device is connected to USB power, e.g. TC002)
-* (@klein0r) **Breaking change:** `sendTo` uses the sound format of firmware 1.2.0: `audio` takes `file` (instead of `sound`, `mp3`, `melody`, ...), notifications take `sound` as name or sound object (`soundRtttl` / `soundLoop` were removed), `textCenter` was replaced by `textAlign`
-* (@klein0r) **Breaking change:** Renamed settings states to the names of the device settings (e.g. `settings.brightness.value` -> `settings.brightness.brightness`, `settings.apps.transitionSpeed` -> `settings.apps.transitionDurationMs`) - old objects are deleted automatically
-* (@klein0r) Sleep mode (`device.sleep`) is blocked on devices without timed sleep (e.g. TC002 would not wake up again)
-* (@klein0r) Scroll speed setting (`settings.text.scroll.speed`) allows up to 500 % now
-
-### 0.3.0 (2026-09-30)
-
-* (@klein0r) Added playback of MP3 files (`audio.mp3.*`) for devices which support it (e.g. TC002)
-* (@klein0r) Added playback of melodies (`audio.melody.*`)
-* (@klein0r) Screen content (`display.content`) is a much smaller SVG now (about 95 % less data) and just written when it has changed
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
@@ -79,6 +42,7 @@ Integrate your [Awtrix NG](https://github.com/Blueforcer/awtrix-ng) device (e.g.
 MIT License
 
 Copyright (c) 2026 Matthias Kleine <info@haus-automatisierung.com>
+Copyright (c) 2026 Beast-Panik
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
