@@ -27,7 +27,7 @@ export type DeviceAuth = { username: string; password: string };
 export const DEVICE_NAME_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
 
 /** Names used by objects directly below the instance */
-export const RESERVED_DEVICE_NAMES: ReadonlyArray<string> = ['info', 'apps'];
+export const RESERVED_DEVICE_NAMES: ReadonlyArray<string> = ['info', 'apps', 'all'];
 
 const DEFAULT_PORT = 80;
 

@@ -27,7 +27,7 @@ Die Uhren stehen in der Tabelle im Tab **Uhren** der Instanz-Konfiguration:
 | Spalte | Bedeutung |
 |--------|-----------|
 | Aktiv | Ausgeschaltete Uhren behalten ihren Ordner, werden aber nicht angesprochen |
-| Name | Name des Ordners: Buchstaben, Ziffern, `_` und `-`, max. 32 Zeichen, eindeutig. `info` und `apps` sind reserviert |
+| Name | Name des Ordners: Buchstaben, Ziffern, `_` und `-`, max. 32 Zeichen, eindeutig. `info`, `apps` und `all` sind reserviert |
 | Modell, Firmware | Nur zur Anzeige - trägt die Suche ein (Stand der letzten Suche), z.B. `TC002` und `1.3.0`. TC001 und andere ESP32-Uhren melden sich nur als `ESP32` |
 | IP / Hostname, Port | Adresse der Uhr im lokalen Netzwerk |
 | Geräte-ID (MAC) | uid / WLAN-MAC der Uhr - damit findet die Instanz die Uhr nach einem Wechsel der IP-Adresse wieder |
@@ -42,6 +42,7 @@ Wird eine Uhr umbenannt oder aus der Tabelle entfernt, löscht die Instanz beim 
 ```
 awtrix-ng-base.0.info.connection      true, wenn mindestens eine Uhr verbunden ist
 awtrix-ng-base.0.apps.<Experten-App>  Eingaben der Experten-Apps (gemeinsam für alle Uhren)
+awtrix-ng-base.0.all.*                geht an alle aktiven Uhren (siehe unten)
 awtrix-ng-base.0.<uhr>.info.connection
 awtrix-ng-base.0.<uhr>.settings.*     Einstellungen der Uhr
 awtrix-ng-base.0.<uhr>.display.*      Display, Helligkeit, Moodlight, Bildschirminhalt
@@ -51,6 +52,14 @@ awtrix-ng-base.0.<uhr>.apps.*         Apps der Uhr (Reihenfolge, aktiviert, in d
 awtrix-ng-base.0.<uhr>.audio.*        Radio, MP3-Dateien, Melodien (falls die Uhr es kann)
 awtrix-ng-base.0.<uhr>.meta.*, .sensor.*, .notification.dismiss
 ```
+
+### Alle Uhren gleichzeitig
+
+Unter `awtrix-ng-base.0.all` gehen Schreibzugriffe an **alle aktiven Uhren** der Tabelle - auch an Uhren, die gerade erst hinzugekommen sind:
+
+- Alle schreibbaren Datenpunkte einer Uhr gibt es dort ein zweites Mal, z.B. `all.display.power`, `all.settings.brightness.brightness`, `all.display.moodlight.*`, `all.indicator.1.*`, `all.notification.dismiss`, `all.apps.next` oder `all.device.reboot`. Ein Wert dort wird bei jeder aktiven Uhr in den gleichnamigen Datenpunkt geschrieben. Ausnahme: die Firmware (`device.firmware.*`) - ein Update installierst du pro Uhr.
+- `all.notification.text`: ein Text zeigt sofort eine Benachrichtigung auf allen aktiven Uhren. Symbol, Textfarbe, Dauer, Halten (`hold`), Aufwecken (`wakeup`) und Ton nimmt sie aus den Datenpunkten daneben (`all.notification.icon`, `.textColor`, `.durationMs`, `.hold`, `.wakeup`, `.sound`) - diese also vorher setzen.
+- `all.notification.json`: eine Benachrichtigung mit allen Optionen als JSON, z.B. `{"text": "Hallo", "icon": "37620", "durationMs": 5000}`. Mit `"device": "kueche"` geht sie nur an diese Uhr.
 
 ### Uhren im Netzwerk finden
 

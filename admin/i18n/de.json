@@ -56,7 +56,7 @@
     "Mode": "Modus",
     "Model": "Modell",
     "Name": "Name",
-    "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)": "Name des Ordners: Buchstaben, Ziffern, _ und -, max. 32 Zeichen (eindeutig, nicht info oder apps)",
+    "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info, apps or all)": "Name des Ordners: Buchstaben, Ziffern, _ und -, max. 32 Zeichen (eindeutig, nicht info, apps oder all)",
     "No devices found in the network": "Keine Uhren im Netzwerk gefunden",
     "No new devices found - all devices in the network are already in the table: %s": "Keine neuen Uhren gefunden - alle Uhren im Netzwerk stehen bereits in der Tabelle: %s",
     "Number format": "Zahlenformat",

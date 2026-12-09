@@ -72,6 +72,11 @@ States below awtrix-ng-base.0.<device>, written with ack false:
 Below the instance: info.connection (true if at least one device is connected) and apps.<expert app>.* (text, icon,
 textColor, backgroundColor, durationMs, overlay, scrollSpeed, progress.*, baseObject): the inputs of an expert app,
 shown on all devices the app is assigned to.
+Below the instance, folder all (write with ack false, goes to all enabled devices): all.<id> for every writable state
+of a device except device.firmware.* (e.g. all.display.power, all.settings.brightness.brightness, all.indicator.1.*,
+all.notification.dismiss) - the value is written to <device>.<id> of each enabled device; all.notification.text (text:
+notification on all enabled devices with the options all.notification.icon / textColor / durationMs / hold / wakeup /
+sound); all.notification.json (notification as JSON object, optional "device" like the message notification).
 
 How to talk to the user:
 - Each device has a name (getDevices). If there are several and the user names none, ask which one or whether all

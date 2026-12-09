@@ -56,7 +56,7 @@
     "Mode": "Modus",
     "Model": "Model",
     "Name": "Naam",
-    "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info or apps)": "Naam van de map: letters, cijfers, _ en -, max. 32 tekens (uniek, niet info of apps)",
+    "Name of the folder: letters, digits, _ and -, max. 32 characters (unique, not info, apps or all)": "Naam van de map: letters, cijfers, _ en -, max. 32 tekens (uniek, niet info, apps of all)",
     "No devices found in the network": "Geen apparaten in het netwerk gevonden",
     "No new devices found - all devices in the network are already in the table: %s": "Geen nieuwe apparaten gevonden - alle apparaten in het netwerk staan al in de tabel: %s",
     "Number format": "Nummer formaat",
