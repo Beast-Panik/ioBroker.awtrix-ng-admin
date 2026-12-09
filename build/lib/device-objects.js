@@ -1155,6 +1155,31 @@ const DEVICE_OBJECTS = [
     native: {}
   },
   {
+    _id: "meta.model",
+    type: "state",
+    common: {
+      name: {
+        en: "Model",
+        de: "Modell",
+        ru: "\u041C\u043E\u0434\u0435\u043B\u044C",
+        pt: "Modelo",
+        nl: "Model",
+        fr: "Mod\xE8le",
+        it: "Modello",
+        es: "Modelo",
+        pl: "Model",
+        uk: "\u041C\u043E\u0434\u0435\u043B\u044C",
+        "zh-cn": "\u578B\u53F7"
+      },
+      desc: "Model as shown in the instance configuration, e.g. TC002 (TC001 and other ESP32 devices: ESP32)",
+      type: "string",
+      role: "text",
+      read: true,
+      write: false
+    },
+    native: {}
+  },
+  {
     _id: "meta.soc",
     type: "state",
     common: {

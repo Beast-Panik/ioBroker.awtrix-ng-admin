@@ -132,6 +132,8 @@ class AwtrixDevice extends import_node_events.EventEmitter {
   lastRelocateAttempt;
   wrongDeviceWarned;
   unloaded;
+  /** The folder of the device exists (created with the first successful connection) */
+  objectsCreated;
   apps;
   constructor(adapter, definition) {
     super();
@@ -183,6 +185,7 @@ class AwtrixDevice extends import_node_events.EventEmitter {
     this.lastRelocateAttempt = 0;
     this.wrongDeviceWarned = false;
     this.unloaded = false;
+    this.objectsCreated = false;
     this.apps = [];
   }
   /** Configuration of the instance (shared by all devices) */
@@ -241,8 +244,10 @@ class AwtrixDevice extends import_node_events.EventEmitter {
    * Creates the objects of the device and connects to it
    */
   async start() {
-    await this.createDeviceObjects();
-    await this.setState("info.connection", { val: false, ack: true });
+    if (await this.wasConnectedBefore()) {
+      await this.createDeviceObjects();
+      await this.setState("info.connection", { val: false, ack: true });
+    }
     if (!this.definition.enabled) {
       this.log.info("Device is disabled in the instance configuration");
       return;
@@ -276,6 +281,29 @@ class AwtrixDevice extends import_node_events.EventEmitter {
     this.mp3 = new import_mp3.Mp3(this, this.apiClient);
     this.melody = new import_melody.Melody(this, this.apiClient);
     this.refreshState();
+  }
+  /** The folder of the device exists - false until the device was reached once */
+  hasObjects() {
+    return this.objectsCreated;
+  }
+  /**
+   * True if the folder of the device exists and the device answered before (meta.version is set).
+   * A folder without answer (created by older versions before the first connection) is deleted.
+   */
+  async wasConnectedBefore() {
+    var _a;
+    if (!await this.adapter.getObjectAsync(this.name)) {
+      return false;
+    }
+    const version = (_a = await this.getStateAsync("meta.version")) == null ? void 0 : _a.val;
+    if (version !== null && version !== void 0 && version !== "") {
+      return true;
+    }
+    this.log.info(
+      "Deleting the objects of the device - it was never reachable (created with the first connection)"
+    );
+    await this.adapter.delObjectAsync(this.name, { recursive: true });
+    return false;
   }
   /**
    * Creates the folder of the device and all objects of the template (just changed ones are written).
@@ -314,6 +342,7 @@ class AwtrixDevice extends import_node_events.EventEmitter {
         await this.delObjectAsync(idNoNamespace);
       }
     }
+    this.objectsCreated = true;
   }
   /**
    * Called by the adapter for every state change (own states and subscribed foreign states)
@@ -771,6 +800,10 @@ class AwtrixDevice extends import_node_events.EventEmitter {
         return;
       }
       this.wrongDeviceWarned = false;
+      if (!this.objectsCreated) {
+        this.log.info("Device reached for the first time - creating its objects");
+        await this.createDeviceObjects();
+      }
       const rebootDetected = this.apiConnected && this.lastUptimeSeconds !== void 0 && content.uptimeSeconds < this.lastUptimeSeconds;
       this.lastUptimeSeconds = content.uptimeSeconds;
       if (rebootDetected) {
@@ -801,6 +834,7 @@ class AwtrixDevice extends import_node_events.EventEmitter {
       await this.setStateChangedAsync("meta.uid", { val: content.uid, ack: true });
       await this.setStateChangedAsync("meta.version", { val: content.version, ack: true });
       await this.setStateChangedAsync("meta.boardType", { val: content.boardType, ack: true });
+      await this.setStateChangedAsync("meta.model", { val: (0, import_device_config.boardName)(content.boardType), ack: true });
       await this.setStateChangedAsync("meta.soc", { val: content.soc, ack: true });
       await this.setStateChangedAsync("sensor.lux", { val: (_a = content.lightLevel) != null ? _a : null, ack: true });
       await this.setStateChangedAsync("sensor.temp", { val: (_b = content.temperature) != null ? _b : null, ack: true });
