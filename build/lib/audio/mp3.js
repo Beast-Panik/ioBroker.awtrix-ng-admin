@@ -90,7 +90,7 @@ class Mp3 extends import_player.AudioPlayer {
     await this.apiClient.audio.stop("alert");
   }
   async createItemExtraObjects(nameClean, item) {
-    await this.adapter.extendObject(`${this.channel}.${nameClean}.size`, {
+    await this.device.extendObject(`${this.channel}.${nameClean}.size`, {
       type: "state",
       common: {
         name: {
@@ -114,7 +114,7 @@ class Mp3 extends import_player.AudioPlayer {
       },
       native: {}
     });
-    await this.adapter.setStateChangedAsync(`${this.channel}.${nameClean}.size`, { val: item.size, ack: true });
+    await this.device.setStateChangedAsync(`${this.channel}.${nameClean}.size`, { val: item.size, ack: true });
   }
 }
 // Annotate the CommonJS export names for ESM import in node:

@@ -25,8 +25,8 @@ var import_abstract = require("./abstract");
 var AppType;
 ((AppType2) => {
   class Builtin extends import_abstract.AppType.AbstractApp {
-    constructor(apiClient, adapter, name) {
-      super(apiClient, adapter, name);
+    constructor(apiClient, device, name) {
+      super(apiClient, device, name);
     }
     getDescription() {
       return "builtin";
