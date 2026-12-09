@@ -14,6 +14,10 @@ export type DeviceConfig = {
     userName: string;
     /** encrypted by the admin (column of encryptedAttributes) - decrypted by the adapter on start */
     userPassword: string;
+    /** model at the last search, e.g. "TC002" (just shown in the table) */
+    model?: string;
+    /** firmware version at the last search (just shown in the table) */
+    firmware?: string;
 };
 
 /** Credentials of the HTTP API (basic auth) */
@@ -114,6 +118,15 @@ export function resolveDeviceAuth(
 const BOARD_NAMES: Record<string, string> = { tc002: 'TC002', awtrixng: 'ESP32', linux: 'Linux' };
 
 /**
+ * Model of a device from its board type, e.g. "TC002" (TC001 and other ESP32 devices just report "ESP32")
+ *
+ * @param boardType - board type of GET /api/v1/device
+ */
+export function boardName(boardType: string | undefined): string {
+    return boardType ? (BOARD_NAMES[boardType.toLowerCase()] ?? boardType) : '';
+}
+
+/**
  * Model and firmware of a found device, e.g. "TC002, 1.3.0" (TC001 and other ESP32 devices just report "ESP32")
  *
  * @param device - device found in the network
@@ -121,8 +134,7 @@ const BOARD_NAMES: Record<string, string> = { tc002: 'TC002', awtrixng: 'ESP32',
 export function describeDiscoveredDevice(
     device: Pick<DiscoveredDevice, 'boardType' | 'version' | 'authRequired'>,
 ): string {
-    const board = device.boardType ? (BOARD_NAMES[device.boardType.toLowerCase()] ?? device.boardType) : '';
-    const parts = [board, device.version ?? ''].filter(Boolean);
+    const parts = [boardName(device.boardType), device.version ?? ''].filter(Boolean);
 
     if (parts.length === 0 && device.authRequired) {
         parts.push('login required');
@@ -215,6 +227,17 @@ export function mergeDiscoveredDevices(
 
     const matches: Array<{ name: string; device: DiscoveredDevice; status: 'added' | 'updated' | 'known' }> = [];
 
+    // model and firmware are shown in the table - unknown values (e.g. login required) keep the old ones
+    const setInfo = (row: DeviceConfig, device: DiscoveredDevice): void => {
+        const model = boardName(device.boardType);
+        if (model) {
+            row.model = model;
+        }
+        if (device.version) {
+            row.firmware = device.version;
+        }
+    };
+
     for (const device of found) {
         const byId = device.id ? devices.find(d => normalizeDeviceId(d.deviceId) === device.id) : undefined;
         const byAddress = devices.find(d => d.host === device.host && d.port === device.port);
@@ -225,12 +248,14 @@ export function mergeDiscoveredDevices(
                 byId.host = device.host;
                 byId.port = device.port;
             }
+            setInfo(byId, device);
             matches.push({ name: byId.name || device.name, device, status: changed ? 'updated' : 'known' });
         } else if (byAddress) {
             const changed = !!device.id && !normalizeDeviceId(byAddress.deviceId);
             if (changed) {
                 byAddress.deviceId = device.id;
             }
+            setInfo(byAddress, device);
             matches.push({ name: byAddress.name || device.name, device, status: changed ? 'updated' : 'known' });
         } else {
             const name = suggestDeviceName(
@@ -245,6 +270,8 @@ export function mergeDiscoveredDevices(
                 deviceId: device.id,
                 userName: '',
                 userPassword: '',
+                model: boardName(device.boardType),
+                firmware: device.version ?? '',
             });
             matches.push({ name, device, status: 'added' });
         }

@@ -621,7 +621,8 @@ export class AwtrixNg extends utils.Adapter {
                 .join(', ') || '-';
 
         if (!matches.some(m => m.status !== 'known')) {
-            return { result: 'noNewDevices', args: [labels('known')] };
+            // the table gets the current model and firmware of the devices anyway
+            return { native: { devices }, result: 'noNewDevices', args: [labels('known')] };
         }
 
         return {
