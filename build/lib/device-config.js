@@ -22,7 +22,10 @@ __export(device_config_exports, {
   RESERVED_DEVICE_NAMES: () => RESERVED_DEVICE_NAMES,
   appMatchesDevice: () => appMatchesDevice,
   checkDeviceName: () => checkDeviceName,
+  describeDiscoveredDevice: () => describeDiscoveredDevice,
+  labelDiscoveredDevice: () => labelDiscoveredDevice,
   mergeDiscoveredDevices: () => mergeDiscoveredDevices,
+  resolveDeviceAuth: () => resolveDeviceAuth,
   resolveTargetDevices: () => resolveTargetDevices,
   suggestDeviceName: () => suggestDeviceName,
   validateDevices: () => validateDevices
@@ -70,10 +73,36 @@ function validateDevices(rows) {
       name,
       host: typeof entry.host === "string" ? entry.host.trim() : "",
       port: Number.isInteger(port) && port > 0 && port < 65536 ? port : DEFAULT_PORT,
-      deviceId: typeof entry.deviceId === "string" ? entry.deviceId.trim() : ""
+      deviceId: typeof entry.deviceId === "string" ? entry.deviceId.trim() : "",
+      userName: typeof entry.userName === "string" ? entry.userName.trim() : "",
+      userPassword: typeof entry.userPassword === "string" ? entry.userPassword : ""
     });
   }
   return { devices, errors };
+}
+function resolveDeviceAuth(device, fallback) {
+  var _a, _b;
+  if (device.userName) {
+    return { username: device.userName, password: (_a = device.userPassword) != null ? _a : "" };
+  }
+  if (fallback.userName) {
+    return { username: fallback.userName, password: (_b = fallback.userPassword) != null ? _b : "" };
+  }
+  return void 0;
+}
+const BOARD_NAMES = { tc002: "TC002", awtrixng: "ESP32", linux: "Linux" };
+function describeDiscoveredDevice(device) {
+  var _a, _b;
+  const board = device.boardType ? (_a = BOARD_NAMES[device.boardType.toLowerCase()]) != null ? _a : device.boardType : "";
+  const parts = [board, (_b = device.version) != null ? _b : ""].filter(Boolean);
+  if (parts.length === 0 && device.authRequired) {
+    parts.push("login required");
+  }
+  return parts.join(", ");
+}
+function labelDiscoveredDevice(name, device) {
+  const details = describeDiscoveredDevice(device);
+  return details ? `${name} (${details})` : name;
 }
 function suggestDeviceName(device, taken) {
   const used = new Set([...taken].map((n) => n.toLowerCase()));
@@ -102,35 +131,52 @@ function mergeDiscoveredDevices(rows, found) {
       name: typeof entry.name === "string" ? entry.name : "",
       host: typeof entry.host === "string" ? entry.host : "",
       port: Number.isInteger(port) && port > 0 ? port : DEFAULT_PORT,
-      deviceId: typeof entry.deviceId === "string" ? entry.deviceId : ""
+      deviceId: typeof entry.deviceId === "string" ? entry.deviceId : "",
+      userName: typeof entry.userName === "string" ? entry.userName : "",
+      // still encrypted - kept as it is
+      userPassword: typeof entry.userPassword === "string" ? entry.userPassword : ""
     };
   });
-  const added = [];
-  const updated = [];
+  const matches = [];
   for (const device of found) {
     const byId = device.id ? devices.find((d) => (0, import_discovery.normalizeDeviceId)(d.deviceId) === device.id) : void 0;
     const byAddress = devices.find((d) => d.host === device.host && d.port === device.port);
     if (byId) {
-      if (byId.host !== device.host || byId.port !== device.port) {
+      const changed = byId.host !== device.host || byId.port !== device.port;
+      if (changed) {
         byId.host = device.host;
         byId.port = device.port;
-        updated.push(byId.name || device.name);
       }
+      matches.push({ name: byId.name || device.name, device, status: changed ? "updated" : "known" });
     } else if (byAddress) {
-      if (device.id && !(0, import_discovery.normalizeDeviceId)(byAddress.deviceId)) {
+      const changed = !!device.id && !(0, import_discovery.normalizeDeviceId)(byAddress.deviceId);
+      if (changed) {
         byAddress.deviceId = device.id;
-        updated.push(byAddress.name || device.name);
       }
+      matches.push({ name: byAddress.name || device.name, device, status: changed ? "updated" : "known" });
     } else {
       const name = suggestDeviceName(
         device,
         devices.map((d) => d.name)
       );
-      devices.push({ enabled: true, name, host: device.host, port: device.port, deviceId: device.id });
-      added.push(name);
+      devices.push({
+        enabled: true,
+        name,
+        host: device.host,
+        port: device.port,
+        deviceId: device.id,
+        userName: "",
+        userPassword: ""
+      });
+      matches.push({ name, device, status: "added" });
     }
   }
-  return { devices, added, updated };
+  return {
+    devices,
+    added: matches.filter((m) => m.status === "added").map((m) => m.name),
+    updated: matches.filter((m) => m.status === "updated").map((m) => m.name),
+    matches
+  };
 }
 function resolveTargetDevices(selector, devices) {
   let names;
@@ -171,7 +217,10 @@ function appMatchesDevice(app, deviceName) {
   RESERVED_DEVICE_NAMES,
   appMatchesDevice,
   checkDeviceName,
+  describeDiscoveredDevice,
+  labelDiscoveredDevice,
   mergeDiscoveredDevices,
+  resolveDeviceAuth,
   resolveTargetDevices,
   suggestDeviceName,
   validateDevices

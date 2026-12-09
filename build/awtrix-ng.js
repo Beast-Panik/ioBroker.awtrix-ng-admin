@@ -75,7 +75,8 @@ class AwtrixNg extends utils.Adapter {
     await this.createExpertInputObjects();
     await this.subscribeStatesAsync("*");
     for (const definition of devices) {
-      this.devices.set(definition.name, new import_device.AwtrixDevice(this, definition));
+      const userPassword = definition.userPassword ? this.decrypt(definition.userPassword) : "";
+      this.devices.set(definition.name, new import_device.AwtrixDevice(this, { ...definition, userPassword }));
     }
     await Promise.all(
       [...this.devices.values()].map(
@@ -258,8 +259,13 @@ class AwtrixNg extends utils.Adapter {
     this.configLock = run.catch(() => void 0);
     return run;
   }
-  getAuth() {
-    return this.config.userName ? { username: this.config.userName, password: this.config.userPassword } : void 0;
+  /**
+   * Credentials of a device (its own ones or the ones of the tab Options); without device: tab Options
+   *
+   * @param device - device with optional own credentials (decrypted password)
+   */
+  getAuth(device) {
+    return (0, import_device_config.resolveDeviceAuth)(device != null ? device : { userName: "", userPassword: "" }, this.config);
   }
   onMessage(obj) {
     this.log.debug(`[onMessage] received command "${obj.command}" with message: ${JSON.stringify(obj.message)}`);
@@ -454,14 +460,15 @@ class AwtrixNg extends utils.Adapter {
       return { result: "noDevicesFound" };
     }
     const rows = Array.isArray(options.devices) ? options.devices : this.config.devices;
-    const { devices, added, updated } = (0, import_device_config.mergeDiscoveredDevices)(rows, found);
-    if (added.length === 0 && updated.length === 0) {
-      return { result: "noNewDevices" };
+    const { devices, matches } = (0, import_device_config.mergeDiscoveredDevices)(rows, found);
+    const labels = (status) => matches.filter((m) => m.status === status).map((m) => (0, import_device_config.labelDiscoveredDevice)(m.name, m.device)).join(", ") || "-";
+    if (!matches.some((m) => m.status !== "known")) {
+      return { result: "noNewDevices", args: [labels("known")] };
     }
     return {
       native: { devices },
       result: "devicesAdded",
-      args: [added.join(", ") || "-", updated.join(", ") || "-"]
+      args: [labels("added"), labels("updated")]
     };
   }
   /**
