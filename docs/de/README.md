@@ -74,7 +74,7 @@ Der Knopf **Uhren im Netzwerk suchen** sucht Awtrix-NG-Geräte im lokalen Netzwe
 Jedes gefundene Gerät wird mit `GET /api/v1/device` geprüft. Die Suche trennt dann:
 
 - **Neue Uhren** (weder Geräte-ID noch Adresse stehen unter **Gespeicherte Uhren**) erscheinen in der Liste **Gefundene Uhren** - mit einem Namen aus ihrem Hostnamen (z.B. `awtrixng-77b961`), Modell, Firmware, Adresse und einem Knopf zum Webinterface. Gibst du der Uhr in ihrer Weboberfläche einen eigenen Hostnamen (z.B. `kueche`), wird dieser vorgeschlagen. Hake die gewünschten Uhren an (alle sind vorausgewählt), ändere bei Bedarf den Namen und klicke auf **Ausgewählte Uhren übernehmen**: Sie wandern in die Tabelle **Gespeicherte Uhren**. Die Liste der gefundenen Uhren selbst wird nicht gespeichert.
-- **Gespeicherte Uhren** bleiben in ihrer Tabelle: Die Suche trägt nur eine geänderte Adresse oder eine fehlende Geräte-ID ein. Modell, Firmware und Status zeigt die Tabelle live von der Uhr.
+- **Gespeicherte Uhren** bleiben in ihrer Tabelle: Die Suche trägt nur eine geänderte Adresse oder eine fehlende Geräte-ID ein. Modell, Firmware und Status zeigt die Tabelle live von der Uhr - auch bei einer gerade übernommenen Uhr: Die Werte erscheinen, sobald die Instanz sie nach dem Speichern erreicht hat, ohne die Seite neu zu laden.
 
 Die Meldung nennt die Uhren mit Modell und Firmware, z.B. `kueche (TC002, 1.3.0)`. Anschließend die Konfiguration speichern.
 

@@ -74,7 +74,7 @@ The button **Search devices in the network** searches Awtrix NG devices in the l
 Each device found is checked with `GET /api/v1/device`. Then the search separates:
 
 - **New devices** (neither device ID nor address are under **Saved devices**) are listed under **Found devices** - with a name from their hostname (e.g. `awtrixng-77b961`), model, firmware, address and a button to the web interface. If you give the device its own hostname in its web interface (e.g. `kitchen`), this one is suggested. Check the devices you want (all are preselected), change the name if you like and click **Adopt selected devices**: they move to the table **Saved devices**. The list of found devices itself is not saved.
-- **Saved devices** stay in their table: the search just fills in a changed address or a missing device ID. The table shows model, firmware and status live from the device.
+- **Saved devices** stay in their table: the search just fills in a changed address or a missing device ID. The table shows model, firmware and status live from the device - for a device just adopted too: the values appear as soon as the instance has reached it after saving, without reloading the page.
 
 The message names the devices with model and firmware, e.g. `kitchen (TC002, 1.3.0)`. Save the configuration afterwards.
 

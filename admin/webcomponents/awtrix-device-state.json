@@ -1,0 +1,51 @@
+{
+    "$schema": "https://raw.githubusercontent.com/ioBroker/web-components/main/schemas/manifest.json",
+    "manifestVersion": 1,
+    "tag": "awtrix-device-state",
+    "name": {
+        "en": "Awtrix device state",
+        "de": "Awtrix-Uhrenstatus",
+        "ru": "Состояние часов Awtrix",
+        "pt": "Estado do relógio Awtrix",
+        "nl": "Status van de Awtrix-klok",
+        "fr": "État de l'horloge Awtrix",
+        "it": "Stato dell'orologio Awtrix",
+        "es": "Estado del reloj Awtrix",
+        "pl": "Stan zegara Awtrix",
+        "uk": "Стан годинника Awtrix",
+        "zh-cn": "Awtrix 时钟状态"
+    },
+    "description": {
+        "en": "Status, model or firmware of a device of awtrix-ng-admin, live - also for devices that were just added",
+        "de": "Status, Modell oder Firmware einer Uhr von awtrix-ng-admin, live - auch für gerade hinzugefügte Uhren",
+        "ru": "Статус, модель или прошивка часов awtrix-ng-admin в реальном времени - также для только что добавленных часов",
+        "pt": "Estado, modelo ou firmware de um relógio do awtrix-ng-admin, em tempo real - também para relógios acabados de adicionar",
+        "nl": "Status, model of firmware van een klok van awtrix-ng-admin, live - ook voor net toegevoegde klokken",
+        "fr": "État, modèle ou firmware d'une horloge d'awtrix-ng-admin, en direct - aussi pour les horloges tout juste ajoutées",
+        "it": "Stato, modello o firmware di un orologio di awtrix-ng-admin, in tempo reale - anche per orologi appena aggiunti",
+        "es": "Estado, modelo o firmware de un reloj de awtrix-ng-admin, en vivo - también para relojes recién añadidos",
+        "pl": "Stan, model lub oprogramowanie zegara awtrix-ng-admin na żywo - także dla właśnie dodanych zegarów",
+        "uk": "Стан, модель або прошивка годинника awtrix-ng-admin наживо - також для щойно доданих годинників",
+        "zh-cn": "awtrix-ng-admin 时钟的状态、型号或固件，实时显示 - 包括刚添加的时钟"
+    },
+    "module": "awtrix-device-state.js",
+    "size": { "width": 90, "height": 24 },
+    "editsValue": false,
+    "settings": {
+        "type": "panel",
+        "items": {
+            "instance": { "type": "text", "label": { "en": "Instance", "de": "Instanz" }, "default": "awtrix-ng-admin.0" },
+            "device": { "type": "text", "label": { "en": "Name of the device", "de": "Name der Uhr" } },
+            "field": {
+                "type": "select",
+                "label": { "en": "Value", "de": "Wert" },
+                "options": [
+                    { "value": "connection", "label": { "en": "Status", "de": "Status" } },
+                    { "value": "model", "label": { "en": "Model", "de": "Modell" } },
+                    { "value": "version", "label": { "en": "Firmware", "de": "Firmware" } }
+                ],
+                "default": "connection"
+            }
+        }
+    }
+}

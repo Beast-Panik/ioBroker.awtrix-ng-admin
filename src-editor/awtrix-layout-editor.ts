@@ -6,6 +6,7 @@
  */
 import { html, nothing, render, svg, type SVGTemplateResult, type TemplateResult } from 'lit/html.js';
 import { IobWebComponent, defineWebComponent } from '@iobroker/web-components/element';
+import { adapterInstance } from './instance';
 import type {
     Align,
     AppLayout,
@@ -264,12 +265,7 @@ class AwtrixLayoutEditor extends IobWebComponent<EditorSettings, AppLayout | nul
      * resolve `${_instance}` in json-config)
      */
     get #instance(): string {
-        const setting = String(this.settings.instance ?? '');
-        if (/^awtrix-ng-admin\.\d+$/.test(setting)) {
-            return setting;
-        }
-        const match = /system\.adapter\.(awtrix-ng-admin\.\d+)/.exec(globalThis.location?.href ?? '');
-        return match ? match[1] : 'awtrix-ng-admin.0';
+        return adapterInstance(this.settings.instance);
     }
 
     async #send<T>(command: string, data: unknown, timeoutMs = 6000): Promise<T> {
