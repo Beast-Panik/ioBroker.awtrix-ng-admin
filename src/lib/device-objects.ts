@@ -1147,6 +1147,31 @@ export const DEVICE_OBJECTS: DeviceObjectTemplate[] = [
         native: {},
     },
     {
+        _id: 'meta.model',
+        type: 'state',
+        common: {
+            name: {
+                en: 'Model',
+                de: 'Modell',
+                ru: 'Модель',
+                pt: 'Modelo',
+                nl: 'Model',
+                fr: 'Modèle',
+                it: 'Modello',
+                es: 'Modelo',
+                pl: 'Model',
+                uk: 'Модель',
+                'zh-cn': '型号',
+            },
+            desc: 'Model as shown in the instance configuration, e.g. TC002 (TC001 and other ESP32 devices: ESP32)',
+            type: 'string',
+            role: 'text',
+            read: true,
+            write: false,
+        },
+        native: {},
+    },
+    {
         _id: 'meta.soc',
         type: 'state',
         common: {

@@ -376,8 +376,11 @@ export class AwtrixNg extends utils.Adapter {
                 return;
             }
 
-            // each device handles the write like a write to its own state (ack false)
-            const targets = [...this.devices.values()].filter(device => device.definition.enabled);
+            // each device handles the write like a write to its own state (ack false) - devices which have
+            // never been reached have no folder yet (they get the settings of the device itself)
+            const targets = [...this.devices.values()].filter(
+                device => device.definition.enabled && device.hasObjects(),
+            );
             this.log.debug(
                 `[${ALL_FOLDER}.${id}] ${JSON.stringify(state.val)} -> ${targets.map(d => d.name).join(', ')}`,
             );

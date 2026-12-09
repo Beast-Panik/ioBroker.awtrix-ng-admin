@@ -27,9 +27,11 @@ Independent further development of [ioBroker.awtrix-ng](https://github.com/klein
 
 * (@Beast-Panik) New folder `all`: writes there go to all enabled devices - a mirror of the writable states of a device (except the firmware) and `all.notification.text` / `all.notification.json` for a notification on all devices; `all` is reserved as device name
 * (@Beast-Panik) Each device can have its own username and password (columns of the device table, the password is stored encrypted); empty = credentials of the tab Options
-* (@Beast-Panik) The device table shows model and firmware of each device (columns filled in by the search); the message of the search names them too, e.g. "kitchen (TC002, 1.3.0)"
+* (@Beast-Panik) The table "Saved devices" shows status (online / offline), model and firmware of each device live from the device (new state `<device>.meta.model`, e.g. TC002); the search shows model and firmware of found devices and names them in its message, e.g. "kitchen (TC002, 1.3.0)"
 * (@Beast-Panik) Tab "Devices": the search ("Search devices in the network") lists new devices separately under "Found devices" (not saved) - checked ones are moved to the table "Saved devices" with "Adopt selected devices"; saved devices just get their current address, model and firmware. Messages `findDevices` and `adoptDevices` replace `addDiscoveredDevices`
 * (@Beast-Panik) Each device has a button to open its web interface
+* (@Beast-Panik) The tables of the tab "Devices" fit into the design of the admin (no grey background)
+* (@Beast-Panik) The folder of a device is created when the device was reached for the first time - devices which have never answered do not appear in the object tree anymore (such folders of older versions are deleted on start); `all.*` goes to enabled devices with a folder
 
 ### 0.1.0 (2026-12-09)
 
