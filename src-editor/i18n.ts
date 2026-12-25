@@ -137,7 +137,6 @@ const TEXTS: Record<string, string> = {
         'Like the value|Wie der Wert|Как значение|Como o valor|Zoals de waarde|Comme la valeur|Come il valore|Como el valor|Jak wartość|Як значення|与值相同',
     ownColor:
         'Own color|Eigene Farbe|Свой цвет|Cor própria|Eigen kleur|Couleur propre|Colore proprio|Color propio|Własny kolor|Власний колір|自定义颜色',
-    more: 'More|Mehr|Ещё|Mais|Meer|Plus|Altro|Más|Więcej|Більше|更多',
     tryOut: 'Try out: %s|Ausprobieren: %s|Проба: %s|Experimentar: %s|Uitproberen: %s|Essayer : %s|Prova: %s|Probar: %s|Wypróbuj: %s|Спробувати: %s|试用：%s',
     devices:
         'On which clocks?|Auf welchen Uhren?|На каких часах?|Em que relógios?|Op welke klokken?|Sur quelles horloges ?|Su quali orologi?|¿En qué relojes?|Na których zegarach?|На яких годинниках?|在哪些时钟上？',

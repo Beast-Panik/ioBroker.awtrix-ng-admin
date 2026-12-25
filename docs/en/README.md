@@ -279,8 +279,8 @@ A click on a tile opens the app. Changes are transferred to the devices when you
 - **Display as:** text, icon and text, icon only, bar or chart. Icons are the names of the icons stored on the device. Charts need a history adapter (e.g. history, sql) which records the state, and are read again in the configured interval (tab Options, default 300 seconds).
 - **Scrolling:** automatically (if the text is too long), always or never, and the speed. A scrolling text always runs through completely before the next content or app is shown.
 - **Color**, also depending on the value (below / above a limit). "Try out" shows the effect in the preview.
-- Time, date and weekday have their own settings under **Format and colors**, see [Design time, date and weekday](#design-time-date-and-weekday).
-- Under **More:** size of the text, text before and after, decimals, unit.
+- Under **Format and colors:** color, size of the text, text before and after, decimals, unit.
+- Time, date and weekday have further settings there, see [Design time, date and weekday](#design-time-date-and-weekday).
 - **Text before and after** can have their own color and be smaller than the value, at its bottom or top. The color stays the same, even if that of the value depends on a limit. Small is only possible if there is room for a larger value next to it: the area needs a height of at least 8 pixels, and the size of the text must not be "Small". Otherwise and in scrolling texts all parts have the same size, the colors stay. The unit belongs to the value; to give it another look, switch it off and write it into "Text after".
 
 The size "As large as possible" shows short texts in areas with a height of 10 pixels or more in double size. "Medium" needs a height of 8 pixels, "Large" 10. If a size does not fit, the adapter uses the next smaller one.

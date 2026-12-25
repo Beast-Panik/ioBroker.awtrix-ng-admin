@@ -1797,9 +1797,24 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
             ${(value || c.source === 'input') && c.kind !== 'chart' && c.kind !== 'icon'
                 ? this.#thresholdFields(c, patch)
                 : nothing}
-            ${isClockSource(c.source) && c.kind !== 'icon' ? this.#clockFields(c, patch) : nothing}
-            ${withText && c.source !== 'text' ? this.#textFields(c, patch, value) : nothing}
-            ${withText && c.source === 'text' ? this.#sizeField(c, patch) : nothing}
+            ${withText || drawn
+                ? html`<details open>
+                      <summary>${this.#t('format')}</summary>
+                      ${withText
+                          ? html`<label class="check"
+                                >${this.#color(
+                                    `${this.#t('format')}: ${this.#t('color')}`,
+                                    c.color ?? '#FFFFFF',
+                                    (color, done) => patch({ color }, done),
+                                )}
+                                ${this.#t('color')}</label
+                            >`
+                          : nothing}
+                      ${isClockSource(c.source) ? this.#clockFields(c, patch) : nothing}
+                      ${withText ? this.#sizeField(c, patch) : nothing}
+                      ${withText && c.source !== 'text' ? this.#textFields(c, patch, value) : nothing}
+                  </details>`
+                : nothing}
             ${value && c.kind !== 'chart' && state?.numeric ? this.#tryOut(c.oid!, state) : nothing}
         </div>`;
     }
@@ -1925,10 +1940,7 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
         } else {
             parts.push(check('shortName', 'shortName'));
         }
-        return html`<details open>
-            <summary>${this.#t('format')}</summary>
-            <div class="pair clockFields">${parts}</div>
-        </details>`;
+        return html`<div class="pair clockFields">${parts}</div>`;
     }
 
     #textFields(
@@ -1982,10 +1994,7 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
                     : nothing}
             </div>`;
         };
-        return html`<details>
-            <summary>${this.#t('more')}</summary>
-            ${this.#sizeField(c, patch)}
-            <div class="pair">${text('before')} ${text('after')}</div>
+        return html`<div class="pair">${text('before')} ${text('after')}</div>
             ${value
                 ? html`<div class="pair">
                       <label
@@ -2010,8 +2019,7 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
                           />${this.#t('unit')}</label
                       >
                   </div>`
-                : nothing}
-        </details>`;
+                : nothing}`;
     }
 
     #thresholdFields(c: AreaContent, patch: (change: Partial<AreaContent>, done?: boolean) => void): TemplateResult {
