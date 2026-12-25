@@ -292,7 +292,7 @@ The size "As large as possible" shows short texts in areas with a height of 10 p
 
 | Content | Display as | Settings |
 |---------|------------|----------|
-| Time | text | seconds, blinking colon, hour with one or two digits, 12-hour clock with or without AM / PM, own colors for colon and seconds |
+| Time | text | seconds (same size or small, at the bottom or top), blinking colon, hour with one or two digits, 12-hour clock with or without AM / PM, own colors for colon and seconds |
 | Time | bar of the seconds | fills up every minute; color and rest of the bar |
 | Time | binary clock | with or without seconds; colors of hours, minutes and seconds |
 | Date | text | order, separator, year (none, 26, 2026), name of the month, weekday in front |
@@ -302,6 +302,8 @@ The size "As large as possible" shows short texts in areas with a height of 10 p
 | Weekday | days of the week | seven lines, today highlighted; week starts on Monday or Sunday, three colors |
 
 A time with seconds or a blinking colon never scrolls. If it does not fit into its area, it is cut off and the editor points it out. `16:08:34` fits across the whole width of the TC002 in double size.
+
+Small seconds are shown right next to the minutes, without a colon. For this the other digits have to be larger: the area needs a height of at least 8 pixels and enough width, and the size of the text must not be "Small". Otherwise the time is shown as usual, e.g. on devices with 32x8 pixels.
 
 Apps on the device have no running time. So the adapter transfers an app with seconds, a bar of the seconds or a blinking colon every second, all other clocks once a minute. With a poor WiFi connection a second may be missing or appear late. "Show on clock" is a still picture, the seconds do not run there.
 

@@ -292,7 +292,7 @@ Die Schriftgröße „So groß wie möglich“ zeigt kurze Texte in Bereichen ab
 
 | Inhalt | Darstellung | Einstellungen |
 |--------|-------------|---------------|
-| Uhrzeit | Text | Sekunden, blinkender Doppelpunkt, Stunde ein- oder zweistellig, 12-Stunden-Uhr mit oder ohne AM / PM, eigene Farben für Doppelpunkt und Sekunden |
+| Uhrzeit | Text | Sekunden (gleich groß oder klein, unten oder oben), blinkender Doppelpunkt, Stunde ein- oder zweistellig, 12-Stunden-Uhr mit oder ohne AM / PM, eigene Farben für Doppelpunkt und Sekunden |
 | Uhrzeit | Sekundenbalken | füllt sich jede Minute; Farbe und Rest des Balkens |
 | Uhrzeit | Binäruhr | mit oder ohne Sekunden; Farben für Stunden, Minuten und Sekunden |
 | Datum | Text | Reihenfolge, Trennzeichen, Jahr (keins, 26, 2026), Monat als Name, Wochentag davor |
@@ -302,6 +302,8 @@ Die Schriftgröße „So groß wie möglich“ zeigt kurze Texte in Bereichen ab
 | Wochentag | Wochentagsleiste | sieben Striche, heute hervorgehoben; Woche ab Montag oder Sonntag, drei Farben |
 
 Eine Uhrzeit mit Sekunden oder blinkendem Doppelpunkt läuft nie als Laufschrift. Passt sie nicht in den Bereich, wird sie abgeschnitten, und der Editor weist darauf hin. `16:08:34` passt auf der TC002 über die ganze Breite in doppelter Größe.
+
+Kleine Sekunden stehen ohne Doppelpunkt direkt neben den Minuten. Dafür müssen die übrigen Ziffern größer sein: Der Bereich braucht mindestens 8 Pixel Höhe und genug Breite, und die Schriftgröße darf nicht „Klein“ sein. Sonst erscheint die Uhrzeit wie gewohnt, etwa auf Uhren mit 32x8 Pixeln.
 
 Das Gerät kennt in Apps keine laufende Uhrzeit. Deshalb überträgt der Adapter eine App mit Sekunden, Sekundenbalken oder blinkendem Doppelpunkt jede Sekunde, alle anderen Uhren einmal pro Minute. Bei schlechtem WLAN kann eine Sekunde ausfallen oder verspätet erscheinen. „Auf Uhr zeigen“ ist ein Standbild, dort laufen die Sekunden nicht weiter.
 

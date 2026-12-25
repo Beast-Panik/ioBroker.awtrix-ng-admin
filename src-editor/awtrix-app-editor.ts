@@ -1881,6 +1881,15 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
             const main = c.color ?? '#FFFFFF';
             parts.push(
                 check('seconds', 'withSeconds'),
+                ...(c.seconds
+                    ? [
+                          choice('secondsSize', 'secondsSize', 'same', [
+                              ['same', this.#t('ss_same')],
+                              ['bottom', this.#t('ss_bottom')],
+                              ['top', this.#t('ss_top')],
+                          ]),
+                      ]
+                    : []),
                 check('blink', 'blink'),
                 check('leadingZero', 'leadingZero', true),
                 check('hour12', 'hour12'),

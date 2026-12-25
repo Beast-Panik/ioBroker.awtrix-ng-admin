@@ -180,6 +180,13 @@ const TEXTS: Record<string, string> = {
     k_week: 'Days of the week|Wochentagsleiste|Дни недели|Dias da semana|Weekdagen|Jours de la semaine|Giorni della settimana|Días de la semana|Dni tygodnia|Дні тижня|星期条',
     format: 'Format and colors|Format und Farben|Формат и цвета|Formato e cores|Formaat en kleuren|Format et couleurs|Formato e colori|Formato y colores|Format i kolory|Формат і кольори|格式和颜色',
     withSeconds: 'Seconds|Sekunden|Секунды|Segundos|Seconden|Secondes|Secondi|Segundos|Sekundy|Секунди|秒',
+    secondsSize:
+        'Size of the seconds|Größe der Sekunden|Размер секунд|Tamanho dos segundos|Grootte van de seconden|Taille des secondes|Dimensione dei secondi|Tamaño de los segundos|Rozmiar sekund|Розмір секунд|秒的大小',
+    ss_same:
+        'Like the other digits|Wie die übrigen Ziffern|Как остальные цифры|Como os outros dígitos|Zoals de andere cijfers|Comme les autres chiffres|Come le altre cifre|Como las demás cifras|Jak pozostałe cyfry|Як інші цифри|与其他数字相同',
+    ss_bottom:
+        'Small, at the bottom|Klein, unten|Маленькие, внизу|Pequenos, em baixo|Klein, onderaan|Petites, en bas|Piccoli, in basso|Pequeños, abajo|Małe, na dole|Малі, внизу|小，靠下',
+    ss_top: 'Small, at the top|Klein, oben|Маленькие, вверху|Pequenos, em cima|Klein, bovenaan|Petites, en haut|Piccoli, in alto|Pequeños, arriba|Małe, u góry|Малі, вгорі|小，靠上',
     blink: 'Colon blinks|Doppelpunkt blinkt|Двоеточие мигает|Dois pontos a piscar|Dubbele punt knippert|Deux-points clignotant|Due punti lampeggianti|Dos puntos parpadean|Dwukropek miga|Двокрапка блимає|冒号闪烁',
     leadingZero:
         'Hour with two digits|Stunde zweistellig|Час двумя цифрами|Hora com dois dígitos|Uur met twee cijfers|Heure à deux chiffres|Ora a due cifre|Hora con dos cifras|Godzina dwucyfrowa|Година двома цифрами|小时显示两位数',

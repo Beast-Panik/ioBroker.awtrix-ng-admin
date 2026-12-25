@@ -127,6 +127,46 @@ describe('layout/clock', () => {
         assert.equal(height('medium'), 7);
     });
 
+    it('shows small seconds at the bottom or top of the other digits', () => {
+        const lines = (c: Partial<AreaContent>, box: Box = [0, 0, 52, 10], size = '52x16'): string[] => {
+            const page = pageOf(areaWith({ source: 'time', seconds: true, ...c }, box, size), now, size);
+            assert.deepEqual(page.warnings, []);
+            const [width, height] = size.split('x').map(Number);
+            return draw(page, width, height);
+        };
+        // columns of the seconds: the last 7 used ones
+        const rows = (all: string[]): number[] => {
+            const end = Math.max(...all.map(line => line.lastIndexOf('#'))) + 1;
+            return all.flatMap((line, y) => (line.slice(end - 7, end).includes('#') ? [y] : []));
+        };
+        assert.deepEqual(rows(lines({ secondsSize: 'bottom' })), [5, 6, 7, 8, 9]);
+        assert.deepEqual(rows(lines({ secondsSize: 'top' })), [0, 1, 2, 3, 4]);
+        assert.equal(rows(lines({ secondsSize: 'same' })).length, 10);
+        assert.equal(rows(lines({ secondsSize: 'bottom' }, [0, 0, 52, 8])).length, 5);
+        // no room for larger digits: as usual
+        const box: Box = [0, 0, 32, 8];
+        assert.deepEqual(lines({ secondsSize: 'bottom' }, box, '32x8'), lines({}, box, '32x8'));
+    });
+
+    it('keeps the size of the digits with small seconds when the hour gets a second digit', () => {
+        for (let width = 20; width <= 52; width++) {
+            const used = [9, 10].map(hour => {
+                const c: Partial<AreaContent> = {
+                    source: 'time',
+                    seconds: true,
+                    secondsSize: 'bottom',
+                    leadingZero: false,
+                };
+                const time = new Date(2026, 11, 25, hour, 48, 20);
+                const lines = draw(pageOf(areaWith(c, [0, 0, width, 10]), time), 52, 16);
+                return lines.filter(line => line.includes('#')).length;
+            });
+            if (width >= 34) {
+                assert.equal(used[0], used[1], `width ${width}`);
+            }
+        }
+    });
+
     it('draws all kinds inside their area', () => {
         const kinds: ClockKind[] = ['sheet', 'month', 'week', 'binary', 'seconds'];
         const clock = { now, lang: 'de' };

@@ -22,6 +22,8 @@ export const CLOCK_KINDS: Readonly<Record<ClockSource, readonly ClockKind[]>> = 
 export interface ClockOptions {
     /** time: with seconds */
     seconds?: boolean;
+    /** time: seconds like the other digits, or small at their bottom or top (without a colon) */
+    secondsSize?: 'same' | 'bottom' | 'top';
     hour12?: boolean;
     /** time: AM / PM after the time (hour12 only) */
     ampm?: boolean;
@@ -81,6 +83,7 @@ export function normalizeClockOptions(raw: Record<string, unknown>): ClockOption
         result.leadingZero = false;
     }
     const allowed: Record<string, readonly string[]> = {
+        secondsSize: ['same', 'bottom', 'top'],
         dateOrder: ['dmy', 'mdy', 'ymd'],
         dateSeparator: ['dot', 'slash', 'dash'],
         dateYear: ['none', 'two', 'four'],
@@ -108,6 +111,8 @@ function shortName(now: Date, lang: string, options: Intl.DateTimeFormatOptions)
 export interface TextPart {
     text: string;
     color?: string | null;
+    /** in the font "small", at the bottom or top of the other parts */
+    small?: 'bottom' | 'top';
 }
 
 /**
@@ -116,8 +121,9 @@ export interface TextPart {
  *
  * @param now - time to show
  * @param options - settings
+ * @param smallSeconds - the seconds are drawn small, see secondsSize
  */
-export function timeParts(now: Date, options: ClockOptions = {}): TextPart[] {
+export function timeParts(now: Date, options: ClockOptions = {}, smallSeconds = false): TextPart[] {
     const hour = options.hour12 ? now.getHours() % 12 || 12 : now.getHours();
     const colon: TextPart = { text: ':', color: options.blink && now.getSeconds() % 2 ? null : options.color2 };
     const parts: TextPart[] = [
@@ -126,7 +132,12 @@ export function timeParts(now: Date, options: ClockOptions = {}): TextPart[] {
         { text: two(now.getMinutes()) },
     ];
     if (options.seconds) {
-        parts.push(colon, { text: two(now.getSeconds()), color: options.color3 });
+        const seconds: TextPart = { text: two(now.getSeconds()), color: options.color3 };
+        if (smallSeconds) {
+            parts.push({ ...seconds, small: options.secondsSize === 'top' ? 'top' : 'bottom' });
+        } else {
+            parts.push(colon, seconds);
+        }
     }
     if (options.hour12 && options.ampm) {
         parts.push({ text: now.getHours() < 12 ? ' AM' : ' PM' });
@@ -201,6 +212,36 @@ export function drawnWidth(text: string, font = 'small', scale = 1, tight = fals
     return Math.max(sum - (tight ? 1 : scale), 0);
 }
 
+/** Font of a part */
+interface PartStyle {
+    font: string;
+    scale: number;
+    tight: boolean;
+}
+
+function styleOf(part: TextPart, main: PartStyle): PartStyle {
+    return part.small ? { font: 'small', scale: 1, tight: false } : main;
+}
+
+/**
+ * Width of drawn parts without the space after the last character
+ *
+ * @param parts - parts of the text
+ * @param main - font of all parts which are not small
+ */
+export function partsWidth(parts: readonly TextPart[], main: PartStyle): number {
+    let x = 0;
+    let end = 0;
+    for (const part of parts) {
+        const { font, scale, tight } = styleOf(part, main);
+        for (const char of part.text) {
+            end = x + advance(char, font, scale, false) - scale;
+            x += advance(char, font, scale, tight);
+        }
+    }
+    return Math.max(end, 0);
+}
+
 /**
  * All characters of a text can be drawn
  *
@@ -238,11 +279,14 @@ export function partCommands(
     parts: readonly TextPart[],
     options: { x: number; top: number; color: string; font?: string; scale?: number; tight?: boolean },
 ): DrawCommand[] {
-    const { font = 'small', scale = 1, tight = false } = options;
-    const { above } = fontMetrics(font);
+    const main = { font: options.font ?? 'small', scale: options.scale ?? 1, tight: !!options.tight };
+    const height = fontMetrics(main.font).capHeight * main.scale;
     const commands: DrawCommand[] = [];
     let { x } = options;
     for (const part of parts) {
+        const { font, scale, tight } = styleOf(part, main);
+        const { above, capHeight } = fontMetrics(font);
+        const top = options.top + (part.small === 'bottom' ? height - capHeight : 0);
         for (const char of part.text) {
             const rows = part.color === null ? [] : (glyphRows(font, char) ?? []);
             rows.forEach((bits, row) => {
@@ -255,7 +299,7 @@ export function partCommands(
                         // row 0 of a glyph is the row above the y of the text
                         const command = rect(
                             x + column * scale,
-                            options.top + (row + above - 1) * scale,
+                            top + (row + above - 1) * scale,
                             length * scale,
                             scale,
                             part.color ?? options.color,
