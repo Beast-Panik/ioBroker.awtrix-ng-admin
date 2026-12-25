@@ -1931,15 +1931,57 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
         </details>`;
     }
 
-    #textFields(c: AreaContent, patch: (change: Partial<AreaContent>) => void, value: boolean): TemplateResult {
-        const text = (key: 'before' | 'after'): TemplateResult =>
-            html`<label
-                ><span class="label">${this.#t(key)}</span
-                ><input
-                    type="text"
-                    .value=${c[key] ?? ''}
-                    @change=${(e: Event) => patch({ [key]: (e.target as HTMLInputElement).value })}
-            /></label>`;
+    #textFields(
+        c: AreaContent,
+        patch: (change: Partial<AreaContent>, done?: boolean) => void,
+        value: boolean,
+    ): TemplateResult {
+        const text = (key: 'before' | 'after'): TemplateResult => {
+            const name = this.#t(key);
+            const color = c[`${key}Color`];
+            return html`<div>
+                <label
+                    ><span class="label">${name}</span
+                    ><input
+                        type="text"
+                        .value=${c[key] ?? ''}
+                        @change=${(e: Event) => patch({ [key]: (e.target as HTMLInputElement).value })}
+                /></label>
+                ${c[key]
+                    ? html`<label style="display: block; margin-top: 6px"
+                              ><span class="label">${this.#t('partSize')}</span>${this.#select(
+                                  `${name}: ${this.#t('partSize')}`,
+                                  c[`${key}Size`] ?? 'same',
+                                  [
+                                      ['same', this.#t('ps_same')],
+                                      ['bottom', this.#t('ss_bottom')],
+                                      ['top', this.#t('ss_top')],
+                                  ],
+                                  size => patch({ [`${key}Size`]: size === 'same' ? undefined : size }),
+                              )}</label
+                          >
+                          <div class="check">
+                              <label class="check"
+                                  ><input
+                                      type="checkbox"
+                                      .checked=${!!color}
+                                      @change=${(e: Event) =>
+                                          patch({
+                                              [`${key}Color`]: (e.target as HTMLInputElement).checked
+                                                  ? '#808080'
+                                                  : undefined,
+                                          })}
+                                  />${this.#t('ownColor')}</label
+                              >
+                              ${color
+                                  ? this.#color(`${name}: ${this.#t('color')}`, color, (value, done) =>
+                                        patch({ [`${key}Color`]: value }, done),
+                                    )
+                                  : nothing}
+                          </div>`
+                    : nothing}
+            </div>`;
+        };
         return html`<details>
             <summary>${this.#t('more')}</summary>
             ${this.#sizeField(c, patch)}

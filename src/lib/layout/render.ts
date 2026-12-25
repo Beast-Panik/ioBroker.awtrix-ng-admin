@@ -7,7 +7,7 @@
 import type { AppPayload, ClassicAppPayload, DrawCommand, NativeLayout, NativeRegion } from 'awtrix-ng-api';
 import type { Align, AppLayout, Box, LayoutVariant, TextCase } from './model';
 import { parseSizeKey, sizeKey } from './model';
-import type { ResolvedElement } from './resolve';
+import type { ResolvedElement, TextPiece } from './resolve';
 import { textWidth, fontMetrics } from './fonts';
 import { glyphRows } from './glyphs';
 
@@ -124,6 +124,21 @@ export function doubledTextCommands(box: Box, text: string, color: string, align
 /** Maximum length of a text (the device allows 8192 bytes for all texts of a layout) */
 const MAX_TEXT_LENGTH = 400;
 
+/**
+ * Shortens the pieces of a text
+ *
+ * @param pieces - pieces of the text
+ * @param length - number of characters to keep
+ */
+export function cutPieces(pieces: readonly TextPiece[], length: number): TextPiece[] {
+    let left = length;
+    return pieces.flatMap(piece => {
+        const text = piece.text.slice(0, left);
+        left -= text.length;
+        return text ? [{ ...piece, text }] : [];
+    });
+}
+
 function applyCase(text: string, textCase: TextCase | undefined, uppercase: boolean): string {
     const upper = textCase === 'upper' || ((textCase ?? 'inherit') === 'inherit' && uppercase);
     return upper ? text.toUpperCase() : text;
@@ -206,7 +221,7 @@ export function renderRegions(picked: PickedVariant, resolved: ResolvedElement[]
                 const region: Record<string, unknown> = {
                     id: e.id,
                     box,
-                    text,
+                    text: r.pieces ? cutPieces(r.pieces, MAX_TEXT_LENGTH) : text,
                     color: r.color,
                     align: e.align ?? 'start',
                     valign: e.valign ?? 'center',
@@ -450,7 +465,9 @@ export function renderClassic(picked: PickedVariant, resolved: ResolvedElement[]
         switch (e.type) {
             case 'text': {
                 if (r === mainText) {
-                    payload.text = (r.text ?? '').slice(0, MAX_TEXT_LENGTH);
+                    payload.text = r.pieces
+                        ? cutPieces(r.pieces, MAX_TEXT_LENGTH)
+                        : (r.text ?? '').slice(0, MAX_TEXT_LENGTH);
                     payload.textColor = r.color;
                     payload.textCase = e.textCase ?? 'inherit';
                     break;

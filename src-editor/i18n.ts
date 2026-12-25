@@ -132,6 +132,11 @@ const TEXTS: Record<string, string> = {
     below: 'Below|Unter|Ниже|Abaixo de|Onder|En dessous de|Sotto|Por debajo de|Poniżej|Нижче|低于',
     above: 'Above|Über|Выше|Acima de|Boven|Au-dessus de|Sopra|Por encima de|Powyżej|Вище|高于',
     range: 'Bar from / to|Balken von / bis|Полоса от / до|Barra de / até|Balk van / tot|Barre de / à|Barra da / a|Barra de / a|Pasek od / do|Смуга від / до|进度条起止',
+    partSize: 'Size|Größe|Размер|Tamanho|Grootte|Taille|Dimensione|Tamaño|Rozmiar|Розмір|大小',
+    ps_same:
+        'Like the value|Wie der Wert|Как значение|Como o valor|Zoals de waarde|Comme la valeur|Come il valore|Como el valor|Jak wartość|Як значення|与值相同',
+    ownColor:
+        'Own color|Eigene Farbe|Свой цвет|Cor própria|Eigen kleur|Couleur propre|Colore proprio|Color propio|Własny kolor|Власний колір|自定义颜色',
     more: 'More|Mehr|Ещё|Mais|Meer|Plus|Altro|Más|Więcej|Більше|更多',
     tryOut: 'Try out: %s|Ausprobieren: %s|Проба: %s|Experimentar: %s|Uitproberen: %s|Essayer : %s|Prova: %s|Probar: %s|Wypróbuj: %s|Спробувати: %s|试用：%s',
     devices:

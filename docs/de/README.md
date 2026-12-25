@@ -281,6 +281,7 @@ Ein Klick auf eine Kachel öffnet die App. Änderungen kommen auf die Uhren, sob
 - **Farbe**, auch abhängig vom Wert (unter / über einem Grenzwert). Mit „Ausprobieren“ siehst du die Wirkung in der Vorschau.
 - Uhrzeit, Datum und Wochentag haben eigene Einstellungen unter **Format und Farben**, siehe [Uhrzeit, Datum und Wochentag gestalten](#uhrzeit-datum-und-wochentag-gestalten).
 - Unter **Mehr:** Schriftgröße, Text davor und danach, Nachkommastellen, Einheit.
+- **Text davor und danach** können eine eigene Farbe haben und kleiner sein als der Wert, unten oder oben ausgerichtet. Die Farbe bleibt gleich, auch wenn sich die des Werts nach einem Grenzwert richtet. Klein geht nur, wenn der Wert daneben größer Platz hat: Der Bereich braucht mindestens 8 Pixel Höhe, und die Schriftgröße darf nicht „Klein“ sein. Sonst und in Laufschriften sind alle Teile gleich groß, die Farben bleiben. Die Einheit gehört zum Wert; soll sie anders aussehen, schalte sie aus und schreibe sie in „Text danach“.
 
 Die Schriftgröße „So groß wie möglich“ zeigt kurze Texte in Bereichen ab 10 Pixel Höhe in doppelter Größe. „Mittel“ braucht 8 Pixel Höhe, „Groß“ 10. Passt eine Größe nicht, nimmt der Adapter die nächstkleinere.
 

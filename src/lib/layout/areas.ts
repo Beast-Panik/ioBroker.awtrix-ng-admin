@@ -10,7 +10,7 @@ import { ELEMENT_ID_PATTERN, MAX_ELEMENTS, clampBox, normalizeElement, parseSize
 import type { ResolvedElement, ValueContext } from './resolve';
 import { resolveElement } from './resolve';
 import { fontMetrics, textWidth } from './fonts';
-import { fitsDoubled } from './render';
+import { cutPieces, fitsDoubled } from './render';
 import type { ClockKind, ClockOptions, ClockSource, TextPart } from './clock';
 import {
     CLOCK_KINDS,
@@ -33,6 +33,9 @@ export type ContentSpeed = 'slow' | 'normal' | 'fast';
 /** auto: as large as the area allows, small: 5 pixels, medium: 8 pixels, large: 10 pixels high */
 export type ContentSize = 'auto' | 'small' | 'medium' | 'large';
 
+/** Text before / after a value: as large as the value, or small at its bottom or top */
+export type PartSize = 'same' | 'bottom' | 'top';
+
 /** The options of ClockOptions belong to the sources time, date and weekday */
 export interface AreaContent extends ClockOptions {
     /** unique within the app (part of the state id of the source input) */
@@ -46,6 +49,11 @@ export interface AreaContent extends ClockOptions {
     /** shown before / after the value */
     before?: string;
     after?: string;
+    /** own colors of these texts (missing = color of the value) */
+    beforeColor?: string;
+    afterColor?: string;
+    beforeSize?: PartSize;
+    afterSize?: PartSize;
     /** show the unit of the state (default true) */
     unit?: boolean;
     decimals?: number;
@@ -170,6 +178,16 @@ function normalizeContent(raw: unknown): AreaContent | undefined {
     result.text = text(c.text);
     result.before = text(c.before, 100);
     result.after = text(c.after, 100);
+    for (const key of ['before', 'after'] as const) {
+        const color = c[`${key}Color`];
+        if (typeof color === 'string' && /^#[0-9A-Fa-f]{6}$/.test(color)) {
+            result[`${key}Color`] = color.toUpperCase();
+        }
+        const size = c[`${key}Size`];
+        if (size === 'bottom' || size === 'top') {
+            result[`${key}Size`] = size;
+        }
+    }
     result.icon = text(c.icon, 100)?.trim();
     result.historyInstance = text(c.historyInstance, 100)?.trim();
     for (const key of Object.keys(result) as Array<keyof AreaContent>) {
@@ -296,35 +314,63 @@ export interface ResolvedArea {
 }
 
 /**
- * Font of a time with small seconds: the largest one that fits - undefined if there is no room for digits which are
- * larger than the seconds (then the time is shown as usual)
+ * Parts of a text: the text before, the value (a time has several parts) and the text after it
  *
- * @param content - the time
+ * @param content - the content
+ * @param value - text of the value
+ * @param now - time to show
+ * @param small - small parts are drawn small
+ */
+function textParts(content: AreaContent, value: string, now: Date, small: boolean): TextPart[] {
+    const extra = (key: 'before' | 'after'): TextPart => {
+        const size = content[`${key}Size`];
+        return {
+            text: content[key] ?? '',
+            color: content[`${key}Color`],
+            ...(small && (size === 'bottom' || size === 'top') ? { small: size } : {}),
+        };
+    };
+    return [
+        extra('before'),
+        ...(content.source === 'time'
+            ? timeParts(now, content, small && isSmall(content.secondsSize))
+            : [{ text: value }]),
+        extra('after'),
+    ].filter(part => part.text);
+}
+
+function isSmall(size: PartSize | undefined): boolean {
+    return size === 'bottom' || size === 'top';
+}
+
+/**
+ * Font of a text with small parts: the largest one that fits - undefined if there is no room for characters which are
+ * larger than the small ones (then all parts are shown in the same size)
+ *
+ * @param content - the content
+ * @param value - text of the value
  * @param now - time to show
  * @param width - free width
  * @param height - height of the area
  */
-function smallSeconds(
+function fitSmallParts(
     content: AreaContent,
+    value: string,
     now: Date,
     width: number,
     height: number,
 ): { font: string; scale: number; tight: boolean } | undefined {
     const size = content.size ?? 'auto';
-    if (!content.seconds || !['bottom', 'top'].includes(content.secondsSize ?? '') || size === 'small') {
+    // measured with two digits for the hour, so the size stays the same all day
+    const parts = textParts({ ...content, leadingZero: true }, value, now, true);
+    if (size === 'small' || !parts.some(part => part.small) || parts.every(part => part.small)) {
         return undefined;
     }
-    // measured with two digits for the hour, so the size stays the same all day
-    const parts: TextPart[] = [
-        { text: content.before ?? '' },
-        ...timeParts(now, { ...content, leadingZero: true }, true),
-        { text: content.after ?? '' },
-    ];
     const styles = [
         ...(size !== 'medium'
             ? [
                   { font: 'small', scale: 2, tight: false },
-                  { font: 'small', scale: 2, tight: true },
+                  ...(content.source === 'time' ? [{ font: 'small', scale: 2, tight: true }] : []),
               ]
             : []),
         { font: MEDIUM_FONT, scale: 1, tight: false },
@@ -388,7 +434,7 @@ export function resolveArea(
     const wanted = content.size ?? 'auto';
     const wantsDouble = moving !== 'always' && (wanted === 'auto' || wanted === 'large');
     // a time that is too wide in double size is drawn with less space between its digits
-    const mini = moving === 'never' ? smallSeconds(content, clock.now, room, h) : undefined;
+    const mini = moving === 'always' ? undefined : fitSmallParts(content, value, clock.now, room, h);
     const tight = mini
         ? mini.tight
         : wantsDouble &&
@@ -404,11 +450,7 @@ export function resolveArea(
         (!!mini || fitsMedium) &&
         (!!mini || wanted === 'medium' || wanted === 'large' || (wanted === 'auto' && moving === 'always' && h >= 10));
     const font = medium ? MEDIUM_FONT : 'small';
-    const parts: TextPart[] = [
-        { text: content.before ?? '' },
-        ...(content.source === 'time' ? timeParts(clock.now, content, !!mini) : [{ text: value }]),
-        { text: content.after ?? '' },
-    ];
+    const parts = textParts(content, value, clock.now, !!mini);
     const drawnParts = partsWidth(parts, { font, scale: doubled ? 2 : 1, tight });
     const width = mini
         ? drawnParts
@@ -441,21 +483,23 @@ export function resolveArea(
 
     const scrolls = moving === 'always' || (moving !== 'never' && width > w);
     const speed = SCROLL_SPEED[content.speed ?? 'normal'];
-    // colons and seconds with their own colors, blinking colons: drawn by the adapter
+    const colored = parts.some(part => part.color !== undefined);
+    // small parts, parts with their own colors and blinking colons: drawn by the adapter
     const drawn =
-        content.source === 'time' &&
         !scrolls &&
-        (!!mini || tight || content.blink || !!content.color2 || !!content.color3);
+        (!!mini ||
+            tight ||
+            (content.source === 'time' && !!content.blink) ||
+            (colored && parts.every(part => canDraw(part.text, font))));
     if (drawn) {
         const scale = doubled ? 2 : 1;
         const free = w - drawnParts;
-        const color = content.color ?? '#FFFFFF';
         elements.push({
             element: { id: content.id, type: 'draw', box: [x, y, w, h] },
             commands: partCommands([x, y, w, h], parts, {
                 x: free <= 0 || align === 'start' ? 0 : align === 'end' ? free : Math.floor(free / 2),
                 top: Math.floor((h - fontMetrics(font).capHeight * scale) / 2),
-                color,
+                color: resolved.color ?? '#FFFFFF',
                 font,
                 scale,
                 tight,
@@ -474,6 +518,9 @@ export function resolveArea(
                 ...(doubled ? { scale: 2 } : {}),
             } as LayoutElement,
             text: shown,
+            ...(colored && !doubled
+                ? { pieces: parts.map(part => ({ text: part.text, color: part.color ?? resolved.color ?? '#FFFFFF' })) }
+                : {}),
         });
     }
     return {
@@ -554,7 +601,7 @@ function classicTexts(elements: ResolvedElement[], width: number): { elements: R
             const free = e.box[2] - drawnWidth(r.text, MEDIUM_FONT);
             return {
                 element: { id: e.id, type: 'draw' as const, box: e.box },
-                commands: partCommands(e.box, [{ text: r.text }], {
+                commands: partCommands(e.box, r.pieces ?? [{ text: r.text }], {
                     x: e.align === 'end' ? free : e.align === 'center' ? Math.floor(free / 2) : 0,
                     top: Math.floor((e.box[3] - fontMetrics(MEDIUM_FONT).capHeight) / 2),
                     color: r.color ?? '#FFFFFF',
@@ -566,7 +613,18 @@ function classicTexts(elements: ResolvedElement[], width: number): { elements: R
         if (text !== r.text.trimEnd()) {
             warnings.push(`"${r.text}" is too long for its area and is cut off`);
         }
-        return { ...r, text, element: { ...e, font: 'small', scroll: 'never' as const } };
+        if (r.pieces && canDraw(text, 'small')) {
+            const free = e.box[2] - drawnWidth(text);
+            return {
+                element: { id: e.id, type: 'draw' as const, box: e.box },
+                commands: partCommands(e.box, cutPieces(r.pieces, text.length), {
+                    x: e.align === 'end' ? free : e.align === 'center' ? Math.floor(free / 2) : 0,
+                    top: Math.floor((e.box[3] - fontMetrics('small').capHeight) / 2),
+                    color: r.color ?? '#FFFFFF',
+                }),
+            };
+        }
+        return { ...r, text, pieces: undefined, element: { ...e, font: 'small', scroll: 'never' as const } };
     });
     return { elements: result, warnings };
 }

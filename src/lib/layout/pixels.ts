@@ -86,14 +86,17 @@ export function pagePixels(
                 starts.push(left - offset + length);
             }
             const metrics = fontMetrics(font);
+            const chars = (r.pieces ?? [{ text: r.text, color }]).flatMap(piece =>
+                [...piece.text].map(char => [char, piece.color]),
+            );
             for (const start of starts) {
                 let cursor = start;
-                for (const char of r.text) {
+                for (const [char, charColor] of chars) {
                     const position = cursor;
                     (glyphRows(font, char) ?? []).forEach((bits, row) => {
                         for (let column = 0; bits >> column; column++) {
                             if ((bits >> column) & 1) {
-                                set(position + column, top - 1 + row, color);
+                                set(position + column, top - 1 + row, charColor);
                             }
                         }
                     });

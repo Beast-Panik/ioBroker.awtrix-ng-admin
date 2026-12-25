@@ -40,6 +40,12 @@ export interface ValueContext {
     formatNumber(value: number, decimals: number | undefined): string;
 }
 
+/** Part of a text with its color */
+export interface TextPiece {
+    text: string;
+    color: string;
+}
+
 /** An element with its current values */
 export interface ResolvedElement {
     element: LayoutElement;
@@ -53,6 +59,8 @@ export interface ResolvedElement {
     percent?: number;
     /** chart elements: values */
     values?: number[];
+    /** text elements: parts of the text with their own colors (together they are the text) */
+    pieces?: TextPiece[];
     /** draw elements: commands relative to the box */
     commands?: DrawCommand[];
 }

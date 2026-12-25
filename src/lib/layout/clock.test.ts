@@ -167,6 +167,59 @@ describe('layout/clock', () => {
         }
     });
 
+    it('shows the texts before and after a value in their own color and size', () => {
+        const temperature: ValueContext = { ...ctx, state: () => ({ val: 21.5 }) };
+        const page = (c: Partial<AreaContent>, box: Box, size = '52x16'): Page =>
+            resolvePage(
+                areaWith({ source: 'state', oid: 'x', before: 'Temp ', beforeColor: '#808080', ...c }, box, size),
+                new Map(),
+                { size, regions: size === '52x16', ctx: temperature, now: now.getTime(), lang: 'de' },
+            );
+        const colors = (p: Page, width: number, height: number): Array<string | null> =>
+            pagePixels(p.elements, width, height, { icon: () => undefined, elapsed: () => 0 });
+        const rows = (p: Page, color: string): number[] => {
+            const all = colors(p, 52, 16);
+            return Array.from({ length: 16 }, (_, y) => y).filter(y => all.slice(y * 52, y * 52 + 52).includes(color));
+        };
+
+        // small, at the bottom of a value in double size
+        const small = page({ beforeSize: 'bottom' }, [0, 0, 52, 10]);
+        assert.equal(rows(small, '#FFFFFF').length, 10);
+        assert.equal(Math.min(...rows(small, '#808080')), 5);
+        assert.ok(Math.max(...rows(page({ beforeSize: 'top' }, [0, 0, 52, 10]), '#808080')) <= 5);
+
+        // the same size, a color of its own only
+        const same = page({}, [0, 0, 52, 6]);
+        assert.deepEqual(new Set(colors(same, 52, 16)), new Set([null, '#808080', '#FFFFFF']));
+
+        // the color of the value depends on the value, that of the text does not
+        const warm = page({ thresholds: { above: { value: 20, color: '#FF0000' } } }, [0, 0, 52, 6]);
+        assert.deepEqual(new Set(colors(warm, 52, 16)), new Set([null, '#808080', '#FF0000']));
+
+        // a scrolling text keeps the colors
+        const long = page({ before: 'Temperatur im Wohnzimmer: ' }, [0, 0, 52, 6]);
+        assert.deepEqual(long.elements[0].pieces, [
+            { text: 'Temperatur im Wohnzimmer: ', color: '#808080' },
+            { text: '21.5', color: '#FFFFFF' },
+        ]);
+
+        // small clocks: scrolling across the display and cut off in a small area
+        const full = page({ before: 'Temperatur: ' }, [0, 0, 32, 8], '32x8');
+        assert.equal(full.elements[0].pieces?.length, 2);
+        const cut = page({}, [12, 0, 18, 8], '32x8');
+        assert.equal(cut.warnings.length, 1);
+        assert.ok(new Set(colors(cut, 32, 8)).has('#808080'));
+    });
+
+    it('drops invalid colors and sizes of the texts before and after', () => {
+        const [area] = areaWith(
+            { beforeColor: 'red', afterSize: 'huge' as never, afterColor: '#ff00aa' },
+            [0, 0, 52, 8],
+        );
+        const { beforeColor, afterSize, afterColor } = area.contents[0];
+        assert.deepEqual([beforeColor, afterSize, afterColor], [undefined, undefined, '#FF00AA']);
+    });
+
     it('draws all kinds inside their area', () => {
         const kinds: ClockKind[] = ['sheet', 'month', 'week', 'binary', 'seconds'];
         const clock = { now, lang: 'de' };
