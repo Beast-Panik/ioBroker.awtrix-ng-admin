@@ -41,6 +41,8 @@ var AppType;
     static KEEP_ALIVE_INTERVAL_MS = 5 * 60 * 1e3;
     /** A clock is transferred every minute - it disappears soon if the adapter does not run anymore */
     static CLOCK_LIFETIME_MS = 150 * 1e3;
+    /** Transfers start a little earlier: time until the device shows the new page */
+    static LEAD_MS = 100;
     constructor(apiClient, device, definition) {
       super(apiClient, device, definition.name);
       this.definition = definition;
@@ -107,7 +109,7 @@ var AppType;
       this.clearTimeouts();
       this.lastPush = Date.now();
       let refreshed = false;
-      const result = await this.page.render();
+      const result = await this.page.render(Date.now() + UserApp.LEAD_MS);
       if (this.unloaded) {
         return false;
       }
@@ -139,7 +141,8 @@ var AppType;
       const now = Date.now();
       const times = [];
       if (page.next !== void 0 && (this.isEnabled || this.showsClock)) {
-        times.push(this.isEnabled ? page.next : Math.max(page.next, now + 6e4));
+        const next = page.next - UserApp.LEAD_MS + 5;
+        times.push(this.isEnabled ? next : Math.max(next, now + 6e4));
       }
       if (page.usesHistory) {
         times.push(now + (this.device.config.historyAppsRefreshInterval || 300) * 1e3);
@@ -155,7 +158,7 @@ var AppType;
               await this.refresh();
             }
           },
-          Math.max(Math.min(...times) - now, 250)
+          Math.max(Math.min(...times) - now, 50)
         );
       }
     }

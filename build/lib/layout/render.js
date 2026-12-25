@@ -116,7 +116,7 @@ function chartValues(values, width, type, count) {
   return values.slice(-limit).map((v) => Math.round(v));
 }
 function renderRegions(picked, resolved, display) {
-  var _a, _b, _c, _d, _e, _f, _g, _h;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i;
   const warnings = [];
   const regions = [];
   for (const r of resolved) {
@@ -196,10 +196,15 @@ function renderRegions(picked, resolved, display) {
         });
         break;
       }
+      case "draw":
+        if ((_h = r.commands) == null ? void 0 : _h.length) {
+          regions.push({ id: e.id, box, draw: r.commands });
+        }
+        break;
       case "rect":
       case "line": {
         const [, , w, h] = box;
-        const draw = e.type === "rect" ? [[e.fill ? "rectFill" : "rect", 0, 0, w, h, (_h = r.color) != null ? _h : "#FFFFFF"]] : [e.flip ? ["line", w - 1, 0, 0, h - 1, r.color] : ["line", 0, 0, w - 1, h - 1, r.color]];
+        const draw = e.type === "rect" ? [[e.fill ? "rectFill" : "rect", 0, 0, w, h, (_i = r.color) != null ? _i : "#FFFFFF"]] : [e.flip ? ["line", w - 1, 0, 0, h - 1, r.color] : ["line", 0, 0, w - 1, h - 1, r.color]];
         regions.push({ id: e.id, box, draw });
         break;
       }
@@ -285,7 +290,7 @@ function textCommands(box, text, color, font, align, valign) {
   return { commands: [["text", Math.max(left, x), top + metrics.above, text, color]], width };
 }
 function renderClassic(picked, resolved, display) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
   const warnings = [];
   const payload = { text: "" };
   const draw = [];
@@ -358,15 +363,21 @@ function renderClassic(picked, resolved, display) {
           draw.push(...chartCommands(box, r.values, e.chartType, (_j = r.color) != null ? _j : "#FF0000", e, e.count));
         }
         break;
+      case "draw":
+        for (const command of (_k = r.commands) != null ? _k : []) {
+          const [op, x, y, ...rest] = command;
+          draw.push([op, x + box[0], y + box[1], ...rest]);
+        }
+        break;
       case "rect": {
         const [x, y, w, h] = box;
-        draw.push([e.fill ? "rectFill" : "rect", x, y, w, h, (_k = r.color) != null ? _k : "#FFFFFF"]);
+        draw.push([e.fill ? "rectFill" : "rect", x, y, w, h, (_l = r.color) != null ? _l : "#FFFFFF"]);
         break;
       }
       case "line": {
         const [x, y, w, h] = box;
         draw.push(
-          e.flip ? ["line", x + w - 1, y, x, y + h - 1, (_l = r.color) != null ? _l : "#FFFFFF"] : ["line", x, y, x + w - 1, y + h - 1, (_m = r.color) != null ? _m : "#FFFFFF"]
+          e.flip ? ["line", x + w - 1, y, x, y + h - 1, (_m = r.color) != null ? _m : "#FFFFFF"] : ["line", x, y, x + w - 1, y + h - 1, (_n = r.color) != null ? _n : "#FFFFFF"]
         );
         break;
       }

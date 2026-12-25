@@ -26,7 +26,7 @@ var import_fonts = require("./fonts");
 var import_glyphs = require("./glyphs");
 var import_render = require("./render");
 function pagePixels(elements, width, height, options) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m;
   const pixels = new Array(width * height).fill((_a = options.background) != null ? _a : null);
   for (const r of elements) {
     const e = r.element;
@@ -85,14 +85,16 @@ function pagePixels(elements, width, height, options) {
           cursor += (_f = metrics.widths[char]) != null ? _f : metrics.defaultWidth;
         }
       }
+    } else if (e.type === "draw") {
+      run((_g = r.commands) != null ? _g : [], x, y);
     } else if (e.type === "progress") {
-      run((0, import_render.progressCommands)(e.box, (_g = r.percent) != null ? _g : 0, color, (_h = e.trackColor) != null ? _h : "#333333"));
+      run((0, import_render.progressCommands)(e.box, (_h = r.percent) != null ? _h : 0, color, (_i = e.trackColor) != null ? _i : "#333333"));
     } else if (e.type === "chart") {
-      run((0, import_render.chartCommands)(e.box, (_i = r.values) != null ? _i : [], e.chartType, color));
+      run((0, import_render.chartCommands)(e.box, (_j = r.values) != null ? _j : [], e.chartType, color));
     } else if (e.type === "icon") {
-      const image = options.icon((_j = r.icon) != null ? _j : "");
-      const dx = x + Math.floor((w - ((_k = image == null ? void 0 : image.width) != null ? _k : 0)) / 2);
-      const dy = y + Math.floor((h - ((_l = image == null ? void 0 : image.height) != null ? _l : 0)) / 2);
+      const image = options.icon((_k = r.icon) != null ? _k : "");
+      const dx = x + Math.floor((w - ((_l = image == null ? void 0 : image.width) != null ? _l : 0)) / 2);
+      const dy = y + Math.floor((h - ((_m = image == null ? void 0 : image.height) != null ? _m : 0)) / 2);
       image == null ? void 0 : image.pixels.forEach((value, i) => set(dx + i % image.width, dy + Math.floor(i / image.width), value));
     }
   }

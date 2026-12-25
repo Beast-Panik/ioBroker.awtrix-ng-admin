@@ -24,13 +24,15 @@ __export(areas_exports, {
   SCROLL_GAP: () => SCROLL_GAP,
   SCROLL_HOLD_MS: () => SCROLL_HOLD_MS,
   SCROLL_SPEED: () => SCROLL_SPEED,
-  clockText: () => clockText,
   contentDuration: () => contentDuration,
   contentElement: () => contentElement,
+  isClockKind: () => isClockKind,
+  isClockSource: () => isClockSource,
   normalizeAreas: () => normalizeAreas,
   pixelsPerSecond: () => pixelsPerSecond,
   resolveArea: () => resolveArea,
   resolvePage: () => resolvePage,
+  ticks: () => ticks,
   usesClock: () => usesClock,
   visibleAreas: () => visibleAreas
 });
@@ -39,6 +41,7 @@ var import_model = require("./model");
 var import_resolve = require("./resolve");
 var import_fonts = require("./fonts");
 var import_render = require("./render");
+var import_clock = require("./clock");
 const SCROLL_SPEED = { slow: 50, normal: 100, fast: 200 };
 const PIXELS_PER_SECOND = 21;
 const SCROLL_HOLD_MS = 1e3;
@@ -52,12 +55,25 @@ const MAX_CONTENTS = 12;
 const ICON_WIDTH = 8;
 const ICON_GAP = 2;
 const KINDS = ["text", "iconText", "icon", "progress", "chart"];
+const MEDIUM_FONT = "matrix-chunky8x6";
 const SOURCES = ["state", "text", "time", "date", "weekday", "input", "history"];
 function oneOf(value, allowed, fallback) {
   return allowed.includes(value) ? value : fallback;
 }
 function text(value, max = 400) {
   return typeof value === "string" && value !== "" ? value.slice(0, max) : void 0;
+}
+function isClockSource(source) {
+  return source === "time" || source === "date" || source === "weekday";
+}
+function isClockKind(kind) {
+  return !KINDS.includes(kind);
+}
+function ticks(content) {
+  if (content.source !== "time" || content.kind === "icon") {
+    return false;
+  }
+  return content.kind === "seconds" || !!content.seconds || content.kind !== "binary" && !!content.blink;
 }
 function normalizeContent(raw) {
   var _a, _b, _c;
@@ -69,14 +85,20 @@ function normalizeContent(raw) {
   if (!import_model.ELEMENT_ID_PATTERN.test(id)) {
     return void 0;
   }
+  const source = oneOf(c.source, SOURCES, "state");
+  const kinds = isClockSource(source) ? [...KINDS, ...import_clock.CLOCK_KINDS[source]] : KINDS;
   const result = {
     id,
-    kind: oneOf(c.kind, KINDS, "text"),
-    source: oneOf(c.source, SOURCES, "state"),
+    kind: oneOf(c.kind, kinds, "text"),
+    source,
     scroll: oneOf(c.scroll, ["auto", "always", "never"], "auto"),
     speed: oneOf(c.speed, ["slow", "normal", "fast"], "normal"),
-    unit: c.unit !== false
+    unit: c.unit !== false,
+    ...isClockSource(source) ? (0, import_clock.normalizeClockOptions)(c) : {}
   };
+  if (["small", "medium", "large"].includes(c.size)) {
+    result.size = c.size;
+  }
   const checked = (0, import_model.normalizeElement)({ ...c, id, type: "text", box: [0, 0, 1, 1] }, 1, 1);
   const range = (0, import_model.normalizeElement)({ ...c, id, type: "progress", box: [0, 0, 1, 1] }, 1, 1);
   if ((checked == null ? void 0 : checked.type) === "text") {
@@ -146,17 +168,7 @@ function visibleAreas(areas, size) {
   return areas.filter((a) => a.contents.length > 0 && a.places[size] && !a.places[size].hidden);
 }
 function usesClock(areas) {
-  return areas.some((a) => a.contents.some((c) => c.source === "time" || c.source === "date" || c.source === "weekday"));
-}
-function clockText(source, now, lang) {
-  const two = (n) => String(n).padStart(2, "0");
-  if (source === "time") {
-    return `${two(now.getHours())}:${two(now.getMinutes())}`;
-  }
-  if (source === "date") {
-    return lang === "en" ? `${two(now.getMonth() + 1)}/${two(now.getDate())}` : `${two(now.getDate())}.${two(now.getMonth() + 1)}.`;
-  }
-  return now.toLocaleDateString(lang || "en", { weekday: "long" });
+  return areas.some((a) => a.contents.some((c) => isClockSource(c.source)));
 }
 function contentElement(content, box = [0, 0, 1, 1]) {
   var _a;
@@ -206,8 +218,12 @@ function contentElement(content, box = [0, 0, 1, 1]) {
   };
 }
 function resolveArea(area, content, size, ctx, clock) {
-  var _a, _b, _c, _d, _e, _f;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
   const box = area.places[size].box;
+  if (isClockKind(content.kind)) {
+    const commands = (0, import_clock.clockCommands)(content.kind, box, area.align, clock, content);
+    return commands ? { elements: [{ element: { id: content.id, type: "draw", box }, commands }], scrollMs: 0 } : { elements: [], scrollMs: 0, problem: "small" };
+  }
   if (content.kind !== "text" && content.kind !== "iconText") {
     return { elements: [(0, import_resolve.resolveElement)(contentElement(content, box), ctx)], scrollMs: 0 };
   }
@@ -221,15 +237,22 @@ function resolveArea(area, content, size, ctx, clock) {
     value = (_b = content.text) != null ? _b : "";
   } else if (isEmptyInput(content, ctx)) {
     value = "";
-  } else if (content.source === "time" || content.source === "date" || content.source === "weekday") {
-    value = clockText(content.source, clock.now, clock.lang);
+  } else if (isClockSource(content.source)) {
+    value = (0, import_clock.clockText)(content.source, clock.now, clock.lang, content);
   }
   const shown = `${(_c = content.before) != null ? _c : ""}${value}${(_d = content.after) != null ? _d : ""}`;
   const small = (0, import_fonts.textWidth)(shown, "small");
   const hasIcon = content.kind === "iconText" && !!content.icon && w > ICON_WIDTH + ICON_GAP && h >= ICON_WIDTH;
-  const doubled = content.scroll !== "always" && (0, import_render.fitsDoubled)(shown, hasIcon ? w - ICON_WIDTH - ICON_GAP : w, h);
-  const font = content.scroll === "always" && h >= 10 ? "matrix-chunky8x6" : "small";
-  const width = doubled ? small * 2 : (0, import_fonts.textWidth)(shown, font);
+  const room = hasIcon ? w - ICON_WIDTH - ICON_GAP : w;
+  const moving = ticks(content) ? "never" : (_e = content.scroll) != null ? _e : "auto";
+  const wanted = (_f = content.size) != null ? _f : "auto";
+  const wantsDouble = moving !== "always" && (wanted === "auto" || wanted === "large");
+  const tight = wantsDouble && content.source === "time" && h >= 10 && !(0, import_render.fitsDoubled)(shown, room, h) && (0, import_clock.drawnWidth)(shown, "small", 2, true) <= room;
+  const doubled = tight || wantsDouble && (0, import_render.fitsDoubled)(shown, room, h);
+  const fitsMedium = h >= 8 && (moving !== "never" || (0, import_fonts.textWidth)(shown, MEDIUM_FONT) <= room);
+  const medium = !doubled && fitsMedium && (wanted === "medium" || wanted === "large" || wanted === "auto" && moving === "always" && h >= 10);
+  const font = medium ? MEDIUM_FONT : "small";
+  const width = tight ? (0, import_clock.drawnWidth)(shown, "small", 2, true) : doubled ? small * 2 : (0, import_fonts.textWidth)(shown, font);
   let align = area.align;
   if (hasIcon) {
     const offset = ICON_WIDTH + ICON_GAP;
@@ -241,7 +264,7 @@ function resolveArea(area, content, size, ctx, clock) {
         type: "icon",
         box: [start, y + Math.floor((h - ICON_WIDTH) / 2), ICON_WIDTH, ICON_WIDTH],
         source: "static",
-        icon: (_e = content.icon) != null ? _e : ""
+        icon: (_g = content.icon) != null ? _g : ""
       },
       icon: content.icon
     });
@@ -249,9 +272,29 @@ function resolveArea(area, content, size, ctx, clock) {
     x = start + offset;
     align = "start";
   }
-  const scrolls = content.scroll === "always" || content.scroll !== "never" && width > w;
-  const speed = SCROLL_SPEED[(_f = content.speed) != null ? _f : "normal"];
-  if (shown.trim()) {
+  const scrolls = moving === "always" || moving !== "never" && width > w;
+  const speed = SCROLL_SPEED[(_h = content.speed) != null ? _h : "normal"];
+  const drawn = content.source === "time" && !scrolls && (tight || content.blink || !!content.color2 || !!content.color3);
+  if (drawn) {
+    const scale = doubled ? 2 : 1;
+    const free = w - (0, import_clock.drawnWidth)(shown, font, scale, tight);
+    const color = (_i = content.color) != null ? _i : "#FFFFFF";
+    elements.push({
+      element: { id: content.id, type: "draw", box: [x, y, w, h] },
+      commands: (0, import_clock.partCommands)(
+        [x, y, w, h],
+        [{ text: (_j = content.before) != null ? _j : "" }, ...(0, import_clock.timeParts)(clock.now, content), { text: (_k = content.after) != null ? _k : "" }],
+        {
+          x: free <= 0 || align === "start" ? 0 : align === "end" ? free : Math.floor(free / 2),
+          top: Math.floor((h - (0, import_fonts.fontMetrics)(font).capHeight * scale) / 2),
+          color,
+          font,
+          scale,
+          tight
+        }
+      )
+    });
+  } else if (shown.trim()) {
     elements.push({
       ...resolved,
       element: {
@@ -269,7 +312,8 @@ function resolveArea(area, content, size, ctx, clock) {
   return {
     elements,
     scrollMs: scrolls ? SCROLL_HOLD_MS + Math.ceil((width + SCROLL_GAP) / pixelsPerSecond(speed) * 1e3) : 0,
-    text: shown
+    text: shown,
+    ...drawn && (0, import_clock.drawnWidth)(shown, font, doubled ? 2 : 1, tight) > w ? { problem: "cut" } : {}
   };
 }
 function contentDuration(area, scrollMs) {
@@ -291,6 +335,7 @@ function classicTexts(elements, width) {
   const warnings = [];
   let scrolling = false;
   const result = elements.map((r) => {
+    var _a;
     const e = r.element;
     if (e.type !== "text" || !r.text) {
       return r;
@@ -299,6 +344,18 @@ function classicTexts(elements, width) {
     if (e.scroll === "always" && full && !scrolling) {
       scrolling = true;
       return { ...r, element: { ...e, font: "small" } };
+    }
+    if (e.font === MEDIUM_FONT && (0, import_fonts.textWidth)(r.text, MEDIUM_FONT) <= e.box[2] && (0, import_clock.canDraw)(r.text, MEDIUM_FONT)) {
+      const free = e.box[2] - (0, import_clock.drawnWidth)(r.text, MEDIUM_FONT);
+      return {
+        element: { id: e.id, type: "draw", box: e.box },
+        commands: (0, import_clock.partCommands)(e.box, [{ text: r.text }], {
+          x: e.align === "end" ? free : e.align === "center" ? Math.floor(free / 2) : 0,
+          top: Math.floor((e.box[3] - (0, import_fonts.fontMetrics)(MEDIUM_FONT).capHeight) / 2),
+          color: (_a = r.color) != null ? _a : "#FFFFFF",
+          font: MEDIUM_FONT
+        })
+      };
     }
     const text2 = shorten(r.text, e.box[2]);
     if (text2 !== r.text.trimEnd()) {
@@ -347,6 +404,14 @@ function resolvePage(areas, states, options) {
         later(calm);
       }
     }
+    if (ticks(contents[state.index])) {
+      later((Math.floor(now / 1e3) + 1) * 1e3);
+    }
+    if (resolved.problem) {
+      page.warnings.push(
+        resolved.problem === "small" ? `area "${area.id}" is too small for its content` : `"${resolved.text}" is too long for its area and is cut off`
+      );
+    }
     page.wait || (page.wait = repeat > 0);
     if (contents.length > 1) {
       later(state.since + contentDuration(area, resolved.scrollMs));
@@ -380,13 +445,15 @@ function resolvePage(areas, states, options) {
   SCROLL_GAP,
   SCROLL_HOLD_MS,
   SCROLL_SPEED,
-  clockText,
   contentDuration,
   contentElement,
+  isClockKind,
+  isClockSource,
   normalizeAreas,
   pixelsPerSecond,
   resolveArea,
   resolvePage,
+  ticks,
   usesClock,
   visibleAreas
 });
