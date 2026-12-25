@@ -217,6 +217,28 @@ function contentElement(content, box = [0, 0, 1, 1]) {
     thresholds: content.thresholds
   };
 }
+function smallSeconds(content, now, width, height) {
+  var _a, _b, _c, _d;
+  const size = (_a = content.size) != null ? _a : "auto";
+  if (!content.seconds || !["bottom", "top"].includes((_b = content.secondsSize) != null ? _b : "") || size === "small") {
+    return void 0;
+  }
+  const parts = [
+    { text: (_c = content.before) != null ? _c : "" },
+    ...(0, import_clock.timeParts)(now, { ...content, leadingZero: true }, true),
+    { text: (_d = content.after) != null ? _d : "" }
+  ];
+  const styles = [
+    ...size !== "medium" ? [
+      { font: "small", scale: 2, tight: false },
+      { font: "small", scale: 2, tight: true }
+    ] : [],
+    { font: MEDIUM_FONT, scale: 1, tight: false }
+  ];
+  return styles.find(
+    (style) => height >= (style.scale === 2 ? (0, import_fonts.fontMetrics)("small").capHeight * 2 : 8) && (0, import_clock.partsWidth)(parts, style) <= width && parts.every((part) => (0, import_clock.canDraw)(part.text, part.small ? "small" : style.font))
+  );
+}
 function resolveArea(area, content, size, ctx, clock) {
   var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
   const box = area.places[size].box;
@@ -247,12 +269,19 @@ function resolveArea(area, content, size, ctx, clock) {
   const moving = ticks(content) ? "never" : (_e = content.scroll) != null ? _e : "auto";
   const wanted = (_f = content.size) != null ? _f : "auto";
   const wantsDouble = moving !== "always" && (wanted === "auto" || wanted === "large");
-  const tight = wantsDouble && content.source === "time" && h >= 10 && !(0, import_render.fitsDoubled)(shown, room, h) && (0, import_clock.drawnWidth)(shown, "small", 2, true) <= room;
-  const doubled = tight || wantsDouble && (0, import_render.fitsDoubled)(shown, room, h);
+  const mini = moving === "never" ? smallSeconds(content, clock.now, room, h) : void 0;
+  const tight = mini ? mini.tight : wantsDouble && content.source === "time" && h >= 10 && !(0, import_render.fitsDoubled)(shown, room, h) && (0, import_clock.drawnWidth)(shown, "small", 2, true) <= room;
+  const doubled = mini ? mini.scale === 2 : tight || wantsDouble && (0, import_render.fitsDoubled)(shown, room, h);
   const fitsMedium = h >= 8 && (moving !== "never" || (0, import_fonts.textWidth)(shown, MEDIUM_FONT) <= room);
-  const medium = !doubled && fitsMedium && (wanted === "medium" || wanted === "large" || wanted === "auto" && moving === "always" && h >= 10);
+  const medium = !doubled && (!!mini || fitsMedium) && (!!mini || wanted === "medium" || wanted === "large" || wanted === "auto" && moving === "always" && h >= 10);
   const font = medium ? MEDIUM_FONT : "small";
-  const width = tight ? (0, import_clock.drawnWidth)(shown, "small", 2, true) : doubled ? small * 2 : (0, import_fonts.textWidth)(shown, font);
+  const parts = [
+    { text: (_g = content.before) != null ? _g : "" },
+    ...content.source === "time" ? (0, import_clock.timeParts)(clock.now, content, !!mini) : [{ text: value }],
+    { text: (_h = content.after) != null ? _h : "" }
+  ];
+  const drawnParts = (0, import_clock.partsWidth)(parts, { font, scale: doubled ? 2 : 1, tight });
+  const width = mini ? drawnParts : tight ? (0, import_clock.drawnWidth)(shown, "small", 2, true) : doubled ? small * 2 : (0, import_fonts.textWidth)(shown, font);
   let align = area.align;
   if (hasIcon) {
     const offset = ICON_WIDTH + ICON_GAP;
@@ -264,7 +293,7 @@ function resolveArea(area, content, size, ctx, clock) {
         type: "icon",
         box: [start, y + Math.floor((h - ICON_WIDTH) / 2), ICON_WIDTH, ICON_WIDTH],
         source: "static",
-        icon: (_g = content.icon) != null ? _g : ""
+        icon: (_i = content.icon) != null ? _i : ""
       },
       icon: content.icon
     });
@@ -273,26 +302,22 @@ function resolveArea(area, content, size, ctx, clock) {
     align = "start";
   }
   const scrolls = moving === "always" || moving !== "never" && width > w;
-  const speed = SCROLL_SPEED[(_h = content.speed) != null ? _h : "normal"];
-  const drawn = content.source === "time" && !scrolls && (tight || content.blink || !!content.color2 || !!content.color3);
+  const speed = SCROLL_SPEED[(_j = content.speed) != null ? _j : "normal"];
+  const drawn = content.source === "time" && !scrolls && (!!mini || tight || content.blink || !!content.color2 || !!content.color3);
   if (drawn) {
     const scale = doubled ? 2 : 1;
-    const free = w - (0, import_clock.drawnWidth)(shown, font, scale, tight);
-    const color = (_i = content.color) != null ? _i : "#FFFFFF";
+    const free = w - drawnParts;
+    const color = (_k = content.color) != null ? _k : "#FFFFFF";
     elements.push({
       element: { id: content.id, type: "draw", box: [x, y, w, h] },
-      commands: (0, import_clock.partCommands)(
-        [x, y, w, h],
-        [{ text: (_j = content.before) != null ? _j : "" }, ...(0, import_clock.timeParts)(clock.now, content), { text: (_k = content.after) != null ? _k : "" }],
-        {
-          x: free <= 0 || align === "start" ? 0 : align === "end" ? free : Math.floor(free / 2),
-          top: Math.floor((h - (0, import_fonts.fontMetrics)(font).capHeight * scale) / 2),
-          color,
-          font,
-          scale,
-          tight
-        }
-      )
+      commands: (0, import_clock.partCommands)([x, y, w, h], parts, {
+        x: free <= 0 || align === "start" ? 0 : align === "end" ? free : Math.floor(free / 2),
+        top: Math.floor((h - (0, import_fonts.fontMetrics)(font).capHeight * scale) / 2),
+        color,
+        font,
+        scale,
+        tight
+      })
     });
   } else if (shown.trim()) {
     elements.push({
@@ -313,7 +338,7 @@ function resolveArea(area, content, size, ctx, clock) {
     elements,
     scrollMs: scrolls ? SCROLL_HOLD_MS + Math.ceil((width + SCROLL_GAP) / pixelsPerSecond(speed) * 1e3) : 0,
     text: shown,
-    ...drawn && (0, import_clock.drawnWidth)(shown, font, doubled ? 2 : 1, tight) > w ? { problem: "cut" } : {}
+    ...drawn && drawnParts > w ? { problem: "cut" } : {}
   };
 }
 function contentDuration(area, scrollMs) {

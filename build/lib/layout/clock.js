@@ -26,6 +26,7 @@ __export(clock_exports, {
   drawnWidth: () => drawnWidth,
   normalizeClockOptions: () => normalizeClockOptions,
   partCommands: () => partCommands,
+  partsWidth: () => partsWidth,
   timeParts: () => timeParts
 });
 module.exports = __toCommonJS(clock_exports);
@@ -57,6 +58,7 @@ function normalizeClockOptions(raw) {
     result.leadingZero = false;
   }
   const allowed = {
+    secondsSize: ["same", "bottom", "top"],
     dateOrder: ["dmy", "mdy", "ymd"],
     dateSeparator: ["dot", "slash", "dash"],
     dateYear: ["none", "two", "four"],
@@ -78,7 +80,7 @@ function normalizeClockOptions(raw) {
 function shortName(now, lang, options) {
   return now.toLocaleDateString(lang || "en", options).replace(/\.$/, "");
 }
-function timeParts(now, options = {}) {
+function timeParts(now, options = {}, smallSeconds = false) {
   const hour = options.hour12 ? now.getHours() % 12 || 12 : now.getHours();
   const colon = { text: ":", color: options.blink && now.getSeconds() % 2 ? null : options.color2 };
   const parts = [
@@ -87,7 +89,12 @@ function timeParts(now, options = {}) {
     { text: two(now.getMinutes()) }
   ];
   if (options.seconds) {
-    parts.push(colon, { text: two(now.getSeconds()), color: options.color3 });
+    const seconds = { text: two(now.getSeconds()), color: options.color3 };
+    if (smallSeconds) {
+      parts.push({ ...seconds, small: options.secondsSize === "top" ? "top" : "bottom" });
+    } else {
+      parts.push(colon, seconds);
+    }
   }
   if (options.hour12 && options.ampm) {
     parts.push({ text: now.getHours() < 12 ? " AM" : " PM" });
@@ -135,6 +142,21 @@ function drawnWidth(text, font = "small", scale = 1, tight = false) {
   const sum = [...text].reduce((width, char) => width + advance(char, font, scale, tight), 0);
   return Math.max(sum - (tight ? 1 : scale), 0);
 }
+function styleOf(part, main) {
+  return part.small ? { font: "small", scale: 1, tight: false } : main;
+}
+function partsWidth(parts, main) {
+  let x = 0;
+  let end = 0;
+  for (const part of parts) {
+    const { font, scale, tight } = styleOf(part, main);
+    for (const char of part.text) {
+      end = x + advance(char, font, scale, false) - scale;
+      x += advance(char, font, scale, tight);
+    }
+  }
+  return Math.max(end, 0);
+}
 function canDraw(text, font) {
   return [...text].every((char) => char === " " || !!(0, import_glyphs.glyphRows)(font, char));
 }
@@ -146,14 +168,17 @@ function rect(x, y, w, h, color, area) {
   return right > left && bottom > top ? ["rectFill", left, top, right - left, bottom - top, color] : void 0;
 }
 function partCommands(box, parts, options) {
-  var _a;
-  const { font = "small", scale = 1, tight = false } = options;
-  const { above } = (0, import_fonts.fontMetrics)(font);
+  var _a, _b, _c;
+  const main = { font: (_a = options.font) != null ? _a : "small", scale: (_b = options.scale) != null ? _b : 1, tight: !!options.tight };
+  const height = (0, import_fonts.fontMetrics)(main.font).capHeight * main.scale;
   const commands = [];
   let { x } = options;
   for (const part of parts) {
+    const { font, scale, tight } = styleOf(part, main);
+    const { above, capHeight } = (0, import_fonts.fontMetrics)(font);
+    const top = options.top + (part.small === "bottom" ? height - capHeight : 0);
     for (const char of part.text) {
-      const rows = part.color === null ? [] : (_a = (0, import_glyphs.glyphRows)(font, char)) != null ? _a : [];
+      const rows = part.color === null ? [] : (_c = (0, import_glyphs.glyphRows)(font, char)) != null ? _c : [];
       rows.forEach((bits, row) => {
         var _a2;
         for (let column = 0; bits >> column; column++) {
@@ -164,7 +189,7 @@ function partCommands(box, parts, options) {
           if (length) {
             const command = rect(
               x + column * scale,
-              options.top + (row + above - 1) * scale,
+              top + (row + above - 1) * scale,
               length * scale,
               scale,
               (_a2 = part.color) != null ? _a2 : options.color,
@@ -343,6 +368,7 @@ function clockCommands(kind, box, align, clock, options) {
   drawnWidth,
   normalizeClockOptions,
   partCommands,
+  partsWidth,
   timeParts
 });
 //# sourceMappingURL=clock.js.map
