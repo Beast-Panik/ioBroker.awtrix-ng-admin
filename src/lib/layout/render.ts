@@ -165,7 +165,7 @@ export function renderRegions(picked: PickedVariant, resolved: ResolvedElement[]
                 if (e.scroll === 'never') {
                     region.scroll = 'static';
                 } else if (e.scroll === 'always') {
-                    region.scroll = { mode: 'loop', whenFits: 'scroll' };
+                    region.scroll = { mode: 'loop', whenFits: 'scroll', ...(e.speed ? { speed: e.speed } : {}) };
                 }
                 regions.push(region as unknown as NativeRegion);
                 break;
@@ -467,7 +467,8 @@ export function renderClassic(picked: PickedVariant, resolved: ResolvedElement[]
         payload.overlay = picked.variant.overlay;
     }
     if (mainText) {
-        payload.scroll = { mode: 'loop', whenFits: 'scroll' };
+        const speed = mainText.element.type === 'text' ? mainText.element.speed : undefined;
+        payload.scroll = { mode: 'loop', whenFits: 'scroll', ...(speed ? { speed } : {}) };
     }
 
     return { payload, warnings };

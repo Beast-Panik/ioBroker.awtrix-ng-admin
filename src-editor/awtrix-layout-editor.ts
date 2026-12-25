@@ -48,7 +48,7 @@ import type { DisplayInfo, PickedVariant } from '../src/lib/layout/render';
 import { chartCommands, progressCommands, renderClassic, renderRegions, textCommands } from '../src/lib/layout/render';
 import type { AppValues, ResolvedElement, ValueContext } from '../src/lib/layout/resolve';
 import { resolveElement } from '../src/lib/layout/resolve';
-import { glyphRows } from './glyphs';
+import { glyphRows } from '../src/lib/layout/glyphs';
 import { translate } from './i18n';
 
 type EditorSettings = {

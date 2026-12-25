@@ -70,6 +70,8 @@ export interface TextElement extends ElementBase {
     align?: Align;
     valign?: Align;
     scroll?: ScrollOption;
+    /** scroll speed in percent of the default of the device (undefined: setting of the device) */
+    speed?: number;
     textCase?: TextCase;
     thresholds?: Thresholds;
 }
