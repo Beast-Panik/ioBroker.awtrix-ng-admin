@@ -26,6 +26,10 @@ The adapter is under development (0.x): the middle number rises with new functio
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### 0.2.1 (2026-12-25)
+
+* (@Beast-Panik) App editor: all contents have the open section "Format and colors" - the settings of the texts before and after a value were hidden in "More"
+
 ### 0.2.0 (2026-12-25)
 
 * (@Beast-Panik) **Breaking change:** renamed from awtrix-ng-base to awtrix-ng-admin (package `iobroker.awtrix-ng-admin`, states `awtrix-ng-admin.<instance>.*`, repository `Beast-Panik/ioBroker.awtrix-ng-admin`) - an installation of awtrix-ng-base is not taken over: install awtrix-ng-admin, set up the devices again and change scripts from `awtrix-ng-base.0` to `awtrix-ng-admin.0`

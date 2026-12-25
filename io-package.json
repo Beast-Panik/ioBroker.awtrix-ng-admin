@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "awtrix-ng-admin",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "news": {
+      "0.2.1": {
+        "en": "App editor: format and colors of all contents are visible at once",
+        "de": "App-Editor: Format und Farben aller Inhalte sind sofort sichtbar",
+        "ru": "Редактор приложений: формат и цвета всех элементов видны сразу",
+        "pt": "Editor de apps: formato e cores de todos os conteúdos visíveis de imediato",
+        "nl": "App-editor: formaat en kleuren van alle inhoud direct zichtbaar",
+        "fr": "Éditeur d'applications : format et couleurs de tous les contenus visibles immédiatement",
+        "it": "Editor delle app: formato e colori di tutti i contenuti subito visibili",
+        "es": "Editor de aplicaciones: formato y colores de todos los contenidos visibles de inmediato",
+        "pl": "Edytor aplikacji: format i kolory wszystkich treści widoczne od razu",
+        "uk": "Редактор застосунків: формат і кольори всього вмісту видно одразу",
+        "zh-cn": "应用编辑器：所有内容的格式和颜色直接可见"
+      },
       "0.2.0": {
         "en": "Renamed to awtrix-ng-admin; new app editor with live preview, areas and templates; own clock with many settings; folder \"all\" for all devices. Apps of 0.1.0 are not taken over",
         "de": "Umbenannt in awtrix-ng-admin; neuer App-Editor mit Live-Vorschau, Bereichen und Vorlagen; eigene Uhr mit vielen Einstellungen; Ordner „all“ für alle Uhren. Apps aus 0.1.0 werden nicht übernommen",

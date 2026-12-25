@@ -1,6 +1,6 @@
 {
   "name": "iobroker.awtrix-ng-admin",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Controls several Awtrix NG devices (e.g. Ulanzi TC001, TC002) with one instance via HTTP",
   "author": {
     "name": "Beast-Panik"
