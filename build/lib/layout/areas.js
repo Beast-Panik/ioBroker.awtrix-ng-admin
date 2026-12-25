@@ -114,6 +114,16 @@ function normalizeContent(raw) {
   result.text = text(c.text);
   result.before = text(c.before, 100);
   result.after = text(c.after, 100);
+  for (const key of ["before", "after"]) {
+    const color = c[`${key}Color`];
+    if (typeof color === "string" && /^#[0-9A-Fa-f]{6}$/.test(color)) {
+      result[`${key}Color`] = color.toUpperCase();
+    }
+    const size = c[`${key}Size`];
+    if (size === "bottom" || size === "top") {
+      result[`${key}Size`] = size;
+    }
+  }
   result.icon = (_b = text(c.icon, 100)) == null ? void 0 : _b.trim();
   result.historyInstance = (_c = text(c.historyInstance, 100)) == null ? void 0 : _c.trim();
   for (const key of Object.keys(result)) {
@@ -217,21 +227,36 @@ function contentElement(content, box = [0, 0, 1, 1]) {
     thresholds: content.thresholds
   };
 }
-function smallSeconds(content, now, width, height) {
-  var _a, _b, _c, _d;
+function textParts(content, value, now, small) {
+  const extra = (key) => {
+    var _a;
+    const size = content[`${key}Size`];
+    return {
+      text: (_a = content[key]) != null ? _a : "",
+      color: content[`${key}Color`],
+      ...small && (size === "bottom" || size === "top") ? { small: size } : {}
+    };
+  };
+  return [
+    extra("before"),
+    ...content.source === "time" ? (0, import_clock.timeParts)(now, content, small && isSmall(content.secondsSize)) : [{ text: value }],
+    extra("after")
+  ].filter((part) => part.text);
+}
+function isSmall(size) {
+  return size === "bottom" || size === "top";
+}
+function fitSmallParts(content, value, now, width, height) {
+  var _a;
   const size = (_a = content.size) != null ? _a : "auto";
-  if (!content.seconds || !["bottom", "top"].includes((_b = content.secondsSize) != null ? _b : "") || size === "small") {
+  const parts = textParts({ ...content, leadingZero: true }, value, now, true);
+  if (size === "small" || !parts.some((part) => part.small) || parts.every((part) => part.small)) {
     return void 0;
   }
-  const parts = [
-    { text: (_c = content.before) != null ? _c : "" },
-    ...(0, import_clock.timeParts)(now, { ...content, leadingZero: true }, true),
-    { text: (_d = content.after) != null ? _d : "" }
-  ];
   const styles = [
     ...size !== "medium" ? [
       { font: "small", scale: 2, tight: false },
-      { font: "small", scale: 2, tight: true }
+      ...content.source === "time" ? [{ font: "small", scale: 2, tight: true }] : []
     ] : [],
     { font: MEDIUM_FONT, scale: 1, tight: false }
   ];
@@ -240,7 +265,7 @@ function smallSeconds(content, now, width, height) {
   );
 }
 function resolveArea(area, content, size, ctx, clock) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i;
   const box = area.places[size].box;
   if (isClockKind(content.kind)) {
     const commands = (0, import_clock.clockCommands)(content.kind, box, area.align, clock, content);
@@ -269,17 +294,13 @@ function resolveArea(area, content, size, ctx, clock) {
   const moving = ticks(content) ? "never" : (_e = content.scroll) != null ? _e : "auto";
   const wanted = (_f = content.size) != null ? _f : "auto";
   const wantsDouble = moving !== "always" && (wanted === "auto" || wanted === "large");
-  const mini = moving === "never" ? smallSeconds(content, clock.now, room, h) : void 0;
+  const mini = moving === "always" ? void 0 : fitSmallParts(content, value, clock.now, room, h);
   const tight = mini ? mini.tight : wantsDouble && content.source === "time" && h >= 10 && !(0, import_render.fitsDoubled)(shown, room, h) && (0, import_clock.drawnWidth)(shown, "small", 2, true) <= room;
   const doubled = mini ? mini.scale === 2 : tight || wantsDouble && (0, import_render.fitsDoubled)(shown, room, h);
   const fitsMedium = h >= 8 && (moving !== "never" || (0, import_fonts.textWidth)(shown, MEDIUM_FONT) <= room);
   const medium = !doubled && (!!mini || fitsMedium) && (!!mini || wanted === "medium" || wanted === "large" || wanted === "auto" && moving === "always" && h >= 10);
   const font = medium ? MEDIUM_FONT : "small";
-  const parts = [
-    { text: (_g = content.before) != null ? _g : "" },
-    ...content.source === "time" ? (0, import_clock.timeParts)(clock.now, content, !!mini) : [{ text: value }],
-    { text: (_h = content.after) != null ? _h : "" }
-  ];
+  const parts = textParts(content, value, clock.now, !!mini);
   const drawnParts = (0, import_clock.partsWidth)(parts, { font, scale: doubled ? 2 : 1, tight });
   const width = mini ? drawnParts : tight ? (0, import_clock.drawnWidth)(shown, "small", 2, true) : doubled ? small * 2 : (0, import_fonts.textWidth)(shown, font);
   let align = area.align;
@@ -293,7 +314,7 @@ function resolveArea(area, content, size, ctx, clock) {
         type: "icon",
         box: [start, y + Math.floor((h - ICON_WIDTH) / 2), ICON_WIDTH, ICON_WIDTH],
         source: "static",
-        icon: (_i = content.icon) != null ? _i : ""
+        icon: (_g = content.icon) != null ? _g : ""
       },
       icon: content.icon
     });
@@ -302,18 +323,18 @@ function resolveArea(area, content, size, ctx, clock) {
     align = "start";
   }
   const scrolls = moving === "always" || moving !== "never" && width > w;
-  const speed = SCROLL_SPEED[(_j = content.speed) != null ? _j : "normal"];
-  const drawn = content.source === "time" && !scrolls && (!!mini || tight || content.blink || !!content.color2 || !!content.color3);
+  const speed = SCROLL_SPEED[(_h = content.speed) != null ? _h : "normal"];
+  const colored = parts.some((part) => part.color !== void 0);
+  const drawn = !scrolls && (!!mini || tight || content.source === "time" && !!content.blink || colored && parts.every((part) => (0, import_clock.canDraw)(part.text, font)));
   if (drawn) {
     const scale = doubled ? 2 : 1;
     const free = w - drawnParts;
-    const color = (_k = content.color) != null ? _k : "#FFFFFF";
     elements.push({
       element: { id: content.id, type: "draw", box: [x, y, w, h] },
       commands: (0, import_clock.partCommands)([x, y, w, h], parts, {
         x: free <= 0 || align === "start" ? 0 : align === "end" ? free : Math.floor(free / 2),
         top: Math.floor((h - (0, import_fonts.fontMetrics)(font).capHeight * scale) / 2),
-        color,
+        color: (_i = resolved.color) != null ? _i : "#FFFFFF",
         font,
         scale,
         tight
@@ -331,7 +352,11 @@ function resolveArea(area, content, size, ctx, clock) {
         speed,
         ...doubled ? { scale: 2 } : {}
       },
-      text: shown
+      text: shown,
+      ...colored && !doubled ? { pieces: parts.map((part) => {
+        var _a2, _b2;
+        return { text: part.text, color: (_b2 = (_a2 = part.color) != null ? _a2 : resolved.color) != null ? _b2 : "#FFFFFF" };
+      }) } : {}
     });
   }
   return {
@@ -360,7 +385,7 @@ function classicTexts(elements, width) {
   const warnings = [];
   let scrolling = false;
   const result = elements.map((r) => {
-    var _a;
+    var _a, _b, _c;
     const e = r.element;
     if (e.type !== "text" || !r.text) {
       return r;
@@ -374,10 +399,10 @@ function classicTexts(elements, width) {
       const free = e.box[2] - (0, import_clock.drawnWidth)(r.text, MEDIUM_FONT);
       return {
         element: { id: e.id, type: "draw", box: e.box },
-        commands: (0, import_clock.partCommands)(e.box, [{ text: r.text }], {
+        commands: (0, import_clock.partCommands)(e.box, (_a = r.pieces) != null ? _a : [{ text: r.text }], {
           x: e.align === "end" ? free : e.align === "center" ? Math.floor(free / 2) : 0,
           top: Math.floor((e.box[3] - (0, import_fonts.fontMetrics)(MEDIUM_FONT).capHeight) / 2),
-          color: (_a = r.color) != null ? _a : "#FFFFFF",
+          color: (_b = r.color) != null ? _b : "#FFFFFF",
           font: MEDIUM_FONT
         })
       };
@@ -386,7 +411,18 @@ function classicTexts(elements, width) {
     if (text2 !== r.text.trimEnd()) {
       warnings.push(`"${r.text}" is too long for its area and is cut off`);
     }
-    return { ...r, text: text2, element: { ...e, font: "small", scroll: "never" } };
+    if (r.pieces && (0, import_clock.canDraw)(text2, "small")) {
+      const free = e.box[2] - (0, import_clock.drawnWidth)(text2);
+      return {
+        element: { id: e.id, type: "draw", box: e.box },
+        commands: (0, import_clock.partCommands)(e.box, (0, import_render.cutPieces)(r.pieces, text2.length), {
+          x: e.align === "end" ? free : e.align === "center" ? Math.floor(free / 2) : 0,
+          top: Math.floor((e.box[3] - (0, import_fonts.fontMetrics)("small").capHeight) / 2),
+          color: (_c = r.color) != null ? _c : "#FFFFFF"
+        })
+      };
+    }
+    return { ...r, text: text2, pieces: void 0, element: { ...e, font: "small", scroll: "never" } };
   });
   return { elements: result, warnings };
 }

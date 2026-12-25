@@ -26,7 +26,7 @@ var import_fonts = require("./fonts");
 var import_glyphs = require("./glyphs");
 var import_render = require("./render");
 function pagePixels(elements, width, height, options) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
   const pixels = new Array(width * height).fill((_a = options.background) != null ? _a : null);
   for (const r of elements) {
     const e = r.element;
@@ -71,30 +71,33 @@ function pagePixels(elements, width, height, options) {
         starts.push(left - offset + length);
       }
       const metrics = (0, import_fonts.fontMetrics)(font);
+      const chars = ((_e = r.pieces) != null ? _e : [{ text: r.text, color }]).flatMap(
+        (piece) => [...piece.text].map((char) => [char, piece.color])
+      );
       for (const start of starts) {
         let cursor = start;
-        for (const char of r.text) {
+        for (const [char, charColor] of chars) {
           const position = cursor;
-          ((_e = (0, import_glyphs.glyphRows)(font, char)) != null ? _e : []).forEach((bits, row) => {
+          ((_f = (0, import_glyphs.glyphRows)(font, char)) != null ? _f : []).forEach((bits, row) => {
             for (let column = 0; bits >> column; column++) {
               if (bits >> column & 1) {
-                set(position + column, top - 1 + row, color);
+                set(position + column, top - 1 + row, charColor);
               }
             }
           });
-          cursor += (_f = metrics.widths[char]) != null ? _f : metrics.defaultWidth;
+          cursor += (_g = metrics.widths[char]) != null ? _g : metrics.defaultWidth;
         }
       }
     } else if (e.type === "draw") {
-      run((_g = r.commands) != null ? _g : [], x, y);
+      run((_h = r.commands) != null ? _h : [], x, y);
     } else if (e.type === "progress") {
-      run((0, import_render.progressCommands)(e.box, (_h = r.percent) != null ? _h : 0, color, (_i = e.trackColor) != null ? _i : "#333333"));
+      run((0, import_render.progressCommands)(e.box, (_i = r.percent) != null ? _i : 0, color, (_j = e.trackColor) != null ? _j : "#333333"));
     } else if (e.type === "chart") {
-      run((0, import_render.chartCommands)(e.box, (_j = r.values) != null ? _j : [], e.chartType, color));
+      run((0, import_render.chartCommands)(e.box, (_k = r.values) != null ? _k : [], e.chartType, color));
     } else if (e.type === "icon") {
-      const image = options.icon((_k = r.icon) != null ? _k : "");
-      const dx = x + Math.floor((w - ((_l = image == null ? void 0 : image.width) != null ? _l : 0)) / 2);
-      const dy = y + Math.floor((h - ((_m = image == null ? void 0 : image.height) != null ? _m : 0)) / 2);
+      const image = options.icon((_l = r.icon) != null ? _l : "");
+      const dx = x + Math.floor((w - ((_m = image == null ? void 0 : image.width) != null ? _m : 0)) / 2);
+      const dy = y + Math.floor((h - ((_n = image == null ? void 0 : image.height) != null ? _n : 0)) / 2);
       image == null ? void 0 : image.pixels.forEach((value, i) => set(dx + i % image.width, dy + Math.floor(i / image.width), value));
     }
   }

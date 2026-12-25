@@ -20,6 +20,7 @@ var render_exports = {};
 __export(render_exports, {
   chartCommands: () => chartCommands,
   chartRange: () => chartRange,
+  cutPieces: () => cutPieces,
   doubledTextCommands: () => doubledTextCommands,
   fitsDoubled: () => fitsDoubled,
   pickVariant: () => pickVariant,
@@ -89,6 +90,14 @@ function doubledTextCommands(box, text, color, align) {
   return commands;
 }
 const MAX_TEXT_LENGTH = 400;
+function cutPieces(pieces, length) {
+  let left = length;
+  return pieces.flatMap((piece) => {
+    const text = piece.text.slice(0, left);
+    left -= text.length;
+    return text ? [{ ...piece, text }] : [];
+  });
+}
 function applyCase(text, textCase, uppercase) {
   const upper = textCase === "upper" || (textCase != null ? textCase : "inherit") === "inherit" && uppercase;
   return upper ? text.toUpperCase() : text;
@@ -139,7 +148,7 @@ function renderRegions(picked, resolved, display) {
         const region = {
           id: e.id,
           box,
-          text,
+          text: r.pieces ? cutPieces(r.pieces, MAX_TEXT_LENGTH) : text,
           color: r.color,
           align: (_d = e.align) != null ? _d : "start",
           valign: (_e = e.valign) != null ? _e : "center",
@@ -314,7 +323,7 @@ function renderClassic(picked, resolved, display) {
     switch (e.type) {
       case "text": {
         if (r === mainText) {
-          payload.text = ((_a = r.text) != null ? _a : "").slice(0, MAX_TEXT_LENGTH);
+          payload.text = r.pieces ? cutPieces(r.pieces, MAX_TEXT_LENGTH) : ((_a = r.text) != null ? _a : "").slice(0, MAX_TEXT_LENGTH);
           payload.textColor = r.color;
           payload.textCase = (_b = e.textCase) != null ? _b : "inherit";
           break;
@@ -410,6 +419,7 @@ function renderLayout(picked, resolved, display) {
 0 && (module.exports = {
   chartCommands,
   chartRange,
+  cutPieces,
   doubledTextCommands,
   fitsDoubled,
   pickVariant,
