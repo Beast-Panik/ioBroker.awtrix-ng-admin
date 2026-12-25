@@ -271,8 +271,10 @@ function resolveTargetDevices(selector, devices) {
   return { targets: names, error: null };
 }
 function appMatchesDevice(app, deviceName) {
-  const names = (typeof app.devices === "string" ? app.devices.split(",") : Array.isArray(app.devices) ? app.devices : []).map((name) => String(name).trim()).filter(Boolean);
-  return names.length === 0 || names.includes(deviceName);
+  if (app.enabled === false) {
+    return false;
+  }
+  return Array.isArray(app.devices) ? app.devices.includes(deviceName) : true;
 }
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {

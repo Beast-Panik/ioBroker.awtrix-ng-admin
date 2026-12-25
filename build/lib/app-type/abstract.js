@@ -345,6 +345,7 @@ var AppType;
               ack: true,
               c: "onStateChange"
             });
+            await this.device.appEnabledChanged();
           }).catch((error) => {
             this.device.log.warn(
               `[onStateChange] ${appName}: Unable to change enabled state of app: ${error}`

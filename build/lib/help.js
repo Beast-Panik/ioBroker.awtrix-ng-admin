@@ -31,8 +31,8 @@ const COMMANDS = [
   { command: "getIcons", write: false },
   { command: "getDisplays", write: false },
   { command: "getIconImage", write: false },
-  { command: "getAppValues", write: false },
-  { command: "previewLayout", write: true },
+  { command: "getScreen", write: false },
+  { command: "previewApp", write: true },
   { command: "discover", write: false },
   { command: "findDevices", write: false },
   { command: "adoptDevices", write: false }
@@ -57,9 +57,9 @@ addressed.
   wakeup (true: shown even while the display is off), sound (like the message of audio, without station), effect (a
   name of getBackgroundEffects), progress (0-100), name (identifier). Options with null are left out, repeat and
   durationMs <= 0 too.
-  With app (name of a custom, history or expert app with a layout of the layout editor) the notification shows the
-  layout of that app with its current values instead of text: then just name, hold, stack, wakeup, sound, durationMs
-  and repeat are used. A device on which the app is not shown answers an error.
+  With app (name of an app of the instance settings) the notification shows that app once with its current values
+  instead of text: then just name, hold, stack, wakeup, sound, durationMs and repeat are used. A device on which the
+  app is not shown answers an error.
 - audio: plays a sound in the group alert on all enabled devices: a stored name (string, without extension: an MP3
   file, else a melody), an object with exactly one source: {file}, {rtttl: "beep:d=4,o=5,b=120:c,e,g"}, {song},
   {speech}, {track} or {station} (internet radio: station name, index or stream URL), optionally loop (true), or a
@@ -68,16 +68,15 @@ addressed.
 - getDevices {}: the names of the configured devices [{value, label}].
 - getBackgroundEffects {device}: the names of the effects [{value, label}], made for the settings.
 - getIcons {device}: the icons stored on the connected devices [{value, label}].
-- getDisplays {}: used by the layout editor - {displays: [{name, enabled, connected, model, width, height, layouts
+- getDisplays {}: used by the app editor - {displays: [{name, enabled, connected, model, width, height, layouts
   (true: region layouts, e.g. TC002), fonts, uppercase (global setting of the device)}], sizes: ["32x8", "52x16", ...]}
   (width / height / layouts / uppercase null until the device was reached).
-- getIconImage {icon, device}: used by the layout editor - {data: data URL of the icon file} or {error}.
-- getAppValues {app}: used by the layout editor - current values of the layout source "app" of a custom, history or
-  expert app: {device, values: {text, color, icon, value, unit, chart}} of the first device that shows it, or {error}.
-- previewLayout {device, layout, app, variant}: used by the layout editor - shows the layout (app: values of the
-  source "app" and inputs of that app; variant: e.g. "32x8", default the one the device would choose) about one
-  second as held notification on the device and answers {width, height, pixels (0xRRGGBB row by row), variant,
-  offset, warnings, payload} or {error}.
+- getIconImage {icon, device}: used by the app editor - {data: data URL of the icon file} or {error}.
+- getScreen {device}: what the clock shows at the moment - {width, height, pixels (0xRRGGBB row by row), app (name)}
+  or {error}.
+- previewApp {device, areas, name, background}: used by the app editor - shows the areas of an app (format of
+  native.apps[].areas; name: app whose script values are used) for 10 seconds as notification on the device and
+  answers {width, height, pixels, warnings} or {error}.
 - discover {timeoutMs}: searches Awtrix NG devices in the local network (mDNS service _awtrixng._tcp and UDP
   broadcast FIND_AWTRIXNG) and checks each one over HTTP. Answers {error: null, devices: [{id (uid / MAC), name,
   host, port, version, boardType, reachable, authRequired, sources}]}. Takes timeoutMs (default 3000, 1000-10000)
@@ -94,7 +93,7 @@ An unknown command answers {error: "Unknown command ..."}, a message of the wron
 
 States below awtrix-ng-admin.0.<device>, written with ack false:
 - notification.dismiss (true): removes a notification that is held.
-- notification.app (name of an app with layout): shows the layout of that app once as notification.
+- notification.app (name of an app of the instance settings): shows that app once as notification.
 - display.power (true / false), display.overlay (none, drizzle, frost, rain, snow, storm, thunder).
 - settings.brightness.brightness (0-255), settings.brightness.autoBrightness (true / false),
   settings.audio.volume / radioVolume / appVolume / alertVolume (0-100). Other settings.* map device settings.
@@ -108,16 +107,15 @@ States below awtrix-ng-admin.0.<device>, written with ack false:
   request.
 - read-only: info.connection, meta.model (e.g. TC002), meta.version (firmware), sensor.temp, sensor.humidity, sensor.lux, display.brightness, device.battery,
   device.firmware.available, device.firmware.latestVersion, display.content (screen as SVG, if enabled).
-Below the instance: info.connection (true if at least one device is connected) and apps.<expert app>.* (text, icon,
-textColor, backgroundColor, durationMs, overlay, scrollSpeed, progress.*, baseObject): the inputs of an expert app,
-shown on all devices the app is assigned to; apps.<expert app>.layout.<element> are the inputs of the layout elements
-with the source "input" (text: text, icon: icon name, progress: number, chart: JSON list of numbers).
+Below the instance: info.connection (true if at least one device is connected) and apps.<app>.<content>: contents of
+apps whose source is "script" (text: any text or number, bar: number, chart: JSON list of numbers), shown on all
+devices the app is assigned to. Write them with ack false.
 Below the instance, folder all (write with ack false, goes to all enabled devices with a folder): all.<id> for every writable state
 of a device except device.firmware.* (e.g. all.display.power, all.settings.brightness.brightness, all.indicator.1.*,
 all.notification.dismiss) - the value is written to <device>.<id> of each enabled device; all.notification.text (text:
 notification on all enabled devices with the options all.notification.icon / textColor / durationMs / hold / wakeup /
 sound); all.notification.json (notification as JSON object, optional "device" like the message notification);
-all.notification.app (name of an app with layout: its layout as notification with the options durationMs / hold /
+all.notification.app (name of an app: shown once as notification with the options durationMs / hold /
 wakeup / sound).
 
 How to talk to the user:

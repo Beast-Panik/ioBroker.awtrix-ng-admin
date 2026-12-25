@@ -20,6 +20,8 @@ var render_exports = {};
 __export(render_exports, {
   chartCommands: () => chartCommands,
   chartRange: () => chartRange,
+  doubledTextCommands: () => doubledTextCommands,
+  fitsDoubled: () => fitsDoubled,
   pickVariant: () => pickVariant,
   progressCommands: () => progressCommands,
   renderClassic: () => renderClassic,
@@ -30,6 +32,7 @@ __export(render_exports, {
 module.exports = __toCommonJS(render_exports);
 var import_model = require("./model");
 var import_fonts = require("./fonts");
+var import_glyphs = require("./glyphs");
 function pickVariant(layout, display) {
   const exact = layout.variants[(0, import_model.sizeKey)(display.width, display.height)];
   if (exact) {
@@ -54,6 +57,36 @@ function pickVariant(layout, display) {
     dx: Math.floor((display.width - best.width) / 2),
     dy: Math.floor((display.height - best.height) / 2)
   };
+}
+function fitsDoubled(text, width, height) {
+  return height >= (0, import_fonts.fontMetrics)("small").capHeight * 2 && (0, import_fonts.textWidth)(text, "small") * 2 <= width && [...text].every((char) => {
+    var _a;
+    return char === " " || !!((_a = (0, import_glyphs.glyphRows)("small", char)) == null ? void 0 : _a.length);
+  });
+}
+function doubledTextCommands(box, text, color, align) {
+  var _a, _b;
+  const metrics = (0, import_fonts.fontMetrics)("small");
+  const free = box[2] - (0, import_fonts.textWidth)(text, "small") * 2;
+  let x = align === "start" ? 0 : align === "end" ? free : Math.floor(free / 2);
+  const top = Math.floor((box[3] - metrics.capHeight * 2) / 2);
+  const commands = [];
+  for (const char of text) {
+    ((_a = (0, import_glyphs.glyphRows)("small", char)) != null ? _a : []).forEach((bits, row) => {
+      for (let column = 0; column < 8; column++) {
+        let length = 0;
+        while (bits >> column + length & 1) {
+          length++;
+        }
+        if (length) {
+          commands.push(["rectFill", x + column * 2, top + (row - 1) * 2, length * 2, 2, color]);
+          column += length;
+        }
+      }
+    });
+    x += ((_b = metrics.widths[char]) != null ? _b : metrics.defaultWidth) * 2;
+  }
+  return commands;
 }
 const MAX_TEXT_LENGTH = 400;
 function applyCase(text, textCase, uppercase) {
@@ -83,7 +116,7 @@ function chartValues(values, width, type, count) {
   return values.slice(-limit).map((v) => Math.round(v));
 }
 function renderRegions(picked, resolved, display) {
-  var _a, _b, _c, _d, _e, _f;
+  var _a, _b, _c, _d, _e, _f, _g, _h;
   const warnings = [];
   const regions = [];
   for (const r of resolved) {
@@ -95,14 +128,22 @@ function renderRegions(picked, resolved, display) {
         if (!text.trim()) {
           break;
         }
+        if (e.scale === 2) {
+          regions.push({
+            id: e.id,
+            box,
+            draw: doubledTextCommands(box, text, (_b = r.color) != null ? _b : "#FFFFFF", (_c = e.align) != null ? _c : "start")
+          });
+          break;
+        }
         const region = {
           id: e.id,
           box,
           text,
           color: r.color,
-          align: (_b = e.align) != null ? _b : "start",
-          valign: (_c = e.valign) != null ? _c : "center",
-          textCase: (_d = e.textCase) != null ? _d : "inherit"
+          align: (_d = e.align) != null ? _d : "start",
+          valign: (_e = e.valign) != null ? _e : "center",
+          textCase: (_f = e.textCase) != null ? _f : "inherit"
         };
         if (e.font) {
           if (display.fonts.length && !display.fonts.includes(e.font)) {
@@ -114,7 +155,10 @@ function renderRegions(picked, resolved, display) {
         if (e.scroll === "never") {
           region.scroll = "static";
         } else if (e.scroll === "always") {
-          region.scroll = { mode: "loop", whenFits: "scroll" };
+          region.scroll = { mode: "loop", whenFits: "scroll", ...e.speed ? { speed: e.speed } : {} };
+        }
+        if (e.repeat !== void 0) {
+          region.repeat = e.repeat;
         }
         regions.push(region);
         break;
@@ -139,7 +183,7 @@ function renderRegions(picked, resolved, display) {
         }
         break;
       case "chart": {
-        if (!((_e = r.values) == null ? void 0 : _e.length)) {
+        if (!((_g = r.values) == null ? void 0 : _g.length)) {
           break;
         }
         const values = chartValues(r.values, box[2], e.chartType, e.count);
@@ -155,7 +199,7 @@ function renderRegions(picked, resolved, display) {
       case "rect":
       case "line": {
         const [, , w, h] = box;
-        const draw = e.type === "rect" ? [[e.fill ? "rectFill" : "rect", 0, 0, w, h, (_f = r.color) != null ? _f : "#FFFFFF"]] : [e.flip ? ["line", w - 1, 0, 0, h - 1, r.color] : ["line", 0, 0, w - 1, h - 1, r.color]];
+        const draw = e.type === "rect" ? [[e.fill ? "rectFill" : "rect", 0, 0, w, h, (_h = r.color) != null ? _h : "#FFFFFF"]] : [e.flip ? ["line", w - 1, 0, 0, h - 1, r.color] : ["line", 0, 0, w - 1, h - 1, r.color]];
         regions.push({ id: e.id, box, draw });
         break;
       }
@@ -343,7 +387,8 @@ function renderClassic(picked, resolved, display) {
     payload.overlay = picked.variant.overlay;
   }
   if (mainText) {
-    payload.scroll = { mode: "loop", whenFits: "scroll" };
+    const speed = mainText.element.type === "text" ? mainText.element.speed : void 0;
+    payload.scroll = { mode: "loop", whenFits: "scroll", ...speed ? { speed } : {} };
   }
   return { payload, warnings };
 }
@@ -354,6 +399,8 @@ function renderLayout(picked, resolved, display) {
 0 && (module.exports = {
   chartCommands,
   chartRange,
+  doubledTextCommands,
+  fitsDoubled,
   pickVariant,
   progressCommands,
   renderClassic,

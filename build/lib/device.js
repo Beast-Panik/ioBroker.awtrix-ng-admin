@@ -26,12 +26,10 @@ var import_awtrix_ng_api = require("awtrix-ng-api");
 var import_builtin = require("./app-type/builtin");
 var import_script = require("./app-type/script");
 var import_user = require("./app-type/user");
-var import_custom = require("./app-type/user/custom");
-var import_expert = require("./app-type/user/expert");
-var import_history = require("./app-type/user/history");
 var import_melody = require("./audio/melody");
 var import_mp3 = require("./audio/mp3");
 var import_radio = require("./audio/radio");
+var import_clock_reserve = require("./clock-reserve");
 var import_device_config = require("./device-config");
 var import_device_objects = require("./device-objects");
 var import_discovery = require("./discovery");
@@ -606,9 +604,9 @@ class AwtrixDevice extends import_node_events.EventEmitter {
     };
   }
   /**
-   * Layout of an app with the current values as notification page (without the lifetime of the app)
+   * Page of an app with the current values as notification (without the lifetime of the app)
    *
-   * @param name - name of an app with layout (custom, history or expert app shown on this device)
+   * @param name - name of an app of the instance configuration shown on this device
    */
   async renderAppNotification(name) {
     var _a;
@@ -616,34 +614,15 @@ class AwtrixDevice extends import_node_events.EventEmitter {
     if (!app) {
       throw new Error(`App "${name}" is not shown on this device`);
     }
-    if (!app.hasLayout()) {
-      throw new Error(`App "${name}" has no layout`);
-    }
-    const result = await app.renderLayout();
+    const result = await app.renderPage();
     if (!result.payload) {
-      throw new Error((_a = result.error) != null ? _a : "unable to render the layout");
+      throw new Error((_a = result.error) != null ? _a : "unable to render the app");
     }
     const { lifetimeMs, lifetimeExpiry, ...payload } = result.payload;
     return payload;
   }
   /**
-   * Fonts of the device (for the layout editor)
-   */
-  getFonts() {
-    return this.capabilities.fonts;
-  }
-  /**
-   * Shows the apps with a layout again (e.g. after a change of the setting "uppercase")
-   */
-  async refreshLayoutApps() {
-    for (const app of this.apps) {
-      if (app instanceof import_user.AppType.UserApp && app.hasLayout()) {
-        await app.refresh();
-      }
-    }
-  }
-  /**
-   * App of this adapter (custom, history or expert app) by name
+   * App of the instance configuration by name
    *
    * @param name - name of the app
    */
@@ -967,7 +946,11 @@ class AwtrixDevice extends import_node_events.EventEmitter {
       if (typeof content.uppercase === "boolean" && content.uppercase !== this.uppercase) {
         this.uppercase = content.uppercase;
         if (this.capabilities.loaded && !this.capabilities.layouts) {
-          await this.refreshLayoutApps();
+          for (const app of this.apps) {
+            if (app instanceof import_user.AppType.UserApp) {
+              await app.refresh();
+            }
+          }
         }
       }
       const settingsStates = await this.getObjectViewAsync("system", "state", {
@@ -1083,6 +1066,8 @@ class AwtrixDevice extends import_node_events.EventEmitter {
       "humidity",
       "battery",
       "status",
+      // script of this adapter
+      import_clock_reserve.CLOCK_RESERVE_NAME.toLowerCase(),
       // reserved by the device (routes)
       "active",
       "next",
@@ -1097,6 +1082,7 @@ class AwtrixDevice extends import_node_events.EventEmitter {
     return this.apps.find((app) => app.getName() === name);
   }
   async createAppObjects() {
+    var _a;
     if (!this.apiClient || !this.apiConnected) {
       throw new Error("API_OFFLINE");
     }
@@ -1108,11 +1094,9 @@ class AwtrixDevice extends import_node_events.EventEmitter {
       this.log.debug(`[createAppObjects] received error: ${error}`);
       throw error;
     }
-    const customAppDefs = this.config.customApps.filter((a) => (0, import_device_config.appMatchesDevice)(a, this.name));
-    const historyAppDefs = this.config.historyApps.filter((a) => (0, import_device_config.appMatchesDevice)(a, this.name));
-    const expertAppDefs = this.config.expertApps.filter((a) => (0, import_device_config.appMatchesDevice)(a, this.name));
+    const userAppDefs = ((_a = this.config.apps) != null ? _a : []).filter((a) => (0, import_device_config.appMatchesDevice)(a, this.name));
     const builtinApps = content.filter((a) => a.origin === "builtin").map((a) => a.name);
-    const scriptApps = content.filter((a) => a.origin === "script").map((a) => a.name);
+    const scriptApps = content.filter((a) => a.origin === "script" && a.name !== import_clock_reserve.CLOCK_RESERVE_NAME).map((a) => a.name);
     for (const app of [...this.apps]) {
       const vanished = app instanceof import_builtin.AppType.Builtin && !builtinApps.includes(app.getName()) || app instanceof import_script.AppType.Script && !scriptApps.includes(app.getName());
       if (vanished) {
@@ -1131,43 +1115,17 @@ class AwtrixDevice extends import_node_events.EventEmitter {
         this.apps.push(new import_script.AppType.Script(apiClient, this, scriptAppName));
       }
     }
-    for (const customApp of customAppDefs) {
-      if (!this.isValidUserAppName(customApp.name)) {
+    for (const definition of userAppDefs) {
+      if (!this.isValidUserAppName(definition.name)) {
         this.log.warn(
-          `App name "${customApp.name}" is invalid or reserved (allowed: A-Z, a-z, 0-9, _ and -, max. 32 characters). Skipping custom app!`
+          `App name "${definition.name}" is invalid or reserved (allowed: A-Z, a-z, 0-9, _ and -, max. 32 characters). Skipping app!`
         );
-      } else if (!this.findAppWithName(customApp.name)) {
-        this.apps.push(new import_custom.AppType.Custom(apiClient, this, customApp));
-      } else {
-        this.log.warn(`App with name ${customApp.name} already exists. Skipping custom app!`);
+      } else if (!this.findAppWithName(definition.name)) {
+        this.apps.push(new import_user.AppType.UserApp(apiClient, this, definition));
       }
     }
-    for (const historyApp of historyAppDefs) {
-      if (!this.isValidUserAppName(historyApp.name)) {
-        this.log.warn(
-          `App name "${historyApp.name}" is invalid or reserved (allowed: A-Z, a-z, 0-9, _ and -, max. 32 characters). Skipping history app!`
-        );
-      } else if (!this.findAppWithName(historyApp.name)) {
-        this.apps.push(new import_history.AppType.History(apiClient, this, historyApp));
-      } else {
-        this.log.warn(`App with name ${historyApp.name} already exists. Skipping history app!`);
-      }
-    }
-    for (const expertApp of expertAppDefs) {
-      if (!this.isValidUserAppName(expertApp.name)) {
-        this.log.warn(
-          `App name "${expertApp.name}" is invalid or reserved (allowed: A-Z, a-z, 0-9, _ and -, max. 32 characters). Skipping expert app!`
-        );
-      } else if (!this.findAppWithName(expertApp.name)) {
-        this.apps.push(new import_expert.AppType.Expert(apiClient, this, expertApp));
-      } else {
-        this.log.warn(`App with name ${expertApp.name} already exists. Skipping expert app!`);
-      }
-    }
-    const customApps = customAppDefs.map((a) => a.name);
-    const historyApps = historyAppDefs.map((a) => a.name);
-    const expertApps = expertAppDefs.map((a) => a.name);
-    const allApps = [...builtinApps, ...scriptApps, ...customApps, ...historyApps, ...expertApps];
+    const userApps = userAppDefs.map((a) => a.name);
+    const allApps = [...builtinApps, ...scriptApps, ...userApps.filter((name) => !scriptApps.includes(name))];
     const appsAll = [];
     const appsKeep = [];
     const failedApps = [];
@@ -1184,9 +1142,7 @@ class AwtrixDevice extends import_node_events.EventEmitter {
     for (const name of allApps) {
       const isBuiltinApp = builtinApps.includes(name);
       const isScriptApp = scriptApps.includes(name);
-      const isCustomApp = customApps.includes(name);
-      const isHistoryApp = historyApps.includes(name);
-      const isExpertApp = expertApps.includes(name);
+      const isUserApp = userApps.includes(name);
       const app = this.findAppWithName(name);
       if (app) {
         this.log.debug(`[createAppObjects] found (keep): apps.${app.getNameClean()}`);
@@ -1202,9 +1158,7 @@ class AwtrixDevice extends import_node_events.EventEmitter {
             native: {
               isBuiltinApp,
               isScriptApp,
-              isCustomApp,
-              isHistoryApp,
-              isExpertApp
+              isUserApp
             }
           });
           const appInfo = content.find((a) => a.name === app.getName());
@@ -1225,10 +1179,55 @@ class AwtrixDevice extends import_node_events.EventEmitter {
     }
     await this.runAppOrderExclusive(() => this.normalizeAppOrder());
     await this.sendAppOrder();
+    await this.updateClockReserve(content);
     if (failedApps.length > 0) {
       throw new Error(`Unable to initialize apps: ${failedApps.join(", ")}`);
     }
     return appsKeep.length;
+  }
+  /**
+   * While the built-in time is switched off, a script shows the time as long as the own clock app is missing
+   * (e.g. ioBroker is not running) - else the display would stay dark. The script is removed if it is not needed.
+   *
+   * @param content - apps of the device
+   */
+  async updateClockReserve(content) {
+    const client = this.apiClient;
+    const display = this.getDisplayInfo();
+    if (!client || !display) {
+      return;
+    }
+    try {
+      const list = content != null ? content : await client.apps.list();
+      const installed = list.some((a) => a.name === import_clock_reserve.CLOCK_RESERVE_NAME && a.origin === "script");
+      const clock = this.apps.find((a) => a instanceof import_user.AppType.UserApp && a.isClock() && a.enabled());
+      const builtin = this.findAppWithName("Time");
+      if (!clock || !builtin || builtin.enabled()) {
+        if (installed) {
+          await client.scripts.delete(import_clock_reserve.CLOCK_RESERVE_NAME);
+        }
+        return;
+      }
+      const auth = this.adapter.getAuth(this.definition);
+      const source = (0, import_clock_reserve.clockReserveScript)(
+        clock.getName(),
+        display,
+        auth ? `Basic ${Buffer.from(`${auth.username}:${auth.password}`).toString("base64")}` : void 0
+      );
+      if (!installed || await client.scripts.getSource(import_clock_reserve.CLOCK_RESERVE_NAME) !== source) {
+        const result = await client.scripts.install(import_clock_reserve.CLOCK_RESERVE_NAME, source);
+        if (result.error) {
+          throw new Error(result.error.message);
+        }
+        this.log.info("Installed the script that shows the time while ioBroker is not running");
+      }
+    } catch (error) {
+      this.log.warn(`Unable to update the script "${import_clock_reserve.CLOCK_RESERVE_NAME}": ${this.errorToString(error)}`);
+    }
+  }
+  /** An app has been switched on or off */
+  async appEnabledChanged() {
+    await this.updateClockReserve();
   }
   async refreshAppOrder() {
     if (this.apiClient && this.apiConnected) {

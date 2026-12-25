@@ -23,9 +23,6 @@ __export(model_exports, {
   MAX_ELEMENTS: () => MAX_ELEMENTS,
   STANDARD_SIZES: () => STANDARD_SIZES,
   clampBox: () => clampBox,
-  copyVariant: () => copyVariant,
-  hasLayout: () => hasLayout,
-  layoutElements: () => layoutElements,
   normalizeElement: () => normalizeElement,
   normalizeLayout: () => normalizeLayout,
   parseSizeKey: () => parseSizeKey,
@@ -49,18 +46,6 @@ function parseSizeKey(key) {
   const width = Number(match[1]);
   const height = Number(match[2]);
   return width > 0 && height > 0 ? { width, height } : void 0;
-}
-function hasLayout(layout) {
-  if (!layout || typeof layout !== "object") {
-    return false;
-  }
-  const variants = layout.variants;
-  if (!variants || typeof variants !== "object") {
-    return false;
-  }
-  return Object.entries(variants).some(
-    ([key, v]) => !!parseSizeKey(key) && !!v && (Array.isArray(v.elements) && v.elements.length > 0 || !!v.background || !!v.effect)
-  );
 }
 const ELEMENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
 const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
@@ -277,27 +262,6 @@ function normalizeLayout(raw) {
   }
   return layout;
 }
-function layoutElements(layout) {
-  const result = /* @__PURE__ */ new Map();
-  for (const variant of Object.values(layout.variants)) {
-    for (const element of variant.elements) {
-      if (!result.has(element.id)) {
-        result.set(element.id, element);
-      }
-    }
-  }
-  return result;
-}
-function copyVariant(variant, from, to) {
-  const dx = Math.floor((to.width - from.width) / 2);
-  const dy = Math.floor((to.height - from.height) / 2);
-  const copy = JSON.parse(JSON.stringify(variant));
-  copy.elements = copy.elements.map((element) => ({
-    ...element,
-    box: clampBox([element.box[0] + dx, element.box[1] + dy, element.box[2], element.box[3]], to.width, to.height)
-  }));
-  return copy;
-}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   ELEMENT_ID_PATTERN,
@@ -305,9 +269,6 @@ function copyVariant(variant, from, to) {
   MAX_ELEMENTS,
   STANDARD_SIZES,
   clampBox,
-  copyVariant,
-  hasLayout,
-  layoutElements,
   normalizeElement,
   normalizeLayout,
   parseSizeKey,
