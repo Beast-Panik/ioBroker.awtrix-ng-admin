@@ -263,6 +263,7 @@ The tab **Apps** of the instance configuration shows all apps as tiles with a li
 | Template | Content |
 |----------|---------|
 | Own clock | the time, below it date, weekday and your values in turn |
+| Clock with calendar | calendar sheet, time and the days of the week |
 | Several areas | the display is split, each area shows its own contents |
 | Show a value, Value with icon, Two values | values of states with their unit |
 | Bar, Chart | how full a value is, the course of the last values |
@@ -278,13 +279,31 @@ A click on a tile opens the app. Changes are transferred to the devices when you
 - **Display as:** text, icon and text, icon only, bar or chart. Icons are the names of the icons stored on the device. Charts need a history adapter (e.g. history, sql) which records the state, and are read again in the configured interval (tab Options, default 300 seconds).
 - **Scrolling:** automatically (if the text is too long), always or never, and the speed. A scrolling text always runs through completely before the next content or app is shown.
 - **Color**, also depending on the value (below / above a limit). "Try out" shows the effect in the preview.
-- Under **More:** text before and after, decimals, unit.
+- Time, date and weekday have their own settings under **Format and colors**, see [Design time, date and weekday](#design-time-date-and-weekday).
+- Under **More:** size of the text, text before and after, decimals, unit.
 
-Short texts in areas with a height of 10 pixels or more are shown in double size.
+The size "As large as possible" shows short texts in areas with a height of 10 pixels or more in double size. "Medium" needs a height of 8 pixels, "Large" 10. If a size does not fit, the adapter uses the next smaller one.
 
 **Large and small clock:** an app has one arrangement for the TC002 (52x16) and one for the TC001 and other devices with 32x8 pixels. Each area can be hidden per size. Devices with 32x8 pixels can scroll one text only, and only across the whole width (also to the right of an icon). Other texts which are too long are cut off there - the editor points it out, and the reason is in `<device>.apps.<name>.lastError`. If an app has no content for a device, it is not shown there.
 
 **What your clock shows:** below the tiles you see the real picture of each device and the order of its apps, the built-in ones too. Check marks and arrows take effect there at once, without saving.
+
+### Design time, date and weekday
+
+| Content | Display as | Settings |
+|---------|------------|----------|
+| Time | text | seconds, blinking colon, hour with one or two digits, 12-hour clock with or without AM / PM, own colors for colon and seconds |
+| Time | bar of the seconds | fills up every minute; color and rest of the bar |
+| Time | binary clock | with or without seconds; colors of hours, minutes and seconds |
+| Date | text | order, separator, year (none, 26, 2026), name of the month, weekday in front |
+| Date | calendar sheet | month or weekday at the top; colors of head, number and paper. The text at the top needs 13 x 11 pixels |
+| Date | month at a glance | one box per day, today highlighted; week starts on Monday or Sunday, three colors |
+| Weekday | text | full or short name |
+| Weekday | days of the week | seven lines, today highlighted; week starts on Monday or Sunday, three colors |
+
+A time with seconds or a blinking colon never scrolls. If it does not fit into its area, it is cut off and the editor points it out. `16:08:34` fits across the whole width of the TC002 in double size.
+
+Apps on the device have no running time. So the adapter transfers an app with seconds, a bar of the seconds or a blinking colon every second, all other clocks once a minute. With a poor WiFi connection a second may be missing or appear late. "Show on clock" is a still picture, the seconds do not run there.
 
 ### Own clock instead of the built-in time
 

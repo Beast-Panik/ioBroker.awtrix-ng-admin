@@ -17,7 +17,7 @@ export const STANDARD_SIZES: ReadonlyArray<{ width: number; height: number; labe
     { width: 52, height: 16, label: 'TC002 (52×16)' },
 ];
 
-export type ElementType = 'text' | 'icon' | 'progress' | 'chart' | 'rect' | 'line';
+export type ElementType = 'text' | 'icon' | 'progress' | 'chart' | 'rect' | 'line' | 'draw';
 
 /**
  * Where the value of an element comes from:
@@ -128,7 +128,12 @@ export interface ShapeElement extends ElementBase {
     flip?: boolean;
 }
 
-export type LayoutElement = TextElement | IconElement | ProgressElement | ChartElement | ShapeElement;
+/** Drawn by the adapter: the commands are part of the resolved element, relative to the box */
+export interface DrawElement extends ElementBase {
+    type: 'draw';
+}
+
+export type LayoutElement = TextElement | IconElement | ProgressElement | ChartElement | ShapeElement | DrawElement;
 
 export interface LayoutVariant {
     /** background color ('#RRGGBB') - ignored if effect is set */

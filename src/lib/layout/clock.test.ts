@@ -1,0 +1,164 @@
+import assert from 'node:assert/strict';
+import type { Area, AreaContent, AreaState, Page } from './areas';
+import { normalizeAreas, resolvePage, ticks } from './areas';
+import type { ClockKind, ClockOptions } from './clock';
+import { clockCommands, clockText, normalizeClockOptions } from './clock';
+import type { Box } from './model';
+import { pagePixels } from './pixels';
+import type { ValueContext } from './resolve';
+
+// Friday, 25.12.2026
+const now = new Date(2026, 11, 25, 15, 7, 9);
+const ctx: ValueContext = {
+    state: () => undefined,
+    input: () => undefined,
+    history: () => undefined,
+    formatNumber: value => String(value),
+};
+
+function areaWith(content: Partial<AreaContent>, box: Box, size = '52x16'): Area[] {
+    return normalizeAreas([
+        { id: 'a', contents: [{ id: 'c', color: '#FFFFFF', ...content }], places: { [size]: { box } } },
+    ]);
+}
+
+function pageOf(areas: Area[], time: Date, size = '52x16'): Page {
+    const states = new Map<string, AreaState>();
+    return resolvePage(areas, states, { size, regions: size === '52x16', ctx, now: time.getTime(), lang: 'de' });
+}
+
+/** Lines of the display, # = pixel */
+function draw(page: Page, width: number, height: number): string[] {
+    const pixels = pagePixels(page.elements, width, height, { icon: () => undefined, elapsed: () => 0 });
+    return Array.from({ length: height }, (_, y) =>
+        pixels
+            .slice(y * width, (y + 1) * width)
+            .map(p => (p ? '#' : '.'))
+            .join(''),
+    );
+}
+
+describe('layout/clock', () => {
+    it('formats the time', () => {
+        const time = (o: ClockOptions, at = now): string => clockText('time', at, 'de', o);
+        assert.equal(time({}), '15:07');
+        assert.equal(time({ seconds: true }), '15:07:09');
+        assert.equal(time({ hour12: true, ampm: true }), '03:07 PM');
+        assert.equal(time({ hour12: true, leadingZero: false }), '3:07');
+        assert.equal(time({ hour12: true, ampm: true }, new Date(2026, 0, 1, 0, 5)), '12:05 AM');
+        assert.equal(time({ ampm: true }), '15:07');
+    });
+
+    it('formats the date', () => {
+        const date = (o: ClockOptions, lang = 'de'): string => clockText('date', now, lang, o);
+        assert.equal(date({}), '25.12.');
+        assert.equal(date({}, 'en'), '12/25');
+        assert.equal(date({ dateYear: 'two' }), '25.12.26');
+        assert.equal(date({ dateOrder: 'ymd', dateSeparator: 'dash', dateYear: 'four' }), '2026-12-25');
+        assert.equal(date({ dateSeparator: 'slash' }), '25/12');
+        assert.equal(date({ monthNames: true, dateYear: 'four' }), '25. Dez 2026');
+        assert.equal(date({ monthNames: true }, 'en'), 'Dec 25');
+        assert.equal(date({ withWeekday: true }), 'Fr 25.12.');
+        assert.equal(clockText('weekday', now, 'de', { shortName: true }), 'Fr');
+    });
+
+    it('drops unknown settings and settings of other sources', () => {
+        assert.deepEqual(
+            normalizeClockOptions({ seconds: 'yes', dateOrder: 'x', color2: 'red', leadingZero: true }),
+            {},
+        );
+        const [area] = areaWith({ source: 'text', seconds: true, kind: 'sheet' }, [0, 0, 52, 16]);
+        assert.equal(area.contents[0].seconds, undefined);
+        assert.equal(area.contents[0].kind, 'text');
+        assert.equal(areaWith({ source: 'time', kind: 'sheet' }, [0, 0, 52, 16])[0].contents[0].kind, 'text');
+        assert.equal(areaWith({ source: 'date', kind: 'sheet' }, [0, 0, 52, 16])[0].contents[0].kind, 'sheet');
+    });
+
+    it('shows hours, minutes and seconds in double size across the large display', () => {
+        const page = pageOf(areaWith({ source: 'time', seconds: true }, [0, 0, 52, 10]), now);
+        const lines = draw(page, 52, 16);
+        const used = lines.flatMap(line => [...line].flatMap((c, x) => (c === '#' ? [x] : [])));
+        assert.ok(Math.min(...used) >= 1 && Math.max(...used) <= 50);
+        assert.equal(lines.filter(line => line.includes('#')).length, 10);
+        assert.deepEqual(page.warnings, []);
+    });
+
+    it('transfers every second only what changes every second', () => {
+        const next = (c: Partial<AreaContent>): number =>
+            pageOf(areaWith(c, [0, 0, 52, 10]), now).next! - now.getTime();
+        assert.equal(next({ source: 'time', seconds: true }), 1000);
+        assert.equal(next({ source: 'time', blink: true }), 1000);
+        assert.equal(next({ source: 'time', kind: 'seconds' }), 1000);
+        assert.equal(next({ source: 'time' }), 51_000);
+        assert.equal(next({ source: 'time', kind: 'binary' }), 51_000);
+        assert.equal(next({ source: 'date', kind: 'sheet' }), 51_000);
+        assert.equal(ticks({ id: 'c', kind: 'text', source: 'date', seconds: true }), false);
+    });
+
+    it('blinks without moving the numbers', () => {
+        const areas = areaWith({ source: 'time', blink: true }, [0, 0, 52, 5]);
+        const odd = draw(pageOf(areas, now), 52, 5);
+        const even = draw(pageOf(areas, new Date(now.getTime() + 1000)), 52, 5);
+        const count = (lines: string[]): number => lines.join('').split('#').length - 1;
+        assert.equal(count(even) - count(odd), 2);
+        odd.forEach((line, y) => [...line].forEach((c, x) => assert.ok(c === '.' || even[y][x] === '#')));
+    });
+
+    it('never scrolls a time with seconds, but cuts it off', () => {
+        const page = pageOf(
+            areaWith({ source: 'time', seconds: true, blink: true }, [0, 0, 20, 8], '32x8'),
+            now,
+            '32x8',
+        );
+        assert.equal(
+            page.elements.some(r => r.element.type === 'text' && r.element.scroll === 'always'),
+            false,
+        );
+        assert.equal(page.warnings.length, 1);
+        assert.ok(draw(page, 32, 8).every(line => !line.slice(20).includes('#')));
+    });
+
+    it('shows medium texts on small clocks too', () => {
+        const height = (size?: AreaContent['size']): number =>
+            draw(pageOf(areaWith({ source: 'time', size }, [0, 0, 32, 8], '32x8'), now, '32x8'), 32, 8).filter(line =>
+                line.includes('#'),
+            ).length;
+        assert.equal(height(), 5);
+        assert.equal(height('medium'), 7);
+    });
+
+    it('draws all kinds inside their area', () => {
+        const kinds: ClockKind[] = ['sheet', 'month', 'week', 'binary', 'seconds'];
+        const clock = { now, lang: 'de' };
+        for (const kind of kinds) {
+            for (let w = 1; w <= 52; w++) {
+                for (let h = 1; h <= 16; h++) {
+                    for (const align of ['start', 'center', 'end'] as const) {
+                        const commands = clockCommands(kind, [5, 0, w, h], align, clock, { seconds: true });
+                        for (const command of commands ?? []) {
+                            const [, x, y, cw, ch] = command as unknown as [string, number, number, number, number];
+                            const inside = x >= 0 && y >= 0 && cw > 0 && ch > 0 && x + cw <= w && y + ch <= h;
+                            assert.ok(inside, `${kind} ${w}x${h}: ${JSON.stringify(command)}`);
+                        }
+                    }
+                }
+            }
+            assert.equal(clockCommands(kind, [0, 0, 1, 1], 'start', clock, {}), undefined);
+        }
+    });
+
+    it('marks today in the week and in the month', () => {
+        const at = (o: ClockOptions): number =>
+            clockCommands('week', [0, 0, 7, 1], 'start', { now, lang: 'de' }, { color: '#111111', ...o })!.findIndex(
+                c => c[5] === '#111111',
+            );
+        assert.equal(at({}), 4);
+        assert.equal(at({ weekStart: 'sunday' }), 5);
+        const days = clockCommands('month', [0, 0, 20, 11], 'start', { now, lang: 'de' }, { color3: '#222222' })!;
+        assert.equal(days.length, 31);
+        assert.equal(
+            days.findIndex(c => c[5] === '#222222'),
+            24,
+        );
+    });
+});

@@ -263,6 +263,11 @@ export function renderRegions(picked: PickedVariant, resolved: ResolvedElement[]
                 });
                 break;
             }
+            case 'draw':
+                if (r.commands?.length) {
+                    regions.push({ id: e.id, box, draw: r.commands });
+                }
+                break;
             case 'rect':
             case 'line': {
                 const [, , w, h] = box;
@@ -493,6 +498,12 @@ export function renderClassic(picked: PickedVariant, resolved: ResolvedElement[]
             case 'chart':
                 if (r.values?.length) {
                     draw.push(...chartCommands(box, r.values, e.chartType, r.color ?? '#FF0000', e, e.count));
+                }
+                break;
+            case 'draw':
+                for (const command of r.commands ?? []) {
+                    const [op, x, y, ...rest] = command as [string, number, number, ...unknown[]];
+                    draw.push([op, x + box[0], y + box[1], ...rest] as unknown as DrawCommand);
                 }
                 break;
             case 'rect': {

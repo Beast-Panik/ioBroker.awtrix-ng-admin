@@ -2,6 +2,7 @@
  * Resolves the elements of a layout with the current values: texts with placeholders, colors, icons, progress and
  * chart values. Pure functions - the values come from a context (states, inputs, history data, values of the app).
  */
+import type { DrawCommand } from 'awtrix-ng-api';
 import type { LayoutElement, TextElement, Thresholds } from './model';
 
 /** Value and unit of a state */
@@ -52,6 +53,8 @@ export interface ResolvedElement {
     percent?: number;
     /** chart elements: values */
     values?: number[];
+    /** draw elements: commands relative to the box */
+    commands?: DrawCommand[];
 }
 
 /** Shown instead of a value which is not known (yet) */

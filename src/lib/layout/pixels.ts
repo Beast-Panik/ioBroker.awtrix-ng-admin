@@ -100,6 +100,8 @@ export function pagePixels(
                     cursor += metrics.widths[char] ?? metrics.defaultWidth;
                 }
             }
+        } else if (e.type === 'draw') {
+            run(r.commands ?? [], x, y);
         } else if (e.type === 'progress') {
             run(progressCommands(e.box, r.percent ?? 0, color, e.trackColor ?? '#333333'));
         } else if (e.type === 'chart') {

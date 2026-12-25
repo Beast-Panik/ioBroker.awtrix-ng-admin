@@ -165,6 +165,70 @@ const TEXTS: Record<string, string> = {
         'Choose an icon for area %s.|Wähl ein Symbol für Bereich %s.|Выберите значок для области %s.|Escolha um ícone para a área %s.|Kies een pictogram voor gebied %s.|Choisissez une icône pour la zone %s.|Scegli un’icona per l’area %s.|Elija un icono para la zona %s.|Wybierz ikonę dla obszaru %s.|Виберіть значок для області %s.|请为区域 %s 选择图标。',
     w_cut: '“%s” is too long for area %s and is cut off.|„%s“ ist zu lang für Bereich %s und wird abgeschnitten.|«%s» не помещается в область %s и обрезается.|«%s» é longo demais para a área %s e é cortado.|“%s” is te lang voor gebied %s en wordt afgekapt.|« %s » est trop long pour la zone %s et est coupé.|“%s” è troppo lungo per l’area %s e viene tagliato.|«%s» es demasiado largo para la zona %s y se corta.|„%s” jest za długie dla obszaru %s i zostanie obcięte.|«%s» задовге для області %s і обрізається.|“%s”对区域 %s 来说太长，将被截断。',
     w_char: 'The font of the clock has no character “%s”.|Das Zeichen „%s“ gibt es in der Schrift der Uhr nicht.|В шрифте часов нет символа «%s».|A fonte do relógio não tem o carácter «%s».|Het lettertype van de klok kent het teken “%s” niet.|La police de l’horloge n’a pas le caractère « %s ».|Il carattere “%s” non esiste nel font dell’orologio.|La fuente del reloj no tiene el carácter «%s».|Czcionka zegara nie ma znaku „%s”.|У шрифті годинника немає символу «%s».|时钟字体中没有字符“%s”。',
+    t_sheet:
+        'Clock with calendar|Uhr mit Kalender|Часы с календарём|Relógio com calendário|Klok met kalender|Horloge avec calendrier|Orologio con calendario|Reloj con calendario|Zegar z kalendarzem|Годинник із календарем|带日历的时钟',
+    t_sheet_d:
+        'Calendar sheet, time and the days of the week.|Kalenderblatt, Uhrzeit und Wochentagsleiste.|Листок календаря, время и дни недели.|Folha de calendário, hora e dias da semana.|Kalenderblad, tijd en weekdagen.|Feuille de calendrier, heure et jours de la semaine.|Foglio di calendario, ora e giorni della settimana.|Hoja de calendario, hora y días de la semana.|Kartka z kalendarza, czas i dni tygodnia.|Аркуш календаря, час і дні тижня.|日历页、时间和星期。',
+    k_seconds:
+        'Bar of the seconds|Sekundenbalken|Полоса секунд|Barra dos segundos|Secondenbalk|Barre des secondes|Barra dei secondi|Barra de segundos|Pasek sekund|Смуга секунд|秒数条',
+    k_binary:
+        'Binary clock|Binäruhr|Двоичные часы|Relógio binário|Binaire klok|Horloge binaire|Orologio binario|Reloj binario|Zegar binarny|Двійковий годинник|二进制时钟',
+    k_sheet:
+        'Calendar sheet|Kalenderblatt|Листок календаря|Folha de calendário|Kalenderblad|Feuille de calendrier|Foglio di calendario|Hoja de calendario|Kartka z kalendarza|Аркуш календаря|日历页',
+    k_month:
+        'Month at a glance|Monatsübersicht|Обзор месяца|Vista do mês|Maandoverzicht|Vue du mois|Vista del mese|Vista del mes|Widok miesiąca|Огляд місяця|月视图',
+    k_week: 'Days of the week|Wochentagsleiste|Дни недели|Dias da semana|Weekdagen|Jours de la semaine|Giorni della settimana|Días de la semana|Dni tygodnia|Дні тижня|星期条',
+    format: 'Format and colors|Format und Farben|Формат и цвета|Formato e cores|Formaat en kleuren|Format et couleurs|Formato e colori|Formato y colores|Format i kolory|Формат і кольори|格式和颜色',
+    withSeconds: 'Seconds|Sekunden|Секунды|Segundos|Seconden|Secondes|Secondi|Segundos|Sekundy|Секунди|秒',
+    blink: 'Colon blinks|Doppelpunkt blinkt|Двоеточие мигает|Dois pontos a piscar|Dubbele punt knippert|Deux-points clignotant|Due punti lampeggianti|Dos puntos parpadean|Dwukropek miga|Двокрапка блимає|冒号闪烁',
+    leadingZero:
+        'Hour with two digits|Stunde zweistellig|Час двумя цифрами|Hora com dois dígitos|Uur met twee cijfers|Heure à deux chiffres|Ora a due cifre|Hora con dos cifras|Godzina dwucyfrowa|Година двома цифрами|小时显示两位数',
+    hour12: '12-hour clock|12-Stunden-Uhr|12-часовой формат|Relógio de 12 horas|12-uursklok|Format 12 heures|Formato 12 ore|Formato de 12 horas|Zegar 12-godzinny|12-годинний формат|12 小时制',
+    ampm: 'Show AM / PM|AM / PM anzeigen|Показывать AM / PM|Mostrar AM / PM|AM / PM tonen|Afficher AM / PM|Mostra AM / PM|Mostrar AM / PM|Pokaż AM / PM|Показувати AM / PM|显示 AM / PM',
+    dateOrder: 'Order|Reihenfolge|Порядок|Ordem|Volgorde|Ordre|Ordine|Orden|Kolejność|Порядок|顺序',
+    o_d: 'Day|Tag|День|Dia|Dag|Jour|Giorno|Día|Dzień|День|日',
+    o_m: 'Month|Monat|Месяц|Mês|Maand|Mois|Mese|Mes|Miesiąc|Місяць|月',
+    o_y: 'Year|Jahr|Год|Ano|Jaar|Année|Anno|Año|Rok|Рік|年',
+    y_none: 'Not shown|Nicht anzeigen|Не показывать|Não mostrar|Niet tonen|Masquée|Non mostrare|No mostrar|Nie pokazuj|Не показувати|不显示',
+    dateSeparator:
+        'Separator|Trennzeichen|Разделитель|Separador|Scheidingsteken|Séparateur|Separatore|Separador|Separator|Роздільник|分隔符',
+    monthNames:
+        'Name of the month|Monat als Name|Название месяца|Nome do mês|Naam van de maand|Nom du mois|Nome del mese|Nombre del mes|Nazwa miesiąca|Назва місяця|月份名称',
+    withWeekday:
+        'Weekday in front|Wochentag davor|День недели впереди|Dia da semana antes|Weekdag ervoor|Jour de la semaine devant|Giorno della settimana prima|Día de la semana delante|Dzień tygodnia z przodu|День тижня попереду|前面显示星期',
+    shortName:
+        'Short name|Kurzer Name|Краткое название|Nome curto|Korte naam|Nom court|Nome breve|Nombre corto|Krótka nazwa|Коротка назва|简称',
+    weekStart:
+        'Week starts on|Woche beginnt am|Неделя начинается с|A semana começa em|Week begint op|La semaine commence le|La settimana inizia di|La semana empieza el|Tydzień zaczyna się w|Тиждень починається з|每周开始于',
+    monday: 'Monday|Montag|Понедельник|Segunda-feira|Maandag|Lundi|Lunedì|Lunes|Poniedziałek|Понеділок|星期一',
+    sunday: 'Sunday|Sonntag|Воскресенье|Domingo|Zondag|Dimanche|Domenica|Domingo|Niedziela|Неділя|星期日',
+    sheetHead:
+        'At the top of the sheet|Oben auf dem Blatt|Вверху листка|No topo da folha|Boven op het blad|En haut de la feuille|In alto sul foglio|En la parte superior|U góry kartki|Угорі аркуша|日历页顶部',
+    h_month: 'Month|Monat|Месяц|Mês|Maand|Mois|Mese|Mes|Miesiąc|Місяць|月份',
+    h_weekday:
+        'Weekday|Wochentag|День недели|Dia da semana|Weekdag|Jour de la semaine|Giorno della settimana|Día de la semana|Dzień tygodnia|День тижня|星期',
+    c_colon:
+        'Colon|Doppelpunkt|Двоеточие|Dois pontos|Dubbele punt|Deux-points|Due punti|Dos puntos|Dwukropek|Двокрапка|冒号',
+    c_seconds: 'Seconds|Sekunden|Секунды|Segundos|Seconden|Secondes|Secondi|Segundos|Sekundy|Секунди|秒',
+    c_hours: 'Hours|Stunden|Часы|Horas|Uren|Heures|Ore|Horas|Godziny|Години|小时',
+    c_minutes: 'Minutes|Minuten|Минуты|Minutos|Minuten|Minutes|Minuti|Minutos|Minuty|Хвилини|分钟',
+    c_bar: 'Bar|Balken|Полоса|Barra|Balk|Barre|Barra|Barra|Pasek|Смуга|进度条',
+    c_track:
+        'Rest of the bar|Rest des Balkens|Остаток полосы|Resto da barra|Rest van de balk|Reste de la barre|Resto della barra|Resto de la barra|Reszta paska|Решта смуги|剩余部分',
+    c_head: 'Top of the sheet|Kopf des Blatts|Верх листка|Topo da folha|Bovenkant van het blad|Haut de la feuille|Parte superiore|Parte superior|Góra kartki|Верх аркуша|页眉',
+    c_day: 'Number of the day|Tageszahl|Число|Número do dia|Dagnummer|Numéro du jour|Numero del giorno|Número del día|Numer dnia|Число дня|日期数字',
+    c_paper: 'Paper|Papier|Бумага|Papel|Papier|Papier|Carta|Papel|Papier|Папір|纸张',
+    c_days: 'Other days|Übrige Tage|Остальные дни|Outros dias|Overige dagen|Autres jours|Altri giorni|Otros días|Pozostałe dni|Інші дні|其他日子',
+    c_weekend:
+        'Weekend|Wochenende|Выходные|Fim de semana|Weekend|Week-end|Fine settimana|Fin de semana|Weekend|Вихідні|周末',
+    c_today: 'Today|Heute|Сегодня|Hoje|Vandaag|Aujourd’hui|Oggi|Hoy|Dzisiaj|Сьогодні|今天',
+    size: 'Size of the text|Schriftgröße|Размер текста|Tamanho do texto|Tekstgrootte|Taille du texte|Dimensione del testo|Tamaño del texto|Rozmiar tekstu|Розмір тексту|文字大小',
+    z_auto: 'As large as possible|So groß wie möglich|Как можно крупнее|O maior possível|Zo groot mogelijk|Aussi grand que possible|Il più grande possibile|Lo más grande posible|Możliwie największy|Якомога більший|尽可能大',
+    z_small: 'Small|Klein|Маленький|Pequeno|Klein|Petite|Piccolo|Pequeño|Mały|Малий|小',
+    z_medium: 'Medium|Mittel|Средний|Médio|Middel|Moyenne|Medio|Mediano|Średni|Середній|中',
+    z_large: 'Large|Groß|Крупный|Grande|Groot|Grande|Grande|Grande|Duży|Великий|大',
+    w_small:
+        'Area %s is too small for this display.|Bereich %s ist zu klein für diese Darstellung.|Область %s слишком мала для этого вида.|A área %s é pequena demais para esta apresentação.|Gebied %s is te klein voor deze weergave.|La zone %s est trop petite pour cet affichage.|L’area %s è troppo piccola per questa visualizzazione.|La zona %s es demasiado pequeña para esta vista.|Obszar %s jest za mały dla tego widoku.|Область %s замала для цього вигляду.|区域 %s 太小，无法这样显示。',
     w_overlap:
         'Areas overlap. Move one of them or make it smaller.|Bereiche überlappen sich. Verschieb einen davon oder mach ihn kleiner.|Области перекрываются. Сдвиньте или уменьшите одну из них.|As áreas sobrepõem-se. Mova uma ou reduza-a.|Gebieden overlappen. Verplaats er een of maak het kleiner.|Des zones se chevauchent. Déplacez-en une ou réduisez-la.|Le aree si sovrappongono. Spostane una o rimpiccioliscila.|Las zonas se superponen. Mueva una o redúzcala.|Obszary nakładają się. Przesuń jeden lub go zmniejsz.|Області перекриваються. Посуньте одну або зменште.|区域重叠。请移动或缩小其中一个。',
 };

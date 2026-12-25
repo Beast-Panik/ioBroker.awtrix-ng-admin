@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import type { Area, AreaContent, AreaState, Page } from './areas';
-import { clockText, contentDuration, normalizeAreas, resolveArea, resolvePage, usesClock, visibleAreas } from './areas';
+import { contentDuration, normalizeAreas, resolveArea, resolvePage, usesClock, visibleAreas } from './areas';
+import { clockText } from './clock';
 import { renderRegions } from './render';
 import type { ValueContext } from './resolve';
 

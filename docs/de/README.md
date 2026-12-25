@@ -263,6 +263,7 @@ Der Tab **Apps** der Instanz-Konfiguration zeigt alle Apps als Kacheln mit Live-
 | Vorlage | Inhalt |
 |---------|--------|
 | Eigene Uhr | Uhrzeit, darunter wechseln Datum, Wochentag und deine Werte |
+| Uhr mit Kalender | Kalenderblatt, Uhrzeit und Wochentagsleiste |
 | Mehrere Bereiche | das Display ist geteilt, jeder Bereich zeigt eigene Inhalte |
 | Wert anzeigen, Wert mit Symbol, Zwei Werte | Werte von Datenpunkten mit Einheit |
 | Balken, Diagramm | wie voll ein Wert ist, Verlauf der letzten Werte |
@@ -278,13 +279,31 @@ Ein Klick auf eine Kachel öffnet die App. Änderungen kommen auf die Uhren, sob
 - **Darstellung:** Text, Symbol und Text, nur Symbol, Balken oder Diagramm. Symbole sind die Namen der auf der Uhr gespeicherten Symbole. Diagramme brauchen einen Verlaufs-Adapter (z.B. history, sql), der den Datenpunkt aufzeichnet, und werden im eingestellten Abstand neu gelesen (Tab Optionen, Vorgabe 300 Sekunden).
 - **Laufschrift:** Läuft automatisch (wenn der Text zu lang ist), immer oder nie, dazu das Tempo. Ein Lauftext läuft immer ganz durch, bevor der nächste Inhalt oder die nächste App kommt.
 - **Farbe**, auch abhängig vom Wert (unter / über einem Grenzwert). Mit „Ausprobieren“ siehst du die Wirkung in der Vorschau.
-- Unter **Mehr:** Text davor und danach, Nachkommastellen, Einheit.
+- Uhrzeit, Datum und Wochentag haben eigene Einstellungen unter **Format und Farben**, siehe [Uhrzeit, Datum und Wochentag gestalten](#uhrzeit-datum-und-wochentag-gestalten).
+- Unter **Mehr:** Schriftgröße, Text davor und danach, Nachkommastellen, Einheit.
 
-Kurze Texte in Bereichen ab 10 Pixel Höhe erscheinen in doppelter Größe.
+Die Schriftgröße „So groß wie möglich“ zeigt kurze Texte in Bereichen ab 10 Pixel Höhe in doppelter Größe. „Mittel“ braucht 8 Pixel Höhe, „Groß“ 10. Passt eine Größe nicht, nimmt der Adapter die nächstkleinere.
 
 **Große und kleine Uhr:** Eine App hat eine Aufteilung für die TC002 (52x16) und eine für die TC001 und andere Uhren mit 32x8 Pixeln. Du kannst jeden Bereich pro Größe ausblenden. Uhren mit 32x8 Pixeln können nur einen Text laufen lassen, und nur über die ganze Breite (rechts neben einem Symbol geht auch). Andere zu lange Texte werden dort abgeschnitten - der Editor weist darauf hin, und der Grund steht in `<uhr>.apps.<name>.lastError`. Hat eine App für eine Uhr keinen Inhalt, erscheint sie dort nicht.
 
 **So läuft deine Uhr:** Unter den Kacheln siehst du das echte Bild jeder Uhr und die Reihenfolge ihrer Apps, auch der eingebauten. Häkchen und Pfeile wirken dort sofort, ohne Speichern.
+
+### Uhrzeit, Datum und Wochentag gestalten
+
+| Inhalt | Darstellung | Einstellungen |
+|--------|-------------|---------------|
+| Uhrzeit | Text | Sekunden, blinkender Doppelpunkt, Stunde ein- oder zweistellig, 12-Stunden-Uhr mit oder ohne AM / PM, eigene Farben für Doppelpunkt und Sekunden |
+| Uhrzeit | Sekundenbalken | füllt sich jede Minute; Farbe und Rest des Balkens |
+| Uhrzeit | Binäruhr | mit oder ohne Sekunden; Farben für Stunden, Minuten und Sekunden |
+| Datum | Text | Reihenfolge, Trennzeichen, Jahr (keins, 26, 2026), Monat als Name, Wochentag davor |
+| Datum | Kalenderblatt | oben Monat oder Wochentag; Farben für Kopf, Zahl und Papier. Der Text im Kopf braucht 13 x 11 Pixel |
+| Datum | Monatsübersicht | ein Kästchen je Tag, heute hervorgehoben; Woche ab Montag oder Sonntag, drei Farben |
+| Wochentag | Text | ganzer oder kurzer Name |
+| Wochentag | Wochentagsleiste | sieben Striche, heute hervorgehoben; Woche ab Montag oder Sonntag, drei Farben |
+
+Eine Uhrzeit mit Sekunden oder blinkendem Doppelpunkt läuft nie als Laufschrift. Passt sie nicht in den Bereich, wird sie abgeschnitten, und der Editor weist darauf hin. `16:08:34` passt auf der TC002 über die ganze Breite in doppelter Größe.
+
+Das Gerät kennt in Apps keine laufende Uhrzeit. Deshalb überträgt der Adapter eine App mit Sekunden, Sekundenbalken oder blinkendem Doppelpunkt jede Sekunde, alle anderen Uhren einmal pro Minute. Bei schlechtem WLAN kann eine Sekunde ausfallen oder verspätet erscheinen. „Auf Uhr zeigen“ ist ein Standbild, dort laufen die Sekunden nicht weiter.
 
 ### Eigene Uhr statt der eingebauten Uhrzeit
 

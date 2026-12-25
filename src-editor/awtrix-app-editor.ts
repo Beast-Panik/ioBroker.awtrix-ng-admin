@@ -5,8 +5,28 @@
  */
 import { html, nothing, render, type TemplateResult } from 'lit/html.js';
 import { IobWebComponent, defineWebComponent } from '@iobroker/web-components/element';
-import type { Area, AreaContent, AreaState, ContentKind, ContentSource, Page } from '../src/lib/layout/areas';
-import { ICON_WIDTH, normalizeAreas, resolveArea, resolvePage, usesClock, visibleAreas } from '../src/lib/layout/areas';
+import type {
+    Area,
+    AreaContent,
+    AreaState,
+    ContentKind,
+    ContentSize,
+    ContentSource,
+    Page,
+} from '../src/lib/layout/areas';
+import {
+    ICON_WIDTH,
+    isClockKind,
+    isClockSource,
+    normalizeAreas,
+    resolveArea,
+    resolvePage,
+    ticks,
+    usesClock,
+    visibleAreas,
+} from '../src/lib/layout/areas';
+import type { ClockKind, ClockOptions } from '../src/lib/layout/clock';
+import { CLOCK_COLORS, CLOCK_KINDS } from '../src/lib/layout/clock';
 import { moveBox, resizeBox } from '../src/lib/layout/editor-ops';
 import { textWidth } from '../src/lib/layout/fonts';
 import { glyphRows } from '../src/lib/layout/glyphs';
@@ -75,6 +95,15 @@ const COLORS = ['#FFFFFF', '#FFD23F', '#4DA6FF', '#45D483', '#FF9A2E', '#C58BFF'
 const SAMPLE_CHART = [3, 5, 4, 8, 6, 9, 7, 10, 6, 4, 5, 8, 7, 9, 11, 10, 8, 7, 9, 12, 11, 9, 8, 6, 7, 9, 10, 12];
 const VALUE_MAX_AGE_MS = 5000;
 const RESERVED = /^(time|date|temperature|humidity|battery|status|active|next|prev|previous|order|iobrokerreserve)$/i;
+
+/** Names of the colors of the drawn kinds (see CLOCK_COLORS) */
+const COLOR_NAMES: Record<ClockKind, string[]> = {
+    seconds: ['c_bar', 'c_track'],
+    binary: ['c_hours', 'c_minutes', 'c_seconds'],
+    sheet: ['c_head', 'c_day', 'c_paper'],
+    month: ['c_days', 'c_weekend', 'c_today'],
+    week: ['c_today', 'c_days', 'c_weekend'],
+};
 
 /** Ways to split the display */
 const SPLITS: Record<Size, Box[][]> = {
@@ -156,6 +185,20 @@ const TEMPLATES: Template[] = [
         make: () => [
             area('a1', [content('time', 'time', WHITE)], [0, 0, 52, 10], SMALL),
             area('a2', [content('date', 'date', BLUE), content('weekday', 'weekday', YELLOW)], [0, 11, 52, 5]),
+        ],
+    },
+    {
+        key: 'sheet',
+        states: 0,
+        make: () => [
+            area(
+                'a1',
+                [content('sheet', 'date', CLOCK_COLORS.sheet[0], { kind: 'sheet' })],
+                [0, 0, 17, 16],
+                [0, 0, 9, 8],
+            ),
+            area('a2', [content('time', 'time', WHITE)], [18, 0, 34, 10], [10, 0, 22, 6]),
+            area('a3', [content('week', 'weekday', WHITE, { kind: 'week' })], [18, 13, 34, 2], [10, 7, 22, 1]),
         ],
     },
     {
@@ -300,6 +343,7 @@ input[type='checkbox'] { width: 17px; height: 17px; accent-color: var(--iob-prim
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
 .pair > select:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
 .content { border-top: 1px solid var(--iob-divider); padding: 10px 0; }
+.clockFields { align-items: end; }
 .link { border: 0; padding: 0; min-height: 0; text-align: left; max-width: 100%; overflow: hidden;
     text-overflow: ellipsis; }
 .warning { color: var(--iob-warning); min-height: 1.6em; margin: 6px 0; }
@@ -1144,6 +1188,13 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
                 if ((c.kind === 'icon' || c.kind === 'iconText') && !c.icon) {
                     return this.#t('w_noIcon', number);
                 }
+                if (isClockKind(c.kind)) {
+                    const { problem } = resolveArea(a, c, size, ctx, { now: new Date(), lang: this.systemLang });
+                    if (problem) {
+                        return this.#t('w_small', number);
+                    }
+                    continue;
+                }
                 if (c.kind !== 'text' && c.kind !== 'iconText') {
                     continue;
                 }
@@ -1154,6 +1205,9 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
                     return this.#t('w_icon', number);
                 }
                 const resolved = resolveArea(a, c, size, ctx, { now: new Date(), lang: this.systemLang });
+                if (resolved.problem === 'cut') {
+                    return this.#t('w_cut', resolved.text ?? '', number);
+                }
                 const element = resolved.elements.find(r => r.element.type === 'text');
                 const text = element?.text ?? '';
                 const box = element?.element.box ?? [x, 0, w, h];
@@ -1167,7 +1221,7 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
                 const canScroll = regions || (full && scrolling === 0);
                 if (resolved.scrollMs && canScroll) {
                     scrolling++;
-                } else if ((c.scroll === 'never' || !canScroll) && textWidth(text, 'small') > box[2]) {
+                } else if ((c.scroll === 'never' || ticks(c) || !canScroll) && textWidth(text, 'small') > box[2]) {
                     return this.#t('w_cut', text, number);
                 }
             }
@@ -1610,13 +1664,14 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
         const kinds: ContentKind[] =
             value || c.source === 'input'
                 ? ['text', 'iconText', 'icon', 'progress', 'chart']
-                : ['text', 'iconText', 'icon'];
+                : ['text', 'iconText', 'icon', ...(isClockSource(c.source) ? CLOCK_KINDS[c.source] : [])];
+        const drawn = isClockKind(c.kind);
         const name = this.#contentName(c);
         const withText = c.kind === 'text' || c.kind === 'iconText';
         const state = c.oid ? this.#cache.get(c.oid) : undefined;
         return html`<div class="content">
             <div class="row tight">
-                ${c.kind === 'icon'
+                ${c.kind === 'icon' || drawn
                     ? nothing
                     : this.#color(`${this.#t('color')} ${name}`, c.color ?? '#FFFFFF', (color, done) =>
                           patch({ color }, done),
@@ -1683,6 +1738,14 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
                         this.#patchArea(x => {
                             const found = x.contents.find(y => y.id === c.id);
                             if (found) {
+                                // the drawn kinds have their own colors
+                                if (isClockKind(found.kind) || isClockKind(kind as ContentKind)) {
+                                    delete found.color2;
+                                    delete found.color3;
+                                    found.color = isClockKind(kind as ContentKind)
+                                        ? CLOCK_COLORS[kind as ClockKind][0]
+                                        : '#FFFFFF';
+                                }
                                 found.kind = kind as ContentKind;
                                 this.#applyState(found);
                             }
@@ -1706,7 +1769,7 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
                             ${this.#number(`${this.#t('range')} (max)`, c.max ?? 100, max => patch({ max }))}
                         </div>`
                       : nothing}
-                ${withText
+                ${withText && !ticks(c)
                     ? html`${this.#select(
                           `${this.#t('scroll')} ${name}`,
                           c.scroll ?? 'auto',
@@ -1734,9 +1797,129 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
             ${(value || c.source === 'input') && c.kind !== 'chart' && c.kind !== 'icon'
                 ? this.#thresholdFields(c, patch)
                 : nothing}
-            ${withText && (value || c.source === 'input') ? this.#textFields(c, patch, value) : nothing}
+            ${isClockSource(c.source) && c.kind !== 'icon' ? this.#clockFields(c, patch) : nothing}
+            ${withText && c.source !== 'text' ? this.#textFields(c, patch, value) : nothing}
+            ${withText && c.source === 'text' ? this.#sizeField(c, patch) : nothing}
             ${value && c.kind !== 'chart' && state?.numeric ? this.#tryOut(c.oid!, state) : nothing}
         </div>`;
+    }
+
+    #sizeField(c: AreaContent, patch: (change: Partial<AreaContent>) => void): TemplateResult {
+        return html`<label style="display: block; margin-top: 6px"
+            ><span class="label">${this.#t('size')}</span>${this.#select(
+                this.#t('size'),
+                c.size ?? 'auto',
+                (['auto', 'small', 'medium', 'large'] as const).map(size => [size, this.#t(`z_${size}`)]),
+                size => patch({ size: size === 'auto' ? undefined : (size as ContentSize) }),
+            )}</label
+        >`;
+    }
+
+    /** Format and colors of time, date and weekday */
+    #clockFields(c: AreaContent, patch: (change: Partial<AreaContent>, done?: boolean) => void): TemplateResult {
+        const english = this.systemLang === 'en';
+        const check = (key: keyof ClockOptions, label: string, fallback = false): TemplateResult =>
+            html`<label class="check"
+                ><input
+                    type="checkbox"
+                    .checked=${c[key] ?? fallback}
+                    @change=${(e: Event) => {
+                        const on = (e.target as HTMLInputElement).checked;
+                        patch({ [key]: on === fallback ? undefined : on });
+                    }}
+                />${this.#t(label)}</label
+            >`;
+        const choice = (
+            key: keyof ClockOptions,
+            label: string,
+            fallback: string,
+            options: string[][],
+        ): TemplateResult =>
+            html`<label
+                ><span class="label">${this.#t(label)}</span>${this.#select(
+                    this.#t(label),
+                    (c[key] as string | undefined) ?? fallback,
+                    options as Array<[string, string]>,
+                    value => patch({ [key]: value }),
+                )}</label
+            >`;
+        const color = (key: 'color' | 'color2' | 'color3', label: string, fallback: string): TemplateResult =>
+            html`<label class="check"
+                >${this.#color(this.#t(label), c[key] ?? fallback, (value, done) => patch({ [key]: value }, done))}
+                ${this.#t(label)}</label
+            >`;
+
+        const parts: TemplateResult[] = [];
+        const { kind } = c;
+        if (isClockKind(kind)) {
+            if (kind === 'binary') {
+                parts.push(check('seconds', 'withSeconds'));
+            }
+            if (kind === 'sheet') {
+                parts.push(
+                    choice('sheetHead', 'sheetHead', 'month', [
+                        ['month', this.#t('h_month')],
+                        ['weekday', this.#t('h_weekday')],
+                    ]),
+                );
+            }
+            if (kind === 'month' || kind === 'week') {
+                parts.push(
+                    choice('weekStart', 'weekStart', english ? 'sunday' : 'monday', [
+                        ['monday', this.#t('monday')],
+                        ['sunday', this.#t('sunday')],
+                    ]),
+                );
+            }
+            (['color', 'color2', 'color3'] as const).forEach((key, i) => {
+                const label = COLOR_NAMES[kind][i];
+                if (label && !(kind === 'binary' && i === 2 && !c.seconds)) {
+                    parts.push(color(key, label, CLOCK_COLORS[kind][i]));
+                }
+            });
+        } else if (c.source === 'time') {
+            const main = c.color ?? '#FFFFFF';
+            parts.push(
+                check('seconds', 'withSeconds'),
+                check('blink', 'blink'),
+                check('leadingZero', 'leadingZero', true),
+                check('hour12', 'hour12'),
+                ...(c.hour12 ? [check('ampm', 'ampm')] : []),
+                color('color2', 'c_colon', main),
+                ...(c.seconds ? [color('color3', 'c_seconds', main)] : []),
+            );
+        } else if (c.source === 'date') {
+            const [d, m, y] = ['d', 'm', 'y'].map(key => this.#t(`o_${key}`));
+            parts.push(
+                choice('dateOrder', 'dateOrder', english ? 'mdy' : 'dmy', [
+                    ['dmy', `${d} ${m} ${y}`],
+                    ['mdy', `${m} ${d} ${y}`],
+                    ['ymd', `${y} ${m} ${d}`],
+                ]),
+                choice('dateYear', 'o_y', 'none', [
+                    ['none', this.#t('y_none')],
+                    ['two', '26'],
+                    ['four', '2026'],
+                ]),
+                ...(c.monthNames
+                    ? []
+                    : [
+                          choice('dateSeparator', 'dateSeparator', english ? 'slash' : 'dot', [
+                              ['dot', '.'],
+                              ['slash', '/'],
+                              ['dash', '-'],
+                          ]),
+                      ]),
+                check('monthNames', 'monthNames'),
+                check('withWeekday', 'withWeekday'),
+            );
+        } else {
+            parts.push(check('shortName', 'shortName'));
+        }
+        return html`<details open>
+            <summary>${this.#t('format')}</summary>
+            <div class="pair clockFields">${parts}</div>
+        </details>`;
     }
 
     #textFields(c: AreaContent, patch: (change: Partial<AreaContent>) => void, value: boolean): TemplateResult {
@@ -1750,6 +1933,7 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
             /></label>`;
         return html`<details>
             <summary>${this.#t('more')}</summary>
+            ${this.#sizeField(c, patch)}
             <div class="pair">${text('before')} ${text('after')}</div>
             ${value
                 ? html`<div class="pair">

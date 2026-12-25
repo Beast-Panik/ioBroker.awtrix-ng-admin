@@ -9,17 +9,31 @@ import type { Align, Box, LayoutElement, TextElement, Thresholds } from './model
 import { ELEMENT_ID_PATTERN, MAX_ELEMENTS, clampBox, normalizeElement, parseSizeKey } from './model';
 import type { ResolvedElement, ValueContext } from './resolve';
 import { resolveElement } from './resolve';
-import { textWidth } from './fonts';
+import { fontMetrics, textWidth } from './fonts';
 import { fitsDoubled } from './render';
+import type { ClockKind, ClockOptions, ClockSource } from './clock';
+import {
+    CLOCK_KINDS,
+    clockCommands,
+    clockText,
+    drawnWidth,
+    normalizeClockOptions,
+    canDraw,
+    partCommands,
+    timeParts,
+} from './clock';
 
-export type ContentKind = 'text' | 'iconText' | 'icon' | 'progress' | 'chart';
+export type ContentKind = 'text' | 'iconText' | 'icon' | 'progress' | 'chart' | ClockKind;
 /** state: value of a state, text: own text, time / date / weekday: clock, input: written by a script, history: chart */
 export type ContentSource = 'state' | 'text' | 'time' | 'date' | 'weekday' | 'input' | 'history';
 /** auto: scrolls if the text is too long, always, never */
 export type ContentScroll = 'auto' | 'always' | 'never';
 export type ContentSpeed = 'slow' | 'normal' | 'fast';
+/** auto: as large as the area allows, small: 5 pixels, medium: 8 pixels, large: 10 pixels high */
+export type ContentSize = 'auto' | 'small' | 'medium' | 'large';
 
-export interface AreaContent {
+/** The options of ClockOptions belong to the sources time, date and weekday */
+export interface AreaContent extends ClockOptions {
     /** unique within the app (part of the state id of the source input) */
     id: string;
     kind: ContentKind;
@@ -43,6 +57,7 @@ export interface AreaContent {
     historyInstance?: string;
     scroll?: ContentScroll;
     speed?: ContentSpeed;
+    size?: ContentSize;
 }
 
 export interface AreaPlace {
@@ -85,6 +100,8 @@ export const ICON_WIDTH = 8;
 const ICON_GAP = 2;
 
 const KINDS: readonly ContentKind[] = ['text', 'iconText', 'icon', 'progress', 'chart'];
+/** Font of medium texts */
+const MEDIUM_FONT = 'matrix-chunky8x6';
 const SOURCES: readonly ContentSource[] = ['state', 'text', 'time', 'date', 'weekday', 'input', 'history'];
 
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
@@ -93,6 +110,24 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback
 
 function text(value: unknown, max = 400): string | undefined {
     return typeof value === 'string' && value !== '' ? value.slice(0, max) : undefined;
+}
+
+/** The source is the clock of the system */
+export function isClockSource(source: ContentSource): source is ClockSource {
+    return source === 'time' || source === 'date' || source === 'weekday';
+}
+
+/** The kind is drawn from the time or date */
+export function isClockKind(kind: ContentKind): kind is ClockKind {
+    return !KINDS.includes(kind);
+}
+
+/** The content changes every second */
+export function ticks(content: AreaContent): boolean {
+    if (content.source !== 'time' || content.kind === 'icon') {
+        return false;
+    }
+    return content.kind === 'seconds' || !!content.seconds || (content.kind !== 'binary' && !!content.blink);
 }
 
 function normalizeContent(raw: unknown): AreaContent | undefined {
@@ -104,14 +139,20 @@ function normalizeContent(raw: unknown): AreaContent | undefined {
     if (!ELEMENT_ID_PATTERN.test(id)) {
         return undefined;
     }
+    const source = oneOf(c.source, SOURCES, 'state');
+    const kinds = isClockSource(source) ? [...KINDS, ...CLOCK_KINDS[source]] : KINDS;
     const result: AreaContent = {
         id,
-        kind: oneOf(c.kind, KINDS, 'text'),
-        source: oneOf(c.source, SOURCES, 'state'),
+        kind: oneOf(c.kind, kinds, 'text'),
+        source,
         scroll: oneOf(c.scroll, ['auto', 'always', 'never'] as const, 'auto'),
         speed: oneOf(c.speed, ['slow', 'normal', 'fast'] as const, 'normal'),
         unit: c.unit !== false,
+        ...(isClockSource(source) ? normalizeClockOptions(c) : {}),
     };
+    if (['small', 'medium', 'large'].includes(c.size as string)) {
+        result.size = c.size as ContentSize;
+    }
     // colors, limits, decimals and the value range are checked like those of a layout element
     const checked = normalizeElement({ ...c, id, type: 'text', box: [0, 0, 1, 1] }, 1, 1);
     const range = normalizeElement({ ...c, id, type: 'progress', box: [0, 0, 1, 1] }, 1, 1);
@@ -191,27 +232,7 @@ export function visibleAreas(areas: readonly Area[], size: string): Area[] {
 
 /** The app shows the time or date and has to be transferred every minute */
 export function usesClock(areas: readonly Area[]): boolean {
-    return areas.some(a => a.contents.some(c => c.source === 'time' || c.source === 'date' || c.source === 'weekday'));
-}
-
-/**
- * Text of the clock sources
- *
- * @param source - time, date or weekday
- * @param now - date to show
- * @param lang - language of the system
- */
-export function clockText(source: 'time' | 'date' | 'weekday', now: Date, lang: string): string {
-    const two = (n: number): string => String(n).padStart(2, '0');
-    if (source === 'time') {
-        return `${two(now.getHours())}:${two(now.getMinutes())}`;
-    }
-    if (source === 'date') {
-        return lang === 'en'
-            ? `${two(now.getMonth() + 1)}/${two(now.getDate())}`
-            : `${two(now.getDate())}.${two(now.getMonth() + 1)}.`;
-    }
-    return now.toLocaleDateString(lang || 'en', { weekday: 'long' });
+    return areas.some(a => a.contents.some(c => isClockSource(c.source)));
 }
 
 /** Element of the layout that reads the value of a content (also used to subscribe the states) */
@@ -269,6 +290,8 @@ export interface ResolvedArea {
     scrollMs: number;
     /** shown text */
     text?: string;
+    /** small: the area is too small for the content, cut: the text is cut off */
+    problem?: 'small' | 'cut';
 }
 
 /**
@@ -290,6 +313,12 @@ export function resolveArea(
     clock: { now: Date; lang: string },
 ): ResolvedArea {
     const box = area.places[size].box;
+    if (isClockKind(content.kind)) {
+        const commands = clockCommands(content.kind, box, area.align, clock, content);
+        return commands
+            ? { elements: [{ element: { id: content.id, type: 'draw', box }, commands }], scrollMs: 0 }
+            : { elements: [], scrollMs: 0, problem: 'small' };
+    }
     if (content.kind !== 'text' && content.kind !== 'iconText') {
         return { elements: [resolveElement(contentElement(content, box), ctx)], scrollMs: 0 };
     }
@@ -304,16 +333,33 @@ export function resolveArea(
         value = content.text ?? '';
     } else if (isEmptyInput(content, ctx)) {
         value = '';
-    } else if (content.source === 'time' || content.source === 'date' || content.source === 'weekday') {
-        value = clockText(content.source, clock.now, clock.lang);
+    } else if (isClockSource(content.source)) {
+        value = clockText(content.source, clock.now, clock.lang, content);
     }
     const shown = `${content.before ?? ''}${value}${content.after ?? ''}`;
     const small = textWidth(shown, 'small');
     const hasIcon = content.kind === 'iconText' && !!content.icon && w > ICON_WIDTH + ICON_GAP && h >= ICON_WIDTH;
-    const doubled = content.scroll !== 'always' && fitsDoubled(shown, hasIcon ? w - ICON_WIDTH - ICON_GAP : w, h);
+    const room = hasIcon ? w - ICON_WIDTH - ICON_GAP : w;
+    // a text that changes every second would start again and again, so it does not scroll
+    const moving = ticks(content) ? 'never' : (content.scroll ?? 'auto');
+    const wanted = content.size ?? 'auto';
+    const wantsDouble = moving !== 'always' && (wanted === 'auto' || wanted === 'large');
+    // a time that is too wide in double size is drawn with less space between its digits
+    const tight =
+        wantsDouble &&
+        content.source === 'time' &&
+        h >= 10 &&
+        !fitsDoubled(shown, room, h) &&
+        drawnWidth(shown, 'small', 2, true) <= room;
+    const doubled = tight || (wantsDouble && fitsDoubled(shown, room, h));
+    const fitsMedium = h >= 8 && (moving !== 'never' || textWidth(shown, MEDIUM_FONT) <= room);
     // a text that always scrolls uses the large font of the device if there is room
-    const font = content.scroll === 'always' && h >= 10 ? 'matrix-chunky8x6' : 'small';
-    const width = doubled ? small * 2 : textWidth(shown, font);
+    const medium =
+        !doubled &&
+        fitsMedium &&
+        (wanted === 'medium' || wanted === 'large' || (wanted === 'auto' && moving === 'always' && h >= 10));
+    const font = medium ? MEDIUM_FONT : 'small';
+    const width = tight ? drawnWidth(shown, 'small', 2, true) : doubled ? small * 2 : textWidth(shown, font);
 
     let align = area.align;
     if (hasIcon) {
@@ -336,9 +382,31 @@ export function resolveArea(
         align = 'start';
     }
 
-    const scrolls = content.scroll === 'always' || (content.scroll !== 'never' && width > w);
+    const scrolls = moving === 'always' || (moving !== 'never' && width > w);
     const speed = SCROLL_SPEED[content.speed ?? 'normal'];
-    if (shown.trim()) {
+    // colons and seconds with their own colors, blinking colons: drawn by the adapter
+    const drawn =
+        content.source === 'time' && !scrolls && (tight || content.blink || !!content.color2 || !!content.color3);
+    if (drawn) {
+        const scale = doubled ? 2 : 1;
+        const free = w - drawnWidth(shown, font, scale, tight);
+        const color = content.color ?? '#FFFFFF';
+        elements.push({
+            element: { id: content.id, type: 'draw', box: [x, y, w, h] },
+            commands: partCommands(
+                [x, y, w, h],
+                [{ text: content.before ?? '' }, ...timeParts(clock.now, content), { text: content.after ?? '' }],
+                {
+                    x: free <= 0 || align === 'start' ? 0 : align === 'end' ? free : Math.floor(free / 2),
+                    top: Math.floor((h - fontMetrics(font).capHeight * scale) / 2),
+                    color,
+                    font,
+                    scale,
+                    tight,
+                },
+            ),
+        });
+    } else if (shown.trim()) {
         elements.push({
             ...resolved,
             element: {
@@ -357,6 +425,7 @@ export function resolveArea(
         elements,
         scrollMs: scrolls ? SCROLL_HOLD_MS + Math.ceil(((width + SCROLL_GAP) / pixelsPerSecond(speed)) * 1000) : 0,
         text: shown,
+        ...(drawn && drawnWidth(shown, font, doubled ? 2 : 1, tight) > w ? { problem: 'cut' as const } : {}),
     };
 }
 
@@ -425,6 +494,19 @@ function classicTexts(elements: ResolvedElement[], width: number): { elements: R
             scrolling = true;
             return { ...r, element: { ...e, font: 'small' } };
         }
+        // the app has one font for all texts, so a still text in another font is drawn
+        if (e.font === MEDIUM_FONT && textWidth(r.text, MEDIUM_FONT) <= e.box[2] && canDraw(r.text, MEDIUM_FONT)) {
+            const free = e.box[2] - drawnWidth(r.text, MEDIUM_FONT);
+            return {
+                element: { id: e.id, type: 'draw' as const, box: e.box },
+                commands: partCommands(e.box, [{ text: r.text }], {
+                    x: e.align === 'end' ? free : e.align === 'center' ? Math.floor(free / 2) : 0,
+                    top: Math.floor((e.box[3] - fontMetrics(MEDIUM_FONT).capHeight) / 2),
+                    color: r.color ?? '#FFFFFF',
+                    font: MEDIUM_FONT,
+                }),
+            };
+        }
         const text = shorten(r.text, e.box[2]);
         if (text !== r.text.trimEnd()) {
             warnings.push(`"${r.text}" is too long for its area and is cut off`);
@@ -492,6 +574,16 @@ export function resolvePage(
             } else {
                 later(calm);
             }
+        }
+        if (ticks(contents[state.index])) {
+            later((Math.floor(now / 1000) + 1) * 1000);
+        }
+        if (resolved.problem) {
+            page.warnings.push(
+                resolved.problem === 'small'
+                    ? `area "${area.id}" is too small for its content`
+                    : `"${resolved.text}" is too long for its area and is cut off`,
+            );
         }
         page.wait ||= repeat > 0;
         if (contents.length > 1) {
