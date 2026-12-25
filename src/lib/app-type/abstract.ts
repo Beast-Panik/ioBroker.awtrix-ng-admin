@@ -402,6 +402,7 @@ export namespace AppType {
                                 ack: true,
                                 c: 'onStateChange',
                             });
+                            await this.device.appEnabledChanged();
                         })
                         .catch(error => {
                             this.device.log.warn(

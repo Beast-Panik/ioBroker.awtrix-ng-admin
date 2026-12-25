@@ -72,6 +72,10 @@ export interface TextElement extends ElementBase {
     scroll?: ScrollOption;
     /** scroll speed in percent of the default of the device (undefined: setting of the device) */
     speed?: number;
+    /** runs of a scrolling text the page waits for (0: the page does not wait) */
+    repeat?: number;
+    /** 2: still text with doubled pixels, drawn by the adapter (region layouts only) */
+    scale?: 1 | 2;
     textCase?: TextCase;
     thresholds?: Thresholds;
 }
@@ -167,27 +171,6 @@ export function parseSizeKey(key: string): { width: number; height: number } | u
     const width = Number(match[1]);
     const height = Number(match[2]);
     return width > 0 && height > 0 ? { width, height } : undefined;
-}
-
-/**
- * The layout has at least one variant with at least one element (or a background) - then it replaces the classic app
- *
- * @param layout - layout of the app (may be anything from the configuration)
- */
-export function hasLayout(layout: unknown): layout is AppLayout {
-    if (!layout || typeof layout !== 'object') {
-        return false;
-    }
-    const variants = (layout as AppLayout).variants;
-    if (!variants || typeof variants !== 'object') {
-        return false;
-    }
-    return Object.entries(variants).some(
-        ([key, v]) =>
-            !!parseSizeKey(key) &&
-            !!v &&
-            ((Array.isArray(v.elements) && v.elements.length > 0) || !!v.background || !!v.effect),
-    );
 }
 
 /** Characters allowed in element ids (they are part of state ids) */
@@ -439,47 +422,4 @@ export function normalizeLayout(raw: unknown): AppLayout {
         layout.variants[key] = variant;
     }
     return layout;
-}
-
-/**
- * All element ids of a layout with their type (first occurrence) - e.g. for the input states of expert apps
- *
- * @param layout - normalized layout
- */
-export function layoutElements(layout: AppLayout): Map<string, LayoutElement> {
-    const result = new Map<string, LayoutElement>();
-    for (const variant of Object.values(layout.variants)) {
-        for (const element of variant.elements) {
-            if (!result.has(element.id)) {
-                result.set(element.id, element);
-            }
-        }
-    }
-    return result;
-}
-
-/**
- * Copies a variant to another display size: boxes are moved by the offset (centered) and clamped into the display
- *
- * @param variant - source variant
- * @param from - size of the source
- * @param from.width - width of the source
- * @param from.height - height of the source
- * @param to - target size
- * @param to.width - width of the target
- * @param to.height - height of the target
- */
-export function copyVariant(
-    variant: LayoutVariant,
-    from: { width: number; height: number },
-    to: { width: number; height: number },
-): LayoutVariant {
-    const dx = Math.floor((to.width - from.width) / 2);
-    const dy = Math.floor((to.height - from.height) / 2);
-    const copy = JSON.parse(JSON.stringify(variant)) as LayoutVariant;
-    copy.elements = copy.elements.map(element => ({
-        ...element,
-        box: clampBox([element.box[0] + dx, element.box[1] + dy, element.box[2], element.box[3]], to.width, to.height),
-    }));
-    return copy;
 }

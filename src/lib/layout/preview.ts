@@ -1,140 +1,71 @@
 /**
- * Preview of the layout editor: renders a (not yet saved) layout with the current values on a device, shows it as
- * held notification and reads the pixels of the display.
+ * "Show on clock" of the app editor: renders the (not yet saved) areas with the current values on a device, shows them
+ * as notification for a moment and reads the pixels of the display.
  */
-import type { NotificationPayload } from 'awtrix-ng-api';
-import type { AwtrixDevice } from '../device';
 import { AppType as AppTypeAbstract } from '../app-type/abstract';
-import { LayoutBinding, formatNumber, historyCharts } from './bindings';
-import type { AppLayout } from './model';
-import { normalizeLayout, parseSizeKey } from './model';
-import { pickVariant, renderLayout } from './render';
-import type { AppValues } from './resolve';
-import { resolveElement } from './resolve';
+import type { AwtrixDevice } from '../device';
+import { normalizeAreas } from './areas';
+import { AreaPage } from './page';
 
-/** Name of the preview notification (dismissed after reading the display) */
-export const PREVIEW_NOTIFICATION = 'layout-preview';
+/** Name of the preview notification */
+export const PREVIEW_NOTIFICATION = 'app-preview';
 
-/** Values for elements with the source "app" if the app is not (yet) shown on the device */
-export const SAMPLE_APP_VALUES: Required<Pick<AppValues, 'text' | 'value' | 'unit' | 'chart'>> = {
-    text: '21.5°C',
-    value: 50,
-    unit: '°C',
-    chart: [3, 5, 4, 8, 6, 9, 7, 10, 6, 4, 5, 8, 7, 9, 11, 10],
-};
+/** The preview stays on the display for this time */
+const PREVIEW_DURATION_MS = 10_000;
 
 export interface PreviewResult {
     width: number;
     height: number;
     /** pixels row by row, 0xRRGGBB */
     pixels: number[];
-    /** shown variant, e.g. 32x8 */
-    variant: string;
-    /** offset of a centered smaller variant */
-    offset: [number, number];
     warnings: string[];
-    /** payload sent to the device */
-    payload: NotificationPayload;
 }
 
 const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 
 /**
- * Shows the layout on the device and reads the display
+ * Shows the areas on the device and reads the display
  *
  * @param device - device
- * @param rawLayout - layout of the editor
- * @param options - app of the layout (values of the source "app" and inputs), variant to show (default: the one
- *   the device would choose)
- * @param options.app - name of the app
- * @param options.variant - size key of the variant
+ * @param app - app of the editor
+ * @param app.name - name of the app (values written by scripts)
+ * @param app.areas - areas of the app
+ * @param app.background - background color
  */
-export async function previewLayout(
+export async function previewApp(
     device: AwtrixDevice,
-    rawLayout: unknown,
-    options: { app?: string; variant?: string },
+    app: { name?: string; areas: unknown; background?: string },
 ): Promise<PreviewResult> {
     const client = device.getConnectedClient();
     if (!client) {
         throw new Error('API is not connected (device offline ?)');
     }
-    const display = device.getDisplayInfo();
-    if (!display) {
-        throw new Error('size of the display is unknown');
-    }
 
-    let layout: AppLayout = normalizeLayout(rawLayout);
-    if (options.variant) {
-        const size = parseSizeKey(options.variant);
-        const variant = layout.variants[options.variant];
-        if (!size || !variant) {
-            throw new Error(`the layout has no variant ${options.variant}`);
-        }
-        if (size.width > display.width || size.height > display.height) {
-            throw new Error(
-                `the variant ${options.variant} does not fit on the display (${display.width}x${display.height})`,
-            );
-        }
-        layout = { version: layout.version, variants: { [options.variant]: variant } };
-    }
+    const page = new AreaPage(device, normalizeAreas(app.areas), app.background);
+    await page.binding.init(false);
 
-    const picked = pickVariant(layout, display);
-    if (!picked) {
-        throw new Error(`No layout for ${display.width}x${display.height} pixels (or smaller)`);
-    }
-
-    const binding = new LayoutBinding(device, layout);
-    await binding.init(false);
-    await binding.refreshHistory(historyCharts(picked.variant.elements), true);
-
-    const appValues: AppValues = { ...SAMPLE_APP_VALUES };
-    if (options.app) {
-        // inputs of expert apps
-        const appNameC = AppTypeAbstract.cleanAppName(options.app, device.FORBIDDEN_CHARS);
-        for (const element of picked.variant.elements) {
-            if ('source' in element && element.source === 'input') {
-                const state = await device.getForeignStateAsync(
-                    `${device.adapter.namespace}.apps.${appNameC}.layout.${element.id}`,
-                );
-                binding.inputs.set(element.id, state?.val ?? undefined);
-            }
-        }
-
-        const values = device.findUserApp(options.app)?.currentAppValues();
-        for (const [key, value] of Object.entries(values ?? {})) {
-            if (value !== undefined) {
-                (appValues as Record<string, unknown>)[key] = value;
-            }
+    const appNameC = AppTypeAbstract.cleanAppName(app.name ?? '', device.FORBIDDEN_CHARS);
+    if (appNameC) {
+        for (const id of page.inputIds()) {
+            const state = await device.getForeignStateAsync(`${device.adapter.namespace}.apps.${appNameC}.${id}`);
+            page.binding.inputs.set(id, state?.val ?? undefined);
         }
     }
 
-    const ctx = binding.context(appValues, (value, decimals) => formatNumber(device, value, decimals));
-    const resolved = picked.variant.elements.map(element => resolveElement(element, ctx));
-    const { payload, warnings } = renderLayout(picked, resolved, display);
+    const { payload, error, warnings } = await page.render();
+    if (!payload) {
+        throw new Error(error ?? 'unable to render the app');
+    }
 
-    const notification = {
+    await client.notifications.send({
         ...payload,
         name: PREVIEW_NOTIFICATION,
-        hold: true,
+        durationMs: PREVIEW_DURATION_MS,
         stack: false,
         wakeup: true,
-    } as NotificationPayload;
+    });
+    await sleep(900);
+    const screen = await client.display.getScreen();
 
-    await client.notifications.send(notification);
-    try {
-        await sleep(900);
-        const screen = await client.display.getScreen();
-
-        return {
-            width: screen.width,
-            height: screen.height,
-            pixels: Array.from(screen.pixels),
-            variant: picked.key,
-            offset: [picked.dx, picked.dy],
-            warnings: [...binding.errors(), ...warnings],
-            payload: notification,
-        };
-    } finally {
-        await client.notifications.dismissByName(PREVIEW_NOTIFICATION).catch(() => undefined);
-    }
+    return { width: screen.width, height: screen.height, pixels: Array.from(screen.pixels), warnings };
 }

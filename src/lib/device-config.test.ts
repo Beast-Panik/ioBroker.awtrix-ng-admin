@@ -439,16 +439,16 @@ describe('device-config', () => {
     });
 
     describe('appMatchesDevice', () => {
-        it('shows apps without selection on all devices', () => {
+        it('shows apps without a list on all devices', () => {
             assert.equal(appMatchesDevice({}, 'kueche'), true);
-            assert.equal(appMatchesDevice({ devices: [] }, 'kueche'), true);
         });
-
-        it('shows apps just on the selected devices', () => {
+        it('shows apps with a list just on these devices', () => {
+            assert.equal(appMatchesDevice({ devices: [] }, 'kueche'), false);
             assert.equal(appMatchesDevice({ devices: ['flur'] }, 'kueche'), false);
             assert.equal(appMatchesDevice({ devices: ['flur', 'kueche'] }, 'kueche'), true);
-            assert.equal(appMatchesDevice({ devices: 'flur, kueche' }, 'kueche'), true);
-            assert.equal(appMatchesDevice({ devices: 'flur' }, 'kueche'), false);
+        });
+        it('does not show apps which are switched off', () => {
+            assert.equal(appMatchesDevice({ enabled: false, devices: ['kueche'] }, 'kueche'), false);
         });
     });
 });

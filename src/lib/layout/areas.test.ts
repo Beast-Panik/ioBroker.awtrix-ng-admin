@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import type { Area, AreaContent } from './areas';
-import { clockText, contentDuration, normalizeAreas, resolveArea, usesClock, visibleAreas } from './areas';
+import type { Area, AreaContent, AreaState, Page } from './areas';
+import { clockText, contentDuration, normalizeAreas, resolveArea, resolvePage, usesClock, visibleAreas } from './areas';
 import { renderRegions } from './render';
 import type { ValueContext } from './resolve';
 
@@ -117,5 +117,121 @@ describe('layout/areas', () => {
         assert.deepEqual(region.scroll, { mode: 'loop', whenFits: 'scroll', speed: 200 });
         assert.equal(region.textCase, 'asTyped');
         assert.deepEqual(region.box, [0, 8, 52, 8]);
+    });
+
+    describe('resolvePage', () => {
+        const options = { size: '52x16', regions: true, ctx, lang: 'de' };
+        const t0 = new Date(2026, 11, 25, 9, 5, 10).getTime();
+        const texts = (page: { elements: Array<{ text?: string }> }): Array<string | undefined> =>
+            page.elements.map(e => e.text);
+
+        it('moves on to the next content after the interval and starts again', () => {
+            const areas = normalizeAreas([
+                {
+                    id: 'a',
+                    interval: 3,
+                    contents: [
+                        { id: 'c1', source: 'text', text: 'A' },
+                        { id: 'c2', source: 'text', text: 'B' },
+                    ],
+                    places: { '52x16': { box: [0, 0, 52, 8] } },
+                },
+            ]);
+            const states = new Map<string, AreaState>();
+            const at = (ms: number): Page => resolvePage(areas, states, { ...options, now: t0 + ms });
+            assert.deepEqual(texts(at(0)), ['A']);
+            assert.equal(at(1000).next, t0 + 3000);
+            assert.deepEqual(texts(at(2999)), ['A']);
+            assert.deepEqual(texts(at(3000)), ['B']);
+            assert.deepEqual(texts(at(6000)), ['A']);
+        });
+
+        it('leaves out contents of scripts without a value', () => {
+            const areas = normalizeAreas([
+                {
+                    id: 'a',
+                    interval: 2,
+                    contents: [
+                        { id: 'x', source: 'input' },
+                        { id: 'y', source: 'text', text: 'B' },
+                    ],
+                    places: { '52x16': { box: [0, 0, 52, 8] } },
+                },
+            ]);
+            let value: unknown = '';
+            const live: ValueContext = { ...ctx, input: () => value };
+            const states = new Map<string, AreaState>();
+            const at = (ms: number): Page => resolvePage(areas, states, { ...options, ctx: live, now: t0 + ms });
+            assert.deepEqual(texts(at(0)), ['B']);
+            assert.deepEqual(texts(at(2000)), ['B']);
+            value = 'neu';
+            assert.deepEqual([texts(at(4000)), texts(at(6000))].flat().sort(), ['B', 'neu']);
+        });
+
+        it('lets each area change on its own', () => {
+            const make = (id: string, interval: number): unknown => ({
+                id,
+                interval,
+                contents: ['1', '2'].map(n => ({ id: id + n, source: 'text', text: id + n })),
+                places: { '52x16': { box: [0, id === 'a' ? 0 : 8, 52, 8] } },
+            });
+            const areas = normalizeAreas([make('a', 2), make('b', 5)]);
+            const states = new Map<string, AreaState>();
+            const at = (ms: number): Page => resolvePage(areas, states, { ...options, now: t0 + ms });
+            at(0);
+            assert.deepEqual(texts(at(2000)), ['a2', 'b1']);
+            assert.deepEqual(texts(at(4000)), ['a1', 'b1']);
+            assert.deepEqual(texts(at(5000)), ['a1', 'b2']);
+        });
+
+        it('waits for a scrolling text, but not while its value changes', () => {
+            let value = 'Ein ziemlich langer Text';
+            const live: ValueContext = { ...ctx, state: () => ({ val: value }) };
+            const areas = [area({ source: 'state', oid: 'x' })];
+            const states = new Map<string, AreaState>();
+            const at = (ms: number): Page => resolvePage(areas, states, { ...options, ctx: live, now: t0 + ms });
+            assert.equal(at(0).wait, true);
+            value += ' neu';
+            const changed = at(1000);
+            assert.equal(changed.wait, false);
+            assert.ok(changed.next! > t0 + 1000);
+            assert.equal(at(changed.next! - t0).wait, true);
+        });
+
+        it('transfers a clock every minute', () => {
+            const page = resolvePage([area({ source: 'time' })], new Map(), { ...options, now: t0 });
+            assert.equal(page.next, new Date(2026, 11, 25, 9, 6).getTime());
+        });
+
+        it('draws short texts in high areas with doubled pixels', () => {
+            const page = resolvePage([area({ source: 'time' }, [0, 0, 52, 10])], new Map(), { ...options, now: t0 });
+            assert.equal((page.elements[0].element as { scale?: number }).scale, 2);
+            const { payload } = renderRegions(
+                { key: '52x16', variant: { elements: [] }, dx: 0, dy: 0 },
+                page.elements,
+                { width: 52, height: 16, layouts: true, fonts: [], uppercase: true },
+            );
+            const region = (payload as unknown as { layout: { regions: Array<{ draw: number[][] }> } }).layout
+                .regions[0];
+            for (const [, x, y, w, h] of region.draw) {
+                assert.ok(x >= 0 && y >= 0 && x + w <= 52 && y + h <= 10, `${x},${y},${w},${h}`);
+            }
+        });
+
+        it('small displays: one text across the display scrolls, the others are cut off', () => {
+            const long = { source: 'text', text: 'Ein ziemlich langer Text' };
+            const areas = normalizeAreas([
+                { id: 'a', contents: [{ id: 'a1', ...long }], places: { '32x8': { box: [0, 0, 32, 8] } } },
+            ]);
+            const full = resolvePage(areas, new Map(), { ...options, size: '32x8', regions: false, now: t0 });
+            assert.equal((full.elements[0].element as { scroll?: string }).scroll, 'always');
+            assert.equal(full.wait, true);
+            areas[0].places['32x8'].box = [17, 0, 15, 8];
+            const half = resolvePage(areas, new Map(), { ...options, size: '32x8', regions: false, now: t0 });
+            assert.equal((half.elements[0].element as { scroll?: string }).scroll, 'never');
+            assert.equal(half.wait, false);
+            assert.equal(half.warnings.length, 1);
+            assert.ok(long.text.startsWith(half.elements[0].text!));
+        });
     });
 });

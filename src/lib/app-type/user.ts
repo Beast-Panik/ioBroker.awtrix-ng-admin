@@ -1,282 +1,229 @@
-import type { AppInfo, AppPayload, AwtrixClient, ClassicAppPayload, PayloadTiming } from 'awtrix-ng-api';
+import type { AppInfo, AwtrixClient, PayloadTiming } from 'awtrix-ng-api';
+import type { AppDefinition } from '../adapter-config';
 import type { AwtrixDevice } from '../device';
-import type { DefaultApp } from '../adapter-config';
-import { LayoutBinding, formatNumber, historyCharts } from '../layout/bindings';
-import { hasLayout, normalizeLayout } from '../layout/model';
-import { pickVariant, renderLayout } from '../layout/render';
-import type { AppValues } from '../layout/resolve';
-import { resolveElement } from '../layout/resolve';
+import { normalizeAreas, usesClock } from '../layout/areas';
+import type { PageRender } from '../layout/page';
+import { AreaPage } from '../layout/page';
 import { AppType as AbstractAppType } from './abstract';
 
 // eslint-disable-next-line @typescript-eslint/no-namespace
 export namespace AppType {
-    /** Result of rendering the layout of an app for one device */
-    export interface LayoutRender {
-        payload?: AppPayload;
-        /** the layout cannot be shown on this device (e.g. no variant for the display size) */
-        error?: string;
-        /** parts of the layout the device cannot show, problems of the data sources */
-        warnings: string[];
-        /** the shown variant reads history data */
-        usesHistory: boolean;
-    }
+    /** App of the instance configuration: a page with areas, transferred to the device by this adapter */
+    export class UserApp extends AbstractAppType.AbstractApp {
+        private readonly definition: AppDefinition;
+        private readonly page: AreaPage;
+        private readonly showsClock: boolean;
+        private readonly minPushInterval: number;
 
-    export abstract class UserApp extends AbstractAppType.AbstractApp {
-        private definition: DefaultApp;
-
-        protected ignoreNewValueForAppInTimeRange: number;
-        private keepAliveTimeout: ioBroker.Timeout | undefined;
-
-        /** data sources of the layout (undefined: classic display) */
-        protected layoutBinding: LayoutBinding | undefined;
-        private layoutRefreshTimeout: ioBroker.Timeout | undefined;
-        private historyTimeout: ioBroker.Timeout | undefined;
-        private lastLayoutPush: number;
+        private pageTimeout: ioBroker.Timeout | undefined;
+        private valueTimeout: ioBroker.Timeout | undefined;
+        private lastPush = 0;
+        private unloaded = false;
+        /** refreshes run one after another */
+        private refreshLock: Promise<unknown> = Promise.resolve();
 
         /** Interval to transfer the app again (if a lifetime is used) */
         private static readonly KEEP_ALIVE_INTERVAL_MS = 5 * 60 * 1000;
+        /** A clock is transferred every minute - it disappears soon if the adapter does not run anymore */
+        private static readonly CLOCK_LIFETIME_MS = 150 * 1000;
 
-        public constructor(apiClient: AwtrixClient, device: AwtrixDevice, definition: DefaultApp) {
+        public constructor(apiClient: AwtrixClient, device: AwtrixDevice, definition: AppDefinition) {
             super(apiClient, device, definition.name);
 
             this.definition = definition;
-            this.ignoreNewValueForAppInTimeRange = Math.min(device.config.ignoreNewValueForAppInTimeRange, 10);
-            this.keepAliveTimeout = undefined;
-
-            const layout = normalizeLayout(definition.layout);
-            this.layoutBinding = hasLayout(layout) ? new LayoutBinding(device, layout) : undefined;
-            this.layoutRefreshTimeout = undefined;
-            this.historyTimeout = undefined;
-            this.lastLayoutPush = 0;
+            this.page = new AreaPage(device, normalizeAreas(definition.areas), definition.background);
+            this.showsClock = usesClock(this.page.areas);
+            this.minPushInterval = Math.min(Math.max(device.config.ignoreNewValueForAppInTimeRange || 0, 0), 10) * 1000;
         }
 
-        /** The app is shown with a layout of the layout editor */
-        public hasLayout(): boolean {
-            return !!this.layoutBinding;
+        public override getDescription(): string {
+            return 'user';
+        }
+
+        public override getIconForObjectTree(): string {
+            return 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NDggNTEyIj48IS0tIUZvbnQgQXdlc29tZSBGcmVlIDYuNy4yIGJ5IEBmb250YXdlc29tZSAtIGh0dHBzOi8vZm9udGF3ZXNvbWUuY29tIExpY2Vuc2UgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbS9saWNlbnNlL2ZyZWUgQ29weXJpZ2h0IDIwMjUgRm9udGljb25zLCBJbmMuLS0+PHBhdGggZD0iTTIyNCAyNTZBMTI4IDEyOCAwIDEgMCAyMjQgMGExMjggMTI4IDAgMSAwIDAgMjU2em0tNDUuNyA0OEM3OS44IDMwNCAwIDM4My44IDAgNDgyLjNDMCA0OTguNyAxMy4zIDUxMiAyOS43IDUxMmwzODguNiAwYzE2LjQgMCAyOS43LTEzLjMgMjkuNy0yOS43QzQ0OCAzODMuOCAzNjguMiAzMDQgMjY5LjcgMzA0bC05MS40IDB6Ii8+PC9zdmc+';
+        }
+
+        /** The app shows the time or date */
+        public isClock(): boolean {
+            return this.showsClock;
+        }
+
+        /** Prefix of the states written by scripts (shared by all devices, below the instance) */
+        private getInputPrefix(): string {
+            return `${this.device.adapter.namespace}.apps.${this.getNameClean()}.`;
         }
 
         public override async init(appInfo?: AppInfo): Promise<void> {
-            if (this.layoutBinding) {
-                await this.layoutBinding.init();
+            await this.page.binding.init();
+
+            for (const id of this.page.inputIds()) {
+                const state = await this.device.getForeignStateAsync(`${this.getInputPrefix()}${id}`);
+                this.page.binding.inputs.set(id, state?.val ?? undefined);
             }
 
             await super.init(appInfo);
         }
 
-        /**
-         * Apps get a lifetime if they should be removed when the instance is stopped. So they
-         * disappear from the device if the adapter is not running anymore (e.g. after a crash).
-         */
-        protected useLifetime(): boolean {
-            return !!this.device.config.removeAppsOnStop;
-        }
-
-        /**
-         * Lifetime options for the app payload (just if lifetime is used)
-         */
-        protected getLifetimeOptions(): Pick<ClassicAppPayload, 'lifetimeMs'> {
-            if (this.useLifetime()) {
-                return { lifetimeMs: UserApp.KEEP_ALIVE_INTERVAL_MS + 60 * 1000 }; // interval + buffer
+        private getTiming(): PayloadTiming {
+            const timing: PayloadTiming = {};
+            if (this.definition.duration > 0) {
+                timing.durationMs = this.definition.duration * 1000;
             }
-
-            return {};
-        }
-
-        /**
-         * Transfers the app again before the lifetime ends (even if the value did not change)
-         */
-        protected scheduleKeepAlive(): void {
-            if (!this.useLifetime()) {
-                return;
+            if (this.showsClock) {
+                timing.lifetimeMs = UserApp.CLOCK_LIFETIME_MS;
+            } else if (this.device.config.removeAppsOnStop) {
+                // the app disappears if the adapter is not running anymore (e.g. after a crash)
+                timing.lifetimeMs = UserApp.KEEP_ALIVE_INTERVAL_MS + 60 * 1000;
             }
-
-            this.clearKeepAlive();
-            this.keepAliveTimeout = this.device.setTimeout(async () => {
-                this.keepAliveTimeout = undefined;
-
-                if (this.device.isApiConnected()) {
-                    this.device.log.debug(`[keepAlive] Transferring app "${this.getName()}" again`);
-                    await this.refresh();
-                } else {
-                    this.scheduleKeepAlive();
-                }
-            }, UserApp.KEEP_ALIVE_INTERVAL_MS);
+            return timing;
         }
 
-        private clearKeepAlive(): void {
-            if (this.keepAliveTimeout) {
-                this.device.clearTimeout(this.keepAliveTimeout);
-                this.keepAliveTimeout = undefined;
+        /** Page with the current values for this device (e.g. as notification) */
+        public async renderPage(): Promise<PageRender> {
+            const page = new AreaPage(this.device, this.page.areas, this.definition.background);
+            await page.binding.init(false);
+            this.page.binding.inputs.forEach((value, id) => page.binding.inputs.set(id, value));
+            const result = await page.render();
+            if (result.payload && this.definition.duration > 0) {
+                result.payload = { ...result.payload, durationMs: this.definition.duration * 1000 };
             }
+            return result;
         }
 
-        // -------------------------------------------------------------------------------------------------------------
-        // Layout
-        // -------------------------------------------------------------------------------------------------------------
-
-        /**
-         * Values of the app type for elements with the source "app" (e.g. formatted value of a custom app)
-         */
-        protected getAppValues(): AppValues | undefined {
-            return undefined;
+        public override refresh(): Promise<boolean> {
+            const result = this.refreshLock.then(() => this.transfer());
+            this.refreshLock = result.catch(() => undefined);
+            return result;
         }
 
-        /**
-         * Duration, lifetime and repeat of the layout page
-         */
-        protected getLayoutTiming(): PayloadTiming {
-            return { ...this.getLifetimeOptions() };
-        }
-
-        /**
-         * The app type refreshes history data itself (history apps) - else the app is refreshed in the interval of
-         * the history apps if the layout shows history data
-         */
-        protected refreshesHistoryItself(): boolean {
-            return false;
-        }
-
-        /**
-         * Values of the app type for the preview of the layout editor
-         */
-        public currentAppValues(): AppValues | undefined {
-            return this.getAppValues();
-        }
-
-        /**
-         * Payload of the layout with the current values for this device
-         */
-        public async renderLayout(): Promise<LayoutRender> {
-            const binding = this.layoutBinding;
-            if (!binding) {
-                return { error: 'the app has no layout', warnings: [], usesHistory: false };
+        private async transfer(): Promise<boolean> {
+            if (this.unloaded || !(await super.refresh())) {
+                return false;
             }
-
-            const display = this.device.getDisplayInfo();
-            if (!display) {
-                return { error: 'size of the display is unknown', warnings: [], usesHistory: false };
-            }
-
-            const picked = pickVariant(binding.layout, display);
-            if (!picked) {
-                return {
-                    error: `No layout for ${display.width}x${display.height} pixels (or smaller)`,
-                    warnings: [],
-                    usesHistory: false,
-                };
-            }
-
-            const charts = historyCharts(picked.variant.elements);
-            await binding.refreshHistory(charts);
-
-            const ctx = binding.context(this.getAppValues(), (value, decimals) =>
-                formatNumber(this.device, value, decimals),
-            );
-            const resolved = picked.variant.elements.map(element => resolveElement(element, ctx));
-            const { payload, warnings } = renderLayout(picked, resolved, display);
-
-            return {
-                payload: { ...payload, ...this.getLayoutTiming() },
-                warnings: [...binding.errors(), ...warnings],
-                usesHistory: charts.length > 0,
-            };
-        }
-
-        /**
-         * Transfers the layout to the device - or removes the app if the device cannot show the layout
-         */
-        protected async refreshLayout(): Promise<boolean> {
-            this.clearLayoutRefresh();
-            this.lastLayoutPush = Date.now();
+            this.clearTimeouts();
+            this.lastPush = Date.now();
 
             let refreshed = false;
-            const result = await this.renderLayout();
+            const result = await this.page.render();
+            if (this.unloaded) {
+                return false;
+            }
 
             if (result.payload) {
-                if (result.warnings.length) {
-                    this.device.log.debug(`[refreshLayout] App "${this.getName()}": ${result.warnings.join('; ')}`);
-                }
-
-                refreshed = await this.pushApp(result.payload, 'layout', result.warnings.join('; ') || null);
+                refreshed = await this.pushApp(
+                    { ...result.payload, ...this.getTiming() },
+                    'page',
+                    result.warnings.join('; ') || null,
+                );
             } else {
-                this.device.log.debug(`[refreshLayout] App "${this.getName()}" is not shown: ${result.error}`);
-
+                this.device.log.debug(`App "${this.getName()}" is not shown: ${result.error}`);
                 if (this.isPresent) {
-                    await this.removeApp(result.error ?? 'layout');
+                    await this.removeApp(result.error ?? 'page');
                 }
                 await this.setAppStatus(false, result.error ?? null);
             }
 
-            if (refreshed) {
-                this.scheduleKeepAlive();
-            }
-
-            if (result.usesHistory && !this.refreshesHistoryItself() && !this.historyTimeout) {
-                this.historyTimeout = this.device.setTimeout(
-                    async () => {
-                        this.historyTimeout = undefined;
-                        await this.refresh();
-                    },
-                    (this.device.config.historyAppsRefreshInterval || 300) * 1000,
-                );
-            }
+            this.schedule(result);
 
             return refreshed;
         }
 
         /**
-         * Transfers the layout again after a value has changed - at most once within ignoreNewValueForAppInTimeRange
+         * Next transfer: change of a content, next minute of a clock, new history data or before the lifetime ends
+         *
+         * @param page - page which has been transferred
          */
-        protected scheduleLayoutRefresh(): void {
-            if (this.layoutRefreshTimeout) {
+        private schedule(page: PageRender): void {
+            if (this.unloaded || !page.payload) {
                 return;
             }
+            const now = Date.now();
+            const times: number[] = [];
 
-            const wait = Math.max(100, this.lastLayoutPush + this.ignoreNewValueForAppInTimeRange * 1000 - Date.now());
-            this.layoutRefreshTimeout = this.device.setTimeout(async () => {
-                this.layoutRefreshTimeout = undefined;
-
-                if (this.device.isApiConnected()) {
-                    await this.refresh();
-                }
-            }, wait);
+            // apps which are switched off do not have to change
+            if (page.next !== undefined && (this.isEnabled || this.showsClock)) {
+                times.push(this.isEnabled ? page.next : Math.max(page.next, now + 60_000));
+            }
+            if (page.usesHistory) {
+                times.push(now + (this.device.config.historyAppsRefreshInterval || 300) * 1000);
+            }
+            if (this.device.config.removeAppsOnStop) {
+                times.push(now + UserApp.KEEP_ALIVE_INTERVAL_MS);
+            }
+            if (times.length) {
+                this.pageTimeout = this.device.setTimeout(
+                    async () => {
+                        this.pageTimeout = undefined;
+                        // the apps are transferred again as soon as the device is back
+                        if (this.device.isApiConnected()) {
+                            await this.refresh();
+                        }
+                    },
+                    Math.max(Math.min(...times) - now, 250),
+                );
+            }
         }
 
-        private clearLayoutRefresh(): void {
-            if (this.layoutRefreshTimeout) {
-                this.device.clearTimeout(this.layoutRefreshTimeout);
-                this.layoutRefreshTimeout = undefined;
+        /** Transfers the app after a value has changed - at most once within ignoreNewValueForAppInTimeRange */
+        private scheduleValueChange(): void {
+            if (!this.valueTimeout && !this.unloaded) {
+                this.valueTimeout = this.device.setTimeout(
+                    async () => {
+                        this.valueTimeout = undefined;
+                        if (this.device.isApiConnected()) {
+                            await this.refresh();
+                        }
+                    },
+                    Math.max(100, this.lastPush + this.minPushInterval - Date.now()),
+                );
             }
+        }
+
+        private clearTimeouts(): void {
+            this.device.clearTimeout(this.pageTimeout);
+            this.device.clearTimeout(this.valueTimeout);
+            this.pageTimeout = undefined;
+            this.valueTimeout = undefined;
         }
 
         protected override async stateChanged(id: string, state: ioBroker.State | null | undefined): Promise<void> {
+            const wasEnabled = this.isEnabled;
             await super.stateChanged(id, state);
 
-            if (this.layoutBinding?.stateChanged(id, state)) {
-                this.scheduleLayoutRefresh();
+            if (this.isEnabled && !wasEnabled) {
+                await this.refresh();
+            }
+
+            const { binding } = this.page;
+            if (binding.stateChanged(id, state)) {
+                this.scheduleValueChange();
+            }
+
+            const prefix = this.getInputPrefix();
+            if (state && id.startsWith(prefix)) {
+                const input = id.substring(prefix.length);
+                if (this.page.inputIds().includes(input) && binding.inputs.get(input) !== state.val) {
+                    binding.inputs.set(input, state.val);
+                    this.scheduleValueChange();
+                }
             }
         }
 
         protected override async objectChanged(id: string, obj: ioBroker.Object | null | undefined): Promise<void> {
             await super.objectChanged(id, obj);
 
-            if (this.layoutBinding?.objectChanged(id, obj)) {
-                this.scheduleLayoutRefresh();
+            if (this.page.binding.objectChanged(id, obj)) {
+                this.scheduleValueChange();
             }
         }
 
         public override async unloadAsync(removeFromDevice: boolean): Promise<void> {
-            this.clearKeepAlive();
-            this.clearLayoutRefresh();
-
-            if (this.historyTimeout) {
-                this.device.clearTimeout(this.historyTimeout);
-                this.historyTimeout = undefined;
-            }
+            this.unloaded = true;
+            this.clearTimeouts();
 
             if (removeFromDevice && this.device.config.removeAppsOnStop) {
-                this.device.log.info(`[onUnload] Deleting app on Awtrix NG with name "${this.definition.name}"`);
-
+                this.device.log.info(`Deleting app "${this.getName()}" on the device`);
                 await this.removeApp('instance stopped');
             }
 

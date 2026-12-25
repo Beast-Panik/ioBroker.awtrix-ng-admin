@@ -200,17 +200,17 @@ Blockly.Words['awtrix-ng-admin_device'] = {
     'zh-cn': '设备（留空 = 全部）',
 };
 Blockly.Words['awtrix-ng-admin_app'] = {
-    en: 'App layout (instead of text)',
-    de: 'App-Layout (statt Text)',
-    ru: 'Макет приложения (вместо текста)',
-    pt: 'Layout da aplicação (em vez de texto)',
-    nl: 'App-lay-out (in plaats van tekst)',
-    fr: "Mise en page de l'application (au lieu du texte)",
-    it: "Layout dell'app (invece del testo)",
-    es: 'Diseño de la aplicación (en lugar de texto)',
-    pl: 'Układ aplikacji (zamiast tekstu)',
-    uk: 'Макет застосунку (замість тексту)',
-    'zh-cn': '应用布局（代替文本）',
+    en: 'App (instead of text)',
+    de: 'App (statt Text)',
+    ru: 'Приложение (вместо текста)',
+    pt: 'Aplicação (em vez de texto)',
+    nl: 'App (in plaats van tekst)',
+    fr: 'Application (au lieu du texte)',
+    it: 'App (invece del testo)',
+    es: 'Aplicación (en lugar de texto)',
+    pl: 'Aplikacja (zamiast tekstu)',
+    uk: 'Застосунок (замість тексту)',
+    'zh-cn': '应用（代替文本）',
 };
 Blockly.Words['awtrix-ng-admin_tooltip'] = {
     en: 'Send notification to Awtrix',
@@ -385,7 +385,7 @@ Blockly.JavaScript['awtrix-ng-admin'] = function (block) {
     const target = `'awtrix-ng-admin${block.getFieldValue('INSTANCE')}'`;
 
     if (app && app !== 'null' && app !== "''") {
-        // layout of an app (with its current values) - the text is sent if the app name is empty
+        // app (with its current values) - the text is sent if the app name is empty
         return (
             `{\n    const awtrixApp = String(${app} ?? '').trim();\n` +
             `    sendTo(${target}, 'notification', awtrixApp ? { ${common.join(', ')}, app: awtrixApp } : { ${objText.join(', ')} });\n}\n`

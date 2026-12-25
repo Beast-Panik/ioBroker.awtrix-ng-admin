@@ -5,11 +5,12 @@
  * An area is turned into the elements of a layout for the content it shows at the moment, so both renderers
  * (region layout and classic app) and the data sources are used unchanged.
  */
-import type { Align, Box, LayoutElement, Thresholds } from './model';
+import type { Align, Box, LayoutElement, TextElement, Thresholds } from './model';
 import { ELEMENT_ID_PATTERN, MAX_ELEMENTS, clampBox, normalizeElement, parseSizeKey } from './model';
 import type { ResolvedElement, ValueContext } from './resolve';
 import { resolveElement } from './resolve';
 import { textWidth } from './fonts';
+import { fitsDoubled } from './render';
 
 export type ContentKind = 'text' | 'iconText' | 'icon' | 'progress' | 'chart';
 /** state: value of a state, text: own text, time / date / weekday: clock, input: written by a script, history: chart */
@@ -64,14 +65,23 @@ export interface Area {
 export const SCROLL_SPEED: Readonly<Record<ContentSpeed, number>> = { slow: 50, normal: 100, fast: 200 };
 const PIXELS_PER_SECOND = 21;
 /** pause of the device before a text starts to move */
-const SCROLL_HOLD_MS = 1000;
+export const SCROLL_HOLD_MS = 1000;
 /** pixels between two runs of a text */
-const SCROLL_GAP = 8;
+export const SCROLL_GAP = 8;
+
+/**
+ * Pixels per second of a scrolling text
+ *
+ * @param percent - speed in percent of the default speed
+ */
+export function pixelsPerSecond(percent = 100): number {
+    return (PIXELS_PER_SECOND * percent) / 100;
+}
 
 export const MIN_INTERVAL = 2;
 export const MAX_INTERVAL = 600;
 const MAX_CONTENTS = 12;
-const ICON_WIDTH = 8;
+export const ICON_WIDTH = 8;
 const ICON_GAP = 2;
 
 const KINDS: readonly ContentKind[] = ['text', 'iconText', 'icon', 'progress', 'chart'];
@@ -257,6 +267,8 @@ export interface ResolvedArea {
     elements: ResolvedElement[];
     /** time one run of the scrolling text takes (0: the text stands still) */
     scrollMs: number;
+    /** shown text */
+    text?: string;
 }
 
 /**
@@ -290,14 +302,21 @@ export function resolveArea(
     let value = (resolved.text ?? '').trim();
     if (content.source === 'text') {
         value = content.text ?? '';
+    } else if (isEmptyInput(content, ctx)) {
+        value = '';
     } else if (content.source === 'time' || content.source === 'date' || content.source === 'weekday') {
         value = clockText(content.source, clock.now, clock.lang);
     }
     const shown = `${content.before ?? ''}${value}${content.after ?? ''}`;
-    const width = textWidth(shown, 'small');
+    const small = textWidth(shown, 'small');
+    const hasIcon = content.kind === 'iconText' && !!content.icon && w > ICON_WIDTH + ICON_GAP && h >= ICON_WIDTH;
+    const doubled = content.scroll !== 'always' && fitsDoubled(shown, hasIcon ? w - ICON_WIDTH - ICON_GAP : w, h);
+    // a text that always scrolls uses the large font of the device if there is room
+    const font = content.scroll === 'always' && h >= 10 ? 'matrix-chunky8x6' : 'small';
+    const width = doubled ? small * 2 : textWidth(shown, font);
 
     let align = area.align;
-    if (content.kind === 'iconText' && content.icon && w > ICON_WIDTH + ICON_GAP && h >= ICON_WIDTH) {
+    if (hasIcon) {
         const offset = ICON_WIDTH + ICON_GAP;
         const free = w - offset - width;
         // icon and text are aligned together
@@ -308,7 +327,7 @@ export function resolveArea(
                 type: 'icon',
                 box: [start, y + Math.floor((h - ICON_WIDTH) / 2), ICON_WIDTH, ICON_WIDTH],
                 source: 'static',
-                icon: content.icon,
+                icon: content.icon ?? '',
             },
             icon: content.icon,
         });
@@ -325,19 +344,19 @@ export function resolveArea(
             element: {
                 ...element,
                 box: [x, y, w, h],
-                font: 'small',
+                font,
                 align: scrolls || width > w ? 'start' : align,
                 scroll: scrolls ? 'always' : 'never',
                 speed,
+                ...(doubled ? { scale: 2 } : {}),
             } as LayoutElement,
             text: shown,
         });
     }
     return {
         elements,
-        scrollMs: scrolls
-            ? SCROLL_HOLD_MS + Math.ceil(((width + SCROLL_GAP) / ((PIXELS_PER_SECOND * speed) / 100)) * 1000)
-            : 0,
+        scrollMs: scrolls ? SCROLL_HOLD_MS + Math.ceil(((width + SCROLL_GAP) / pixelsPerSecond(speed)) * 1000) : 0,
+        text: shown,
     };
 }
 
@@ -350,4 +369,153 @@ export function resolveArea(
 export function contentDuration(area: Pick<Area, 'interval'>, scrollMs: number): number {
     const interval = area.interval * 1000;
     return scrollMs > 0 ? Math.ceil(interval / scrollMs) * scrollMs : interval;
+}
+
+/** What an area shows and since when (kept by the caller) */
+export interface AreaState {
+    index: number;
+    /** time the content was shown first */
+    since: number;
+    /** shown text and the time of its last change (undefined: never changed) */
+    text?: string;
+    changed?: number;
+}
+
+export interface Page {
+    elements: ResolvedElement[];
+    /** time of the next change of a content (undefined: nothing to change) */
+    next?: number;
+    /** the page waits until its scrolling texts have run through once */
+    wait: boolean;
+    /** parts the display cannot show (English, for lastError) */
+    warnings: string[];
+}
+
+/** Content written by a script which has no value (yet) - it is left out as long as the area has other contents */
+function isEmptyInput(content: AreaContent, ctx: ValueContext): boolean {
+    const value = content.source === 'input' ? ctx.input(content.id) : 0;
+    return value === undefined || value === null || value === '';
+}
+
+function shorten(value: string, width: number): string {
+    let result = value;
+    while (result && textWidth(result, 'small') > width) {
+        result = [...result].slice(0, -1).join('');
+    }
+    return result.trimEnd();
+}
+
+/**
+ * Devices without region layouts scroll one text only, across the whole display: a scrolling text has to fill the
+ * display (apart from an icon at its left), all others are shortened to their area
+ *
+ * @param elements - elements of the page
+ * @param width - width of the display
+ */
+function classicTexts(elements: ResolvedElement[], width: number): { elements: ResolvedElement[]; warnings: string[] } {
+    const warnings: string[] = [];
+    let scrolling = false;
+    const result = elements.map(r => {
+        const e = r.element as TextElement;
+        if (e.type !== 'text' || !r.text) {
+            return r;
+        }
+        const full = e.box[0] <= ICON_WIDTH + ICON_GAP && e.box[0] + e.box[2] === width;
+        if (e.scroll === 'always' && full && !scrolling) {
+            scrolling = true;
+            return { ...r, element: { ...e, font: 'small' } };
+        }
+        const text = shorten(r.text, e.box[2]);
+        if (text !== r.text.trimEnd()) {
+            warnings.push(`"${r.text}" is too long for its area and is cut off`);
+        }
+        return { ...r, text, element: { ...e, font: 'small', scroll: 'never' as const } };
+    });
+    return { elements: result, warnings };
+}
+
+/**
+ * Page of an app at a time: picks the content of each area (and moves on to the next one when its time is over)
+ *
+ * @param areas - areas of the app
+ * @param states - current content of each area (changed by this function)
+ * @param options - display, values and time
+ * @param options.size - size of the display, e.g. 52x16
+ * @param options.regions - the device supports region layouts
+ * @param options.ctx - values of the states
+ * @param options.now - current time
+ * @param options.lang - language of the system
+ */
+export function resolvePage(
+    areas: readonly Area[],
+    states: Map<string, AreaState>,
+    options: { size: string; regions: boolean; ctx: ValueContext; now: number; lang: string },
+): Page {
+    const { size, regions, ctx, now, lang } = options;
+    const clock = { now: new Date(now), lang };
+    const page: Page = { elements: [], wait: false, warnings: [] };
+    const later = (time: number): void => {
+        page.next = page.next === undefined ? time : Math.min(page.next, time);
+    };
+
+    for (const area of visibleAreas(areas, size)) {
+        const filled = area.contents.filter(c => !isEmptyInput(c, ctx));
+        const contents = filled.length ? filled : area.contents.slice(0, 1);
+        const state = states.get(area.id) ?? { index: 0, since: now };
+        states.set(area.id, state);
+        state.index %= contents.length;
+
+        const [, , , height] = area.places[size].box;
+        let resolved = resolveArea(area, contents[state.index], size, ctx, clock);
+        if (contents.length > 1 && now >= state.since + contentDuration(area, resolved.scrollMs)) {
+            state.index = (state.index + 1) % contents.length;
+            state.since = now;
+            state.text = undefined;
+            state.changed = undefined;
+            resolved = resolveArea(area, contents[state.index], size, ctx, clock);
+        }
+        if (state.text !== undefined && state.text !== resolved.text) {
+            // the device starts a changed text again from the beginning
+            state.changed = now;
+            if (resolved.scrollMs) {
+                state.since = now;
+            }
+        }
+        state.text = resolved.text;
+
+        // The page waits for a scrolling text - but not for texts of a rotation or values that change all the time
+        let repeat = 0;
+        if (resolved.scrollMs && contents.length === 1) {
+            const calm = state.changed === undefined ? now : state.changed + resolved.scrollMs;
+            if (calm <= now) {
+                repeat = 1;
+            } else {
+                later(calm);
+            }
+        }
+        page.wait ||= repeat > 0;
+        if (contents.length > 1) {
+            later(state.since + contentDuration(area, resolved.scrollMs));
+        }
+        if (height < 5 && resolved.text) {
+            page.warnings.push(`area "${area.id}" is too low for a text`);
+            continue;
+        }
+        page.elements.push(
+            ...resolved.elements.map(r =>
+                resolved.scrollMs && r.element.type === 'text' ? { ...r, element: { ...r.element, repeat } } : r,
+            ),
+        );
+    }
+
+    if (usesClock(areas)) {
+        later((Math.floor(now / 60_000) + 1) * 60_000);
+    }
+    if (!regions) {
+        const classic = classicTexts(page.elements, Number(size.split('x')[0]));
+        page.elements = classic.elements;
+        page.warnings.push(...classic.warnings);
+        page.wait &&= page.elements.some(r => r.element.type === 'text' && r.element.scroll === 'always');
+    }
+    return page;
 }

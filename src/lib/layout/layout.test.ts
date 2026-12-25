@@ -2,7 +2,7 @@
 import { strict as assert } from 'node:assert';
 
 import type { AppLayout, TextElement } from './model';
-import { clampBox, copyVariant, hasLayout, layoutElements, normalizeLayout, parseSizeKey, sizeKey } from './model';
+import { clampBox, normalizeLayout, parseSizeKey, sizeKey } from './model';
 import type { ValueContext } from './resolve';
 import { formatValue, matchThreshold, parseChartValues, resolveElement, resolveText, MISSING_VALUE } from './resolve';
 import type { DisplayInfo } from './render';
@@ -44,20 +44,6 @@ describe('layout model', () => {
         assert.deepEqual(parseSizeKey('32x8'), { width: 32, height: 8 });
         assert.equal(parseSizeKey('32*8'), undefined);
         assert.equal(parseSizeKey('0x8'), undefined);
-    });
-
-    it('hasLayout needs a variant with elements or a background', () => {
-        assert.equal(hasLayout(undefined), false);
-        assert.equal(hasLayout({ version: 1, variants: {} }), false);
-        assert.equal(hasLayout({ version: 1, variants: { '32x8': { elements: [] } } }), false);
-        assert.equal(hasLayout({ version: 1, variants: { '32x8': { elements: [], background: '#FF0000' } } }), true);
-        assert.equal(
-            hasLayout({
-                version: 1,
-                variants: { '32x8': { elements: [{ id: 'a', type: 'rect', box: [0, 0, 1, 1] }] } },
-            }),
-            true,
-        );
     });
 
     it('clampBox keeps the box inside the display', () => {
@@ -116,36 +102,6 @@ describe('layout model', () => {
     it('normalizeLayout keeps at most 16 elements', () => {
         const elements = Array.from({ length: 20 }, (_, i) => ({ id: `e${i}`, type: 'rect', box: [0, 0, 1, 1] }));
         assert.equal(normalizeLayout({ variants: { '32x8': { elements } } }).variants['32x8'].elements.length, 16);
-    });
-
-    it('layoutElements lists each id once', () => {
-        const layout = normalizeLayout({
-            variants: {
-                '32x8': { elements: [{ id: 'a', type: 'text', box: [0, 0, 1, 1] }] },
-                '52x16': {
-                    elements: [
-                        { id: 'a', type: 'text', box: [0, 0, 1, 1] },
-                        { id: 'b', type: 'icon', box: [0, 0, 8, 8] },
-                    ],
-                },
-            },
-        });
-        assert.deepEqual([...layoutElements(layout).keys()], ['a', 'b']);
-    });
-
-    it('copyVariant centers and clamps', () => {
-        const copy = copyVariant(
-            { elements: [{ id: 'a', type: 'rect', box: [0, 0, 32, 8] }] },
-            { width: 32, height: 8 },
-            { width: 52, height: 16 },
-        );
-        assert.deepEqual(copy.elements[0].box, [10, 4, 32, 8]);
-        const back = copyVariant(
-            { elements: [{ id: 'a', type: 'rect', box: [0, 0, 52, 16] }] },
-            { width: 52, height: 16 },
-            { width: 32, height: 8 },
-        );
-        assert.deepEqual(back.elements[0].box, [0, 0, 32, 8]);
     });
 });
 

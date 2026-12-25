@@ -5,10 +5,11 @@
  *   commands, icons at absolute positions, one scrolling main text
  */
 import type { AppPayload, ClassicAppPayload, DrawCommand, NativeLayout, NativeRegion } from 'awtrix-ng-api';
-import type { AppLayout, Box, LayoutVariant, TextCase } from './model';
+import type { Align, AppLayout, Box, LayoutVariant, TextCase } from './model';
 import { parseSizeKey, sizeKey } from './model';
 import type { ResolvedElement } from './resolve';
 import { textWidth, fontMetrics } from './fonts';
+import { glyphRows } from './glyphs';
 
 /** What the renderer needs to know about the display of a device */
 export interface DisplayInfo {
@@ -70,6 +71,54 @@ export interface RenderResult {
     payload: AppPayload;
     /** parts of the layout the device cannot show (English, for the log and lastError) */
     warnings: string[];
+}
+
+/**
+ * The text can be drawn with doubled pixels: all characters are known and it fits into the box
+ *
+ * @param text - text to show
+ * @param width - width of the box
+ * @param height - height of the box
+ */
+export function fitsDoubled(text: string, width: number, height: number): boolean {
+    return (
+        height >= fontMetrics('small').capHeight * 2 &&
+        textWidth(text, 'small') * 2 <= width &&
+        [...text].every(char => char === ' ' || !!glyphRows('small', char)?.length)
+    );
+}
+
+/**
+ * Draw commands of a text in the font "small" with doubled pixels, relative to its box (one command per run of pixels)
+ *
+ * @param box - box of the text
+ * @param text - text to show
+ * @param color - color of the text
+ * @param align - horizontal alignment
+ */
+export function doubledTextCommands(box: Box, text: string, color: string, align: Align): DrawCommand[] {
+    const metrics = fontMetrics('small');
+    const free = box[2] - textWidth(text, 'small') * 2;
+    let x = align === 'start' ? 0 : align === 'end' ? free : Math.floor(free / 2);
+    const top = Math.floor((box[3] - metrics.capHeight * 2) / 2);
+    const commands: DrawCommand[] = [];
+    for (const char of text) {
+        (glyphRows('small', char) ?? []).forEach((bits, row) => {
+            for (let column = 0; column < 8; column++) {
+                let length = 0;
+                while ((bits >> (column + length)) & 1) {
+                    length++;
+                }
+                if (length) {
+                    // row 0 of a glyph is above the capital letters
+                    commands.push(['rectFill', x + column * 2, top + (row - 1) * 2, length * 2, 2, color]);
+                    column += length;
+                }
+            }
+        });
+        x += (metrics.widths[char] ?? metrics.defaultWidth) * 2;
+    }
+    return commands;
 }
 
 /** Maximum length of a text (the device allows 8192 bytes for all texts of a layout) */
@@ -146,6 +195,14 @@ export function renderRegions(picked: PickedVariant, resolved: ResolvedElement[]
                 if (!text.trim()) {
                     break;
                 }
+                if (e.scale === 2) {
+                    regions.push({
+                        id: e.id,
+                        box,
+                        draw: doubledTextCommands(box, text, r.color ?? '#FFFFFF', e.align ?? 'start'),
+                    });
+                    break;
+                }
                 const region: Record<string, unknown> = {
                     id: e.id,
                     box,
@@ -166,6 +223,9 @@ export function renderRegions(picked: PickedVariant, resolved: ResolvedElement[]
                     region.scroll = 'static';
                 } else if (e.scroll === 'always') {
                     region.scroll = { mode: 'loop', whenFits: 'scroll', ...(e.speed ? { speed: e.speed } : {}) };
+                }
+                if (e.repeat !== undefined) {
+                    region.repeat = e.repeat;
                 }
                 regions.push(region as unknown as NativeRegion);
                 break;

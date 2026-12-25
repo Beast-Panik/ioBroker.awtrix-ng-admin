@@ -43,7 +43,7 @@ Den Ordner einer Uhr legt die Instanz erst an, wenn sie die Uhr zum ersten Mal e
 
 ```
 awtrix-ng-admin.0.info.connection      true, wenn mindestens eine Uhr verbunden ist
-awtrix-ng-admin.0.apps.<Experten-App>  Eingaben der Experten-Apps (gemeinsam für alle Uhren), .layout.* für Layouts
+awtrix-ng-admin.0.apps.<app>.*        Inhalte aus Skripten (gemeinsam für alle Uhren)
 awtrix-ng-admin.0.all.*                geht an alle aktiven Uhren (siehe unten)
 awtrix-ng-admin.0.<uhr>.info.connection
 awtrix-ng-admin.0.<uhr>.settings.*     Einstellungen der Uhr
@@ -62,7 +62,7 @@ Unter `awtrix-ng-admin.0.all` gehen Schreibzugriffe an **alle aktiven Uhren** de
 - Alle schreibbaren Datenpunkte einer Uhr gibt es dort ein zweites Mal, z.B. `all.display.power`, `all.settings.brightness.brightness`, `all.display.moodlight.*`, `all.indicator.1.*`, `all.notification.dismiss`, `all.apps.next` oder `all.device.reboot`. Ein Wert dort wird bei jeder aktiven Uhr in den gleichnamigen Datenpunkt geschrieben. Ausnahme: die Firmware (`device.firmware.*`) - ein Update installierst du pro Uhr.
 - `all.notification.text`: ein Text zeigt sofort eine Benachrichtigung auf allen aktiven Uhren. Symbol, Textfarbe, Dauer, Halten (`hold`), Aufwecken (`wakeup`) und Ton nimmt sie aus den Datenpunkten daneben (`all.notification.icon`, `.textColor`, `.durationMs`, `.hold`, `.wakeup`, `.sound`) - diese also vorher setzen.
 - `all.notification.json`: eine Benachrichtigung mit allen Optionen als JSON, z.B. `{"text": "Hallo", "icon": "37620", "durationMs": 5000}`. Mit `"device": "kueche"` geht sie nur an diese Uhr.
-- `all.notification.app`: der Name einer App mit Layout (siehe [Layout-Editor](#layout-editor)) zeigt deren Layout mit den aktuellen Werten als Benachrichtigung auf allen Uhren, die die App zeigen. Dauer, Halten, Aufwecken und Ton kommen aus den Datenpunkten daneben.
+- `all.notification.app`: der Name einer App (Tab Apps) zeigt sie mit den aktuellen Werten einmal als Benachrichtigung auf allen Uhren, die die App zeigen. Dauer, Halten, Aufwecken und Ton kommen aus den Datenpunkten daneben.
 
 ### Uhren im Netzwerk finden
 
@@ -90,7 +90,7 @@ Erstelle dafür einfach einen Alias in `alias.0` vom Typ `string` (Zeichenkette)
 
 **Kann ein anderes Zahlenformat hinterlegt werden?**
 
-Alle Zustände vom Typ Zahl (common.type `number`) werden in benutzerdefinierten Apps so formatiert, wie es im ioBroker konfiguriert ist. Das Standard-Format des Systems kann in den Instanz-Einstellungen (Tab Apps) überschrieben werden. Zahlen können in den folgenden Formaten dargestellt werden:
+Alle Zustände vom Typ Zahl (common.type `number`) werden in Apps so formatiert, wie es im ioBroker konfiguriert ist. Das Standard-Format des Systems kann in den Instanz-Einstellungen (Tab Optionen) überschrieben werden. Zahlen können in den folgenden Formaten dargestellt werden:
 
 - System-Standard
 - `xx.xxx,xx`
@@ -112,7 +112,7 @@ Falls ein Zustand sehr oft geändert wird (z.B. jede Sekunde), werden einige Än
 
 ## Apps auf mehreren Uhren
 
-Benutzerdefinierte Apps, historische Apps und Experten-Apps werden **einmal** in der Instanz-Konfiguration angelegt. In der Spalte **Uhren** jeder App wählst du, auf welchen Uhren sie erscheint - leer bedeutet: auf allen Uhren. Die Auswahl braucht eine laufende Instanz.
+Apps werden **einmal** im Tab **Apps** der Instanz-Konfiguration angelegt. Bei jeder App hakst du unter „Auf welchen Uhren?“ an, wo sie erscheint. Die Auswahl braucht eine laufende Instanz.
 
 Jede Uhr hat für jede ihrer Apps eigene Zustände (`<uhr>.apps.<name>.enabled`, `.slot`, `.activate`, ...): Reihenfolge und Sichtbarkeit lassen sich also pro Uhr einstellen.
 
@@ -162,13 +162,13 @@ Das Nachrichten-Objekt unterstützt dabei alle Optionen, welche in der Firmware 
 
 *Außerdem kann ein Blockly-Block verwendet werden um die Benachrichtigung zu erstellen (dort werden nicht alle verfügbaren Optionen angeboten). Im Feld „Uhr“ steht der Name der Uhr - leer bedeutet alle Uhren.*
 
-Eine Benachrichtigung kann auch das Layout einer App zeigen (siehe [Layout-Editor](#layout-editor)), mit ihren aktuellen Werten - z.B. eine App „klingel“ mit Symbol und Text, gestaltet im Editor:
+Eine Benachrichtigung kann auch eine App aus dem Tab Apps mit ihren aktuellen Werten zeigen - z.B. eine App „klingel“ mit Symbol und Text:
 
 ```javascript
 sendTo('awtrix-ng-admin.0', 'notification', { app: 'klingel', durationMs: 8000, sound: 'gong' });
 ```
 
-Mit `app` zählen nur `name`, `hold`, `stack`, `wakeup`, `sound`, `durationMs` und `repeat`, Text-Optionen werden ignoriert. Eine Uhr, die die App nicht zeigt, antwortet mit einem Fehler. Der Blockly-Block hat dafür das Feld „App-Layout (statt Text)“, der Datenpunkt `<uhr>.notification.app` macht dasselbe für eine Uhr.
+Mit `app` zählen nur `name`, `hold`, `stack`, `wakeup`, `sound`, `durationMs` und `repeat`, Text-Optionen werden ignoriert. Eine Uhr, die die App nicht zeigt, antwortet mit einem Fehler. Der Blockly-Block hat dafür das Feld „App (statt Text)“, der Datenpunkt `<uhr>.notification.app` macht dasselbe für eine Uhr.
 
 ### Töne
 
@@ -240,9 +240,9 @@ Das Gerät meldet nicht, ob eine Melodie gerade abgespielt wird - daher gibt es 
 
 ## Apps
 
-**App-Namen müssen eindeutig sein und dürfen Buchstaben (A-Z, a-z), Ziffern (0-9), `_` und `-` enthalten (max. 32 Zeichen). Keine Leerzeichen oder andere Sonderzeichen.**
+**App-Namen müssen eindeutig sein und dürfen Buchstaben (A-Z, a-z), Ziffern (0-9), `_` und `-` enthalten (max. 32 Zeichen). Keine Leerzeichen oder andere Sonderzeichen.** Der Editor wandelt andere Zeichen um (`Küche oben` wird `Kueche_oben`).
 
-Die folgenden Namen sind von internen Apps oder dem Gerät reserviert und können nicht verwendet werden: `Time`, `Date`, `Temperature`, `Humidity`, `Battery`, `Status`, `active`, `next`, `prev`, `previous`, `order`.
+Die folgenden Namen sind von internen Apps oder dem Gerät reserviert und können nicht verwendet werden: `Time`, `Date`, `Temperature`, `Humidity`, `Battery`, `Status`, `active`, `next`, `prev`, `previous`, `order`, `ioBrokerReserve`.
 
 Jede App hat auf jeder Uhr, auf der sie läuft, die folgenden Zustände:
 
@@ -254,133 +254,50 @@ Jede App hat auf jeder Uhr, auf der sie läuft, die folgenden Zustände:
 
 Die Reihenfolge und der Aktiviert-Zustand der Apps werden von ioBroker verwaltet. Änderungen am Gerät (z.B. über die Weboberfläche) werden bei der nächsten Synchronisation überschrieben. Die Reihenfolge des Gerätes wird nur für neue Apps verwendet.
 
-Ist die Option "Apps löschen, wenn die Instanz gestoppt wird" aktiviert, werden benutzerdefinierte Apps und Experten-Apps mit einer Lebensdauer übertragen und alle 5 Minuten erneut gesendet. So verschwinden diese Apps auch dann vom Gerät, wenn die Instanz nicht mehr läuft (z.B. nach einem Absturz).
+Ist die Option "Apps löschen, wenn die Instanz gestoppt wird" aktiviert, werden die Apps aus dem Tab Apps mit einer Lebensdauer übertragen und alle 5 Minuten erneut gesendet. So verschwinden diese Apps auch dann vom Gerät, wenn die Instanz nicht mehr läuft (z.B. nach einem Absturz).
 
-### Benutzerdefinierte Apps
+### Apps anlegen und gestalten
 
-- `%s` ist ein Platzhalter für den Zustands-Wert
-- `%u` ist ein Platzhalter für die Einheit des Zustandes (z.B. `°C`)
+Der Tab **Apps** der Instanz-Konfiguration zeigt alle Apps als Kacheln mit Live-Bild (Admin 8.3.10 oder neuer). **Neue App** öffnet die Vorlagen:
 
-Diese Platzhalter können in den Texten benutzerdefinierter Apps verwendet werden (z.B. `Außentemperatur: %s %u`).
+| Vorlage | Inhalt |
+|---------|--------|
+| Eigene Uhr | Uhrzeit, darunter wechseln Datum, Wochentag und deine Werte |
+| Mehrere Bereiche | das Display ist geteilt, jeder Bereich zeigt eigene Inhalte |
+| Wert anzeigen, Wert mit Symbol, Zwei Werte | Werte von Datenpunkten mit Einheit |
+| Balken, Diagramm | wie voll ein Wert ist, Verlauf der letzten Werte |
+| Per Skript | dein Skript schreibt den Text |
+| Laufschrift | ein eigener Text, der durchläuft |
 
-**Benutzerdefinierte Apps stelle nur bestätigte Werte dar! Steuere-Werte mit `ack: false` werden ignoriert (um doppelte Anfragen an das Gerät zu vermeiden und um sicherzustellen, dass die dargestellten Werte gültig sind)!**
+Ein Klick auf eine Kachel öffnet die App. Änderungen kommen auf die Uhren, sobald du die Einstellungen speicherst. **Auf Uhr zeigen** schickt den aktuellen Stand sofort für 10 Sekunden an eine Uhr.
 
-Der ausgewählte Zustand sollte vom Datentyp Zeichenkette `string` oder Zahl `number` sein. Andere Typen (wie `boolean`) werden auch unterstützt, aber generieren Warnungen. Es wird empfohlen, einen Alias mit einer Konvertierungsfunktion zu verwenden um Logikwerte mit Text zu ersetzen (z.B. `val ? 'an' : 'aus'` oder `val ? 'offen' : 'geschlossen'`). Siehe ioBroker-Dokumentation für Details. *Dieses Standard-Feature hat nichts mit dem Adapter zu tun.*
+**Bereiche:** Das Display besteht aus einem oder mehreren Bereichen (höchstens 8). „Display aufteilen“ legt sie mit einem Klick an. Du kannst einen Bereich mit der Maus verschieben und an der blauen Ecke größer oder kleiner ziehen; die Pfeiltasten verschieben ihn um ein Pixel, Umschalt + Pfeiltasten ändern die Größe.
 
-Die folgenden Kombinationen führen zu einer Warnung im Log:
+**Inhalte:** Ein einzelner Inhalt bleibt stehen, mehrere wechseln sich ab („Nächster Inhalt nach“). Möglich sind der Wert eines Datenpunkts, eigener Text, Uhrzeit, Datum, Wochentag und Text aus einem Skript. Je Inhalt stellst du ein:
 
-- Eine benutzerdefinierte App mit einer gewählten Objekt-ID enthält nicht den Platzhalter `%s` im Text (Zustandsänderungen werden dann ignoriert)
-- Eine benutzerdefinierte App wird mit einer gewählten Objekt-ID ohne Einheit in `common.unit` angelegt, aber `%u` ist im Text enthalten
+- **Darstellung:** Text, Symbol und Text, nur Symbol, Balken oder Diagramm. Symbole sind die Namen der auf der Uhr gespeicherten Symbole. Diagramme brauchen einen Verlaufs-Adapter (z.B. history, sql), der den Datenpunkt aufzeichnet, und werden im eingestellten Abstand neu gelesen (Tab Optionen, Vorgabe 300 Sekunden).
+- **Laufschrift:** Läuft automatisch (wenn der Text zu lang ist), immer oder nie, dazu das Tempo. Ein Lauftext läuft immer ganz durch, bevor der nächste Inhalt oder die nächste App kommt.
+- **Farbe**, auch abhängig vom Wert (unter / über einem Grenzwert). Mit „Ausprobieren“ siehst du die Wirkung in der Vorschau.
+- Unter **Mehr:** Text davor und danach, Nachkommastellen, Einheit.
 
-### Verlaufs-Apps / Diagramme
+Kurze Texte in Bereichen ab 10 Pixel Höhe erscheinen in doppelter Größe.
 
-Eine Verlaufs-App zeigt die letzten Werte eines Datenpunkts als kleines Linien- oder Balkendiagramm, z. B. den Temperaturverlauf der letzten Stunden. Die Werte kommen nicht direkt vom Datenpunkt, sondern aus der Aufzeichnung eines Verlaufsadapters, z. B. [History](https://github.com/ioBroker/ioBroker.history), [InfluxDB](https://github.com/ioBroker/ioBroker.influxdb) oder [SQL](https://github.com/ioBroker/ioBroker.sql).
+**Große und kleine Uhr:** Eine App hat eine Aufteilung für die TC002 (52x16) und eine für die TC001 und andere Uhren mit 32x8 Pixeln. Du kannst jeden Bereich pro Größe ausblenden. Uhren mit 32x8 Pixeln können nur einen Text laufen lassen, und nur über die ganze Breite (rechts neben einem Symbol geht auch). Andere zu lange Texte werden dort abgeschnitten - der Editor weist darauf hin, und der Grund steht in `<uhr>.apps.<name>.lastError`. Hat eine App für eine Uhr keinen Inhalt, erscheint sie dort nicht.
 
-**Voraussetzungen:**
+**So läuft deine Uhr:** Unter den Kacheln siehst du das echte Bild jeder Uhr und die Reihenfolge ihrer Apps, auch der eingebauten. Häkchen und Pfeile wirken dort sofort, ohne Speichern.
 
-- Eine Instanz eines Verlaufsadapters läuft.
-- Für den Datenpunkt ist die Aufzeichnung in genau dieser Instanz eingeschaltet (im Reiter Objekte über das Zahnrad des Datenpunkts).
-- Der Datenpunkt liefert Zahlen. Andere Werte werden übersprungen.
+### Eigene Uhr statt der eingebauten Uhrzeit
 
-Fehlt eine Voraussetzung, steht beim Start eine Meldung im Log. Der Adapter prüft bei jeder Aktualisierung erneut. Sobald alles passt, erscheint die App ohne Neustart der Instanz.
+Lege eine App mit der Vorlage „Eigene Uhr“ an, speichere und schalte unter „So läuft deine Uhr“ die eingebaute App `Time` aus.
 
-**Einstellungen** (Reiter Apps, Bereich Verlaufs-Apps):
+Fällt ioBroker aus, verschwindet die eigene Uhr spätestens nach 2,5 Minuten von selbst. Damit das Display dann nicht dunkel bleibt, installiert der Adapter auf der Uhr das kleine Skript `ioBrokerReserve`: Es zeigt die Uhrzeit, solange die eigene Uhr fehlt. Das Skript kommt nur auf Uhren, auf denen eine App mit Uhrzeit, Datum oder Wochentag läuft und `Time` ausgeschaltet ist, und wird wieder entfernt, wenn es nicht mehr gebraucht wird. Skripte müssen auf der Uhr erlaubt sein.
 
-| Feld | Bedeutung |
-|------|-----------|
-| Name | Name der App (siehe Regeln oben) |
-| Uhren | Uhren, die die App zeigen (leer = alle) |
-| Symbol | Optionales Symbol links. Mit Symbol passen 11 Werte ins Diagramm, ohne Symbol 16 |
-| Dauer (in Sekunden) | Anzeigedauer in der App-Schleife (0 = Vorgabe der Uhr) |
-| Wiederholungen | Wie oft die App wiederholt wird (0 = Vorgabe der Uhr) |
-| Datenquelle (Instanz) | Instanz des Verlaufsadapters, z. B. `history.0` |
-| Objekt | Datenpunkt, dessen Verlauf gezeigt wird |
-| Diagrammfarbe | Farbe der Linie bzw. Balken (Vorgabe Rot `#FF0000`) |
-| Hintergrundfarbe | Hintergrund der App (Vorgabe Schwarz `#000000`) |
-| Darstellen als | Linie oder Balken |
-| Modus | Letzte Werte oder Aggregierte Werte (siehe unten) |
-| Aggregieren nach | Nur bei „Aggregierte Werte“: Durchschnitt, Minimal, Maximal oder Anzahl |
-| Schrittweite | Nur bei „Aggregierte Werte“: Länge eines Schritts in Sekunden (Vorgabe 3600 = 1 Stunde) |
+### Inhalte aus Skripten
 
-**Modus:**
+Für jeden Inhalt „Aus Skript“ gibt es nach dem Speichern einen Datenpunkt `awtrix-ng-admin.0.apps.<app>.<inhalt>`, **einmal für alle Uhren**; den genauen Namen zeigt der Editor. Schreibe dort den Wert hinein: Text oder Zahl, für Balken eine Zahl, für Diagramme eine JSON-Liste von Zahlen, z.B. `[1,3,2]`.
 
-- **Letzte Werte:** die zuletzt gespeicherten Einzelwerte, so wie der Verlaufsadapter sie aufgezeichnet hat. Welche Zeit das Diagramm abdeckt, hängt davon ab, wie oft gespeichert wird.
-- **Aggregierte Werte:** Die Zeit wird in Schritte der eingestellten Schrittweite geteilt, und jeder Schritt ergibt einen Wert (Durchschnitt, kleinster oder größter Wert oder Anzahl der Werte). Das Diagramm hat so feste Abstände. Beispiel: Schrittweite 3600 und Durchschnitt ergeben ohne Symbol die Stundenmittel der letzten 16 Stunden.
+```javascript
+setState('awtrix-ng-admin.0.apps.Waschmaschine.text', 'Wäsche ist fertig');
+```
 
-**Anzeige und Aktualisierung:**
-
-- Die Werte werden auf ganze Zahlen gerundet. Das Diagramm skaliert automatisch: Der kleinste und der größte Wert nutzen die volle Höhe.
-- Alle Verlaufs-Apps werden im Abstand „Aktualisierungsintervall (in Sekunden)“ neu gelesen und an die Uhren gesendet (Vorgabe 300). Ein neuer Wert erscheint also erst mit der nächsten Aktualisierung.
-- Verlaufs-Apps werden immer mit einer Lebensdauer übertragen (Intervall plus 60 Sekunden). Läuft die Instanz nicht mehr, verschwinden sie von selbst von der Uhr, auch ohne die Option „Apps löschen, wenn die Instanz gestoppt wird“.
-- Liefert der Verlaufsadapter keine Werte, wird die App von der Uhr entfernt, bis wieder Werte da sind.
-
-**In den Diagrammen werden nur bestätigte Werte dargestellt. Steuer-Werte mit `ack: false` werden gefiltert und ignoriert!**
-
-### Experten Apps
-
-Experten-Apps erlauben es, alle Werte manuell über Zustände zu setzen und diese mit eigenen Logiken zu steuern. Um eine neue Experten-App zu erstellen:
-
-- Öffne das Tab Expertenoptionen in den Instanz-Einstellungen
-- Erstelle eine neue Experten-App mit einem frei wählbaren Namen (z.B. `test`) und wähle optional die Uhren (leer = alle)
-- Speichere die Instanz-Einstellungen
-
-Danach werden alle steuerbaren Zustände der App `test` unter `awtrix-ng-admin.0.apps.test` erstellt - **einmal für alle Uhren**. Um die jeweiligen Werte einer App zu verändern, kann einfach der Wert der Zustände `icon`, `text`, usw. mit eigenen Scripts (z.B. JavaScript oder Blockly) gesetzt werden. Jede Uhr, der die App zugeordnet ist, zeigt die neuen Werte. Sichtbarkeit und Position stellst du pro Uhr unter `<uhr>.apps.test.*` ein.
-
-Beispiel: [Wetter-App](weather-app.md) (aktuelles Wetter aus ioBroker.openweathermap)
-
-#### Basisobjekte
-
-Das Basisobjekt ist eine grundlegende Definition für eine Awtrix-App, um alle existierenden Optionen setzen zu können. *Das Basisobjekt wird mit allen anderen Attributen der Experten-App erweitert.*
-
-Siehe [Dokumentation](https://blueforcer.github.io/awtrix-ng/reference/payload/) für alle verfügbaren Attribute.
-
-## Layout-Editor
-
-Benutzerdefinierte Apps, Verlaufs-Apps und Experten-Apps können ein eigenes Layout bekommen: mehrere Texte, Symbole, Fortschrittsbalken, Diagramme, Rechtecke und Linien an beliebiger Stelle - z.B. Temperatur und Luftfeuchte in einer App. Der Editor steht in jeder App-Zeile der Instanzeinstellungen (Feld „Layout“); er braucht Admin 8.3.10 oder neuer.
-
-**Ohne Layout** sieht die App aus wie bisher (Felder der Zeile). Sobald ein Layout angelegt ist, werden die Felder, die es ersetzt, ausgegraut (z.B. Hintergrund, Wiederholungen). „Layout entfernen (klassische Anzeige)“ führt zurück.
-
-### Ein Layout je Displaygröße
-
-Die Uhren haben verschiedene Displays: Ulanzi TC001 und andere ESP32-Uhren 32x8 Pixel, Ulanzi TC002 52x16 Pixel. Der Editor hat für jede Größe einen Reiter (und für jede weitere Größe, die eine Uhr meldet):
-
-- Eine Uhr zeigt das Layout ihrer Größe.
-- Gibt es keines, zeigt sie das nächstkleinere Layout zentriert - z.B. die TC002 das 32x8-Layout in der Mitte ihres Displays.
-- Gibt es auch kein kleineres, zeigt die Uhr die App nicht und schreibt den Grund in `<uhr>.apps.<name>.lastError` (z.B. eine TC001 ohne 32x8-Layout).
-
-„Von 32x8 übernehmen“ nimmt das Layout einer anderen Größe als Vorlage (zentriert; Elemente, die nicht passen, werden ins Display geschoben und wenn nötig verkleinert).
-
-### Bedienung
-
-- **Hinzufügen** mit den Knöpfen über dem Display: Text, Symbol, Fortschrittsbalken, Diagramm, Rechteck, Linie (höchstens 16).
-- **Verschieben** mit der Maus, **Größe ändern** an den Ecken. Alles rastet auf Pixel ein und bleibt im Display. Die Pfeiltasten verschieben das gewählte Element um ein Pixel, Umschalt + Pfeiltasten ändern seine Größe, Entf löscht es, Esc hebt die Auswahl auf.
-- Die **Eigenschaften** des gewählten Elements stehen rechts. Ohne Auswahl stehen dort die Einstellungen der Seite (Hintergrundfarbe, Effekt, Wetter-Overlay, Schrift) und die Liste der Elemente. ▲ / ▼ ändern die Reihenfolge der Ebenen.
-- **Hinweise** unter dem Display zeigen, was nicht passt, z.B. einen Text, der breiter als sein Kasten ist, oder Größen ohne Layout.
-- **Auf Uhr ansehen** schickt das Layout mit den aktuellen Werten für etwa eine Sekunde an die gewählte Uhr und zeigt die echten Pixel des Displays neben der Zeichnung. Dafür muss die Instanz laufen (auch für die Uhrenliste und die Symbole).
-
-Die Zeichnung im Editor nutzt die Pixelschriften der Uhren und die aktuellen Werte der Datenpunkte und kommt der Uhr damit sehr nahe. Das genaue Bild liefert „Auf Uhr ansehen“.
-
-### Woher die Werte kommen
-
-Jeder Text, jedes Symbol, jeder Fortschrittsbalken und jedes Diagramm hat eine **Quelle**:
-
-| Quelle | Wert |
-|--------|------|
-| Fest | der im Editor eingetragene Wert |
-| Datenpunkt | der Wert eines Datenpunkts (Auswahl über den Objekt-Browser) |
-| Verlauf | die Aufzeichnung eines History-Adapters (nur Diagramme, wie bei den Verlaufs-Apps: Instanz, Datenpunkt, letzte oder aggregierte Werte) |
-| Wert der App | was die App ohnehin zeigt: benutzerdefinierte App - der formatierte Wert mit Farbe / Symbol der Schwellwerte, Verlaufs-App - die Diagrammwerte, Experten-App - die Eingaben `text`, `icon`, `progress` ... |
-| Eingabe-Datenpunkt | nur Experten-Apps: ein eigener Datenpunkt `awtrix-ng-admin.0.apps.<app>.layout.<element>` für Skripte (Text: Text, Symbol: Name des Symbols, Fortschritt: Zahl, Diagramm: JSON-Liste von Zahlen, z.B. `[1,3,2]`) |
-
-**Platzhalter in Texten:** `%s` = Wert, `%u` = Einheit des ersten Datenpunkts; bei mehreren Datenpunkten `{1}`, `{2}` ... = ihre Werte und `{u1}`, `{u2}` ... = ihre Einheiten. Beispiel: `{1}°  {2}%`. Zahlen werden im Zahlenformat der Instanz geschrieben; „Nachkommastellen“ rundet sie.
-
-**Schwellwerte:** unter oder über einem Wert bekommt ein Text, Symbol oder Fortschrittsbalken eine andere Farbe (und ein Symbol ein anderes Symbol).
-
-Datenpunkte der Quellen „Datenpunkt“ und „Eingabe-Datenpunkt“ zählen bei jeder Änderung, bestätigt oder nicht (wie in einer Visualisierung). Der Wert einer benutzerdefinierten App (Quelle „Wert der App“) nimmt weiterhin nur bestätigte Werte. Eine Änderung geht sofort an die Uhren - höchstens einmal innerhalb der Zeit der Option „Neue Werte nach Änderung ignorieren“.
-
-### Unterschiede zwischen TC002 und TC001
-
-- **TC002 (52x16 und andere Uhren mit Layout-Unterstützung):** Jedes Element wird ein Bereich der Uhr. Jeder Text hat eine eigene Schrift, Ausrichtung und Lauftext.
-- **TC001 und andere ESP32-Uhren (32x8):** Die Uhr kennt nur einen Text und ein Symbol je App. Der Adapter zeichnet das Layout mit Zeichenbefehlen: Der erste Lauftext wird der Haupttext, weitere Texte stehen still, höchstens 4 weitere Symbole, Fortschrittsbalken und Diagramme zeichnet der Adapter selbst. Eine Schrift je Seite (Einstellung der Seite). Was nicht passt, steht als Hinweis im Editor und in `lastError`.
-- **Schreibweise:** „wie die Uhr“ folgt der Einstellung der Uhr (Großbuchstaben), „GROSS“ und „wie eingegeben“ sind fest.
-
+Wechseln sich mehrere Inhalte ab, wird ein leerer Text aus einem Skript übersprungen.

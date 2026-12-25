@@ -5,8 +5,6 @@
 import * as utils from '@iobroker/adapter-core';
 import type { AudioPlayRequest, AwtrixClient, ClassicAppPayload, NotificationPayload } from 'awtrix-ng-api';
 
-import { AppType as AppTypeAbstract } from './lib/app-type/abstract';
-import { AppType as AppTypeExpert } from './lib/app-type/user/expert';
 import {
     ALL_FOLDER,
     ALL_NOTIFICATION_OPTIONS,
@@ -14,6 +12,7 @@ import {
     buildAllNotification,
     mirroredObjects,
 } from './lib/all-devices';
+import { createAppInputObjects } from './lib/app-inputs';
 import { AwtrixDevice } from './lib/device';
 import type { DeviceAuth, DeviceConfig } from './lib/device-config';
 import {
@@ -29,16 +28,12 @@ import { DEFAULT_DISCOVERY_TIMEOUT_MS, discoverDevices, normalizeDeviceId } from
 import { COMMANDS, HELP } from './lib/help';
 import { STANDARD_SIZES, sizeKey } from './lib/layout/model';
 import type { PreviewResult } from './lib/layout/preview';
-import type { AppValues } from './lib/layout/resolve';
-import { previewLayout } from './lib/layout/preview';
+import { previewApp } from './lib/layout/preview';
 
 /** Devices which are not reachable search themselves in the network - one search is shared for this time */
 const DISCOVERY_CACHE_MS = 60 * 1000;
 
-/** Weather overlays for the input states of expert apps (shared by all devices) */
-const DEFAULT_OVERLAYS = ['none', 'rain', 'snow', 'drizzle', 'storm', 'thunder', 'frost'];
-
-/** Parameters of the message "notification" which are used together with "app" (the layout defines the content) */
+/** Parameters of the message "notification" which are used together with "app" (the app defines the content) */
 const APP_NOTIFICATION_OPTIONS = ['name', 'hold', 'stack', 'wakeup', 'sound', 'durationMs', 'repeat'];
 
 /** Answer of a device to a message (notification, audio) */
@@ -118,7 +113,7 @@ export class AwtrixNg extends utils.Adapter {
     private devices: Map<string, AwtrixDevice>;
     private discoveryCache: { promise: Promise<DiscoveredDevice[]>; ts: number } | undefined;
     private configLock: Promise<void>;
-    /** images of icons for the layout editor (name -> data URL) */
+    /** images of icons for the app editor (name -> data URL) */
     private iconImages: Map<string, string>;
 
     public constructor(options: Partial<utils.AdapterOptions> = {}) {
@@ -154,7 +149,11 @@ export class AwtrixNg extends utils.Adapter {
         }
 
         await this.deleteRemovedDevices(devices);
-        await this.createExpertInputObjects();
+        try {
+            await createAppInputObjects(this, this.config.apps ?? []);
+        } catch (error) {
+            this.log.warn(`Unable to create the states of the apps: ${this.errorToString(error)}`);
+        }
         await this.createAllDeviceObjects();
 
         await this.subscribeStatesAsync('*');
@@ -201,67 +200,6 @@ export class AwtrixNg extends utils.Adapter {
         }
     }
 
-    /**
-     * Input states of expert apps below apps.<app>.* - shared by all devices which show the app.
-     * Channels of removed expert apps are deleted.
-     */
-    private async createExpertInputObjects(): Promise<void> {
-        const keep = new Set<string>();
-
-        try {
-            await this.extendObject('apps', {
-                type: 'channel',
-                common: {
-                    name: {
-                        en: 'Inputs of expert apps (all devices)',
-                        de: 'Eingaben der Experten-Apps (alle Geräte)',
-                        ru: 'Входные данные экспертных приложений (все устройства)',
-                        pt: 'Entradas das aplicações especializadas (todos os dispositivos)',
-                        nl: 'Invoer van expert-apps (alle apparaten)',
-                        fr: 'Entrées des applications expertes (tous les appareils)',
-                        it: 'Input delle app esperte (tutti i dispositivi)',
-                        es: 'Entradas de las aplicaciones expertas (todos los dispositivos)',
-                        pl: 'Dane wejściowe aplikacji eksperckich (wszystkie urządzenia)',
-                        uk: 'Вхідні дані експертних застосунків (усі пристрої)',
-                        'zh-cn': '专家应用的输入（所有设备）',
-                    },
-                },
-                native: {},
-            });
-
-            for (const app of this.config.expertApps ?? []) {
-                const appNameC = AppTypeAbstract.cleanAppName(String(app?.name ?? ''), this.FORBIDDEN_CHARS);
-                if (!appNameC || keep.has(appNameC)) {
-                    continue;
-                }
-                keep.add(appNameC);
-
-                await this.extendObject(`apps.${appNameC}`, {
-                    type: 'channel',
-                    common: { name: `Expert app ${app.name}` },
-                    native: {},
-                });
-                await AppTypeExpert.Expert.createInputObjects(this, appNameC, DEFAULT_OVERLAYS);
-                await AppTypeExpert.Expert.createLayoutInputObjects(this, appNameC, app.layout);
-            }
-
-            const channels = await this.getObjectViewAsync('system', 'channel', {
-                startkey: `${this.namespace}.apps.`,
-                endkey: `${this.namespace}.apps.香`,
-            });
-            for (const row of channels.rows) {
-                const appNameC = row.id.substring(`${this.namespace}.apps.`.length);
-
-                if (!appNameC.includes('.') && !keep.has(appNameC)) {
-                    this.log.debug(`[createExpertInputObjects] Deleting inputs of removed expert app "${appNameC}"`);
-                    await this.delObjectAsync(`apps.${appNameC}`, { recursive: true });
-                }
-            }
-        } catch (error) {
-            this.log.warn(`[createExpertInputObjects] Unable to create input states of expert apps: ${error}`);
-        }
-    }
-
     private async onStateChange(id: string, state: ioBroker.State | null | undefined): Promise<void> {
         if (!id) {
             return;
@@ -276,7 +214,7 @@ export class AwtrixNg extends utils.Adapter {
         }
 
         if (state && !state.ack && id.startsWith(`${this.namespace}.apps.`)) {
-            await this.acknowledgeExpertInput(id, state);
+            await this.acknowledgeAppInput(id, state);
         }
 
         if (state && !state.ack && id.startsWith(`${this.namespace}.${ALL_FOLDER}.`)) {
@@ -385,7 +323,7 @@ export class AwtrixNg extends utils.Adapter {
                     return;
                 }
 
-                // options of the notification for all devices (text options are defined by the layout)
+                // options of the notification for all devices (the content is defined by the app)
                 const options: Record<string, unknown> = {};
                 for (const option of ALL_NOTIFICATION_OPTIONS) {
                     options[option] = (await this.getStateAsync(`${ALL_FOLDER}.notification.${option}`))?.val;
@@ -429,29 +367,19 @@ export class AwtrixNg extends utils.Adapter {
     }
 
     /**
-     * Input states of expert apps are acknowledged once (the devices just read the value)
+     * States of the apps written by scripts are acknowledged once (the devices just read the value)
      *
      * @param id - full id
      * @param state - new value (ack: false)
      */
-    private async acknowledgeExpertInput(id: string, state: ioBroker.State): Promise<void> {
+    private async acknowledgeAppInput(id: string, state: ioBroker.State): Promise<void> {
         try {
             const obj = await this.getForeignObjectAsync(id);
-
-            if (obj?.native?.isBaseObject) {
-                try {
-                    JSON.parse(state.val as string);
-                } catch (error) {
-                    this.log.error(`Invalid base object for expert app (${id}): ${state.val} (${error})`);
-                    return;
-                }
-            } else if (!obj?.native?.attribute && !obj?.native?.layoutElement) {
-                return;
+            if (obj?.native?.appInput) {
+                await this.setForeignStateAsync(id, { val: state.val, ack: true, c: 'onStateChange' });
             }
-
-            await this.setForeignStateAsync(id, { val: state.val, ack: true, c: 'onStateChange' });
         } catch (error) {
-            this.log.warn(`[acknowledgeExpertInput] Unable to acknowledge ${id}: ${error}`);
+            this.log.warn(`[acknowledgeAppInput] Unable to acknowledge ${id}: ${error}`);
         }
     }
 
@@ -590,11 +518,11 @@ export class AwtrixNg extends utils.Adapter {
             case 'getIconImage':
                 return this.getIconImage(options);
 
-            case 'getAppValues':
-                return this.getAppValues(options);
+            case 'getScreen':
+                return this.getScreen(options);
 
-            case 'previewLayout':
-                return this.previewLayoutOnDevice(options);
+            case 'previewApp':
+                return this.previewAppOnDevice(options);
 
             case 'audio':
                 return this.playAudio(message);
@@ -692,7 +620,7 @@ export class AwtrixNg extends utils.Adapter {
             msgFiltered.icon = String(msgFiltered.icon);
         }
 
-        // Layout of an app with its current values
+        // App with its current values
         if (msgFiltered.app !== undefined) {
             const appName = String(msgFiltered.app).trim();
             if (!appName) {
@@ -707,7 +635,7 @@ export class AwtrixNg extends utils.Adapter {
             );
             if (ignored.length) {
                 this.log.warn(
-                    `[onMessage <notification>] Ignoring ${ignored.join(', ')} - the layout of app "${appName}" defines the content`,
+                    `[onMessage <notification>] Ignoring ${ignored.join(', ')} - the app "${appName}" defines the content`,
                 );
             }
 
@@ -723,7 +651,7 @@ export class AwtrixNg extends utils.Adapter {
     }
 
     /**
-     * Message "getDisplays" (layout editor): devices with the size of the display, fonts and layout support
+     * Message "getDisplays" (app editor): devices with the size of the display, fonts and layout support
      */
     private async getDisplays(): Promise<{
         displays: Array<Record<string, unknown>>;
@@ -756,24 +684,7 @@ export class AwtrixNg extends utils.Adapter {
     }
 
     /**
-     * Message "getAppValues" (layout editor): current values of the source "app" of an app, from the first device
-     * that shows it
-     *
-     * @param options - app (name of the app)
-     */
-    private getAppValues(options: Record<string, any>): { device?: string; values?: AppValues; error?: string } {
-        const name = String(options.app ?? '').trim();
-        for (const device of this.devices.values()) {
-            const values = device.findUserApp(name)?.currentAppValues();
-            if (values) {
-                return { device: device.name, values };
-            }
-        }
-        return { error: `App "${name}" is not shown on a device` };
-    }
-
-    /**
-     * Message "getIconImage" (layout editor): image of an icon stored on a device as data URL
+     * Message "getIconImage" (app editor): image of an icon stored on a device as data URL
      *
      * @param options - icon (name without extension), device (optional, default: all connected devices)
      */
@@ -818,11 +729,35 @@ export class AwtrixNg extends utils.Adapter {
     }
 
     /**
-     * Message "previewLayout" (layout editor): shows the layout on a device and returns the pixels of the display
+     * Message "getScreen" (app editor): pixels of the display and the app shown at the moment
      *
-     * @param options - device, layout, app (values of the source "app"), variant (optional)
+     * @param options - device
      */
-    private async previewLayoutOnDevice(options: Record<string, any>): Promise<PreviewResult | { error: string }> {
+    private async getScreen(options: Record<string, any>): Promise<Record<string, unknown>> {
+        const client = this.devices.get(String(options.device ?? ''))?.getConnectedClient();
+        if (!client) {
+            return { error: 'Unknown device or API is not connected (device offline ?)' };
+        }
+
+        try {
+            const [screen, info] = await Promise.all([client.display.getScreen(), client.device.get()]);
+            return {
+                width: screen.width,
+                height: screen.height,
+                pixels: Array.from(screen.pixels),
+                app: info.currentApp,
+            };
+        } catch (error) {
+            return { error: this.errorToString(error) };
+        }
+    }
+
+    /**
+     * Message "previewApp" (app editor): shows the app on a device for a moment and returns the pixels of the display
+     *
+     * @param options - device, areas, name (values written by scripts), background
+     */
+    private async previewAppOnDevice(options: Record<string, any>): Promise<PreviewResult | { error: string }> {
         const device = options.device
             ? this.devices.get(String(options.device))
             : [...this.devices.values()].find(d => d.isApiConnected());
@@ -831,9 +766,10 @@ export class AwtrixNg extends utils.Adapter {
         }
 
         try {
-            return await previewLayout(device, options.layout, {
-                app: typeof options.app === 'string' && options.app ? options.app : undefined,
-                variant: typeof options.variant === 'string' && options.variant ? options.variant : undefined,
+            return await previewApp(device, {
+                name: typeof options.name === 'string' ? options.name : undefined,
+                areas: options.areas,
+                background: typeof options.background === 'string' ? options.background : undefined,
             });
         } catch (error) {
             return { error: this.errorToString(error) };

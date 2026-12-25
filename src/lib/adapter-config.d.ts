@@ -1,62 +1,20 @@
 // This file extends the AdapterConfig type from "@types/iobroker"
 
 import type { DeviceConfig } from './device-config';
-import type { AppLayout } from './layout/model';
+import type { Area } from './layout/areas';
 
-export type DefaultApp = {
+/** App of the app editor */
+export type AppDefinition = {
     name: string;
-    /** names of the devices which show the app (empty = all devices) */
+    /** false: the app is kept in the configuration, but not transferred to the devices */
+    enabled?: boolean;
+    /** names of the devices which show the app (missing = all devices, empty = none) */
     devices?: Array<string>;
-    /** layout of the layout editor (replaces the classic display of the app) */
-    layout?: AppLayout | null;
-};
-
-export type CustomApp = DefaultApp & {
-    icon: string;
-    /** in seconds (0 = default) */
+    /** in seconds (0 = default of the device) */
     duration: number;
-    repeat: number;
-    text: string;
-    objId: string;
-    decimals: number;
-    dynamicRound: boolean;
-    textColor: string;
-    noScroll: boolean;
-    scrollSpeed: number;
-    useBackgroundEffect: boolean;
-    backgroundColor: string;
-    backgroundEffect: string;
-
-    thresholdLtActive: boolean;
-    thresholdLtValue: number;
-    thresholdLtIcon: string;
-    thresholdLtTextColor: string;
-    thresholdLtBackgroundColor: string;
-
-    thresholdGtActive: boolean;
-    thresholdGtValue: number;
-    thresholdGtIcon: string;
-    thresholdGtTextColor: string;
-    thresholdGtBackgroundColor: string;
-};
-
-export type HistoryApp = DefaultApp & {
-    icon: string;
-    /** in seconds (0 = default) */
-    duration: number;
-    repeat: number;
-    sourceInstance: string;
-    objId: string;
-    lineColor: string;
-    backgroundColor: string;
-    display: 'bar' | 'line';
-    mode: 'last' | 'aggregate';
-    aggregation?: 'average' | 'min' | 'max' | 'count';
-    step?: number;
-};
-
-export type ExpertApp = DefaultApp & {
-    name: string;
+    /** '#RRGGBB' */
+    background?: string;
+    areas: Array<Area>;
 };
 
 // Augment the globally declared type ioBroker.AdapterConfig
@@ -69,14 +27,12 @@ declare global {
             userPassword: string;
             downloadScreenContent: boolean;
             downloadScreenContentInterval: number;
-            customApps: Array<CustomApp>;
+            apps: Array<AppDefinition>;
             ignoreNewValueForAppInTimeRange: number;
-            historyApps: Array<HistoryApp>;
             historyAppsRefreshInterval: number;
             removeAppsOnStop: boolean;
             httpTimeout: number;
             numberFormat: string;
-            expertApps: Array<ExpertApp>;
         }
     }
 }

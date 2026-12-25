@@ -84,12 +84,10 @@
     },
     "docs": {
       "en": [
-        "docs/en/README.md",
-        "docs/en/weather-app.md"
+        "docs/en/README.md"
       ],
       "de": [
-        "docs/de/README.md",
-        "docs/de/weather-app.md"
+        "docs/de/README.md"
       ]
     },
     "dependencies": [
@@ -117,14 +115,12 @@
     "userPassword": "",
     "downloadScreenContent": false,
     "downloadScreenContentInterval": 10,
-    "customApps": [],
+    "apps": [],
     "ignoreNewValueForAppInTimeRange": 3,
-    "historyApps": [],
     "historyAppsRefreshInterval": 300,
     "removeAppsOnStop": true,
     "httpTimeout": 3,
-    "numberFormat": "system",
-    "expertApps": []
+    "numberFormat": "system"
   },
   "objects": [],
   "instanceObjects": [

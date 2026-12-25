@@ -211,7 +211,9 @@
                 "devices": {
                     "newLine": true,
                     "type": "table",
-                    "uniqueColumns": ["name"],
+                    "uniqueColumns": [
+                        "name"
+                    ],
                     "noDelete": false,
                     "xs": 12,
                     "sm": 12,
@@ -351,7 +353,9 @@
                             "tooltip": "Just if this device has its own login - empty = username / password of the tab Options"
                         }
                     ],
-                    "encryptedAttributes": ["userPassword"]
+                    "encryptedAttributes": [
+                        "userPassword"
+                    ]
                 }
             }
         },
@@ -415,510 +419,16 @@
                     "xl": 4,
                     "newLine": true
                 },
-                "_headerOptionsScreen": {
+                "_headerOptionsApps": {
                     "newLine": true,
                     "type": "header",
-                    "text": "Screen",
+                    "text": "Apps",
                     "size": 2,
                     "xs": 12,
                     "sm": 12,
                     "md": 12,
                     "lg": 12,
                     "xl": 12
-                },
-                "downloadScreenContent": {
-                    "type": "checkbox",
-                    "label": "Download screen content",
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 6,
-                    "lg": 6,
-                    "xl": 6
-                },
-                "downloadScreenContentInterval": {
-                    "hidden": "!data.downloadScreenContent",
-                    "type": "number",
-                    "label": "Download interval (in seconds)",
-                    "min": 5,
-                    "max": 86400,
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 6,
-                    "lg": 6,
-                    "xl": 6
-                }
-            }
-        },
-        "_customApps": {
-            "type": "panel",
-            "label": "Apps",
-            "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1NzYgNTEyIj48IS0tISBGb250IEF3ZXNvbWUgUHJvIDYuNC4yIGJ5IEBmb250YXdlc29tZSAtIGh0dHBzOi8vZm9udGF3ZXNvbWUuY29tIExpY2Vuc2UgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbS9saWNlbnNlIChDb21tZXJjaWFsIExpY2Vuc2UpIENvcHlyaWdodCAyMDIzIEZvbnRpY29ucywgSW5jLiAtLT48cGF0aCBkPSJNNjQgMEMyOC43IDAgMCAyOC43IDAgNjRWMzUyYzAgMzUuMyAyOC43IDY0IDY0IDY0SDI0MGwtMTAuNyAzMkgxNjBjLTE3LjcgMC0zMiAxNC4zLTMyIDMyczE0LjMgMzIgMzIgMzJINDE2YzE3LjcgMCAzMi0xNC4zIDMyLTMycy0xNC4zLTMyLTMyLTMySDM0Ni43TDMzNiA0MTZINTEyYzM1LjMgMCA2NC0yOC43IDY0LTY0VjY0YzAtMzUuMy0yOC43LTY0LTY0LTY0SDY0ek01MTIgNjRWMzUySDY0VjY0SDUxMnoiLz48L3N2Zz4=",
-            "items": {
-                "_style": {
-                    "type": "staticText",
-                    "text": "<style>.MuiPaper-root:has(> .MuiTableContainer-root),.MuiPaper-root:has(> .MuiAccordion-root),.MuiPaper-root:has(> .MuiAccordion-root) > .MuiAccordion-root,.MuiPaper-root:has(> .MuiAccordion-root) .MuiAccordionSummary-root,.MuiPaper-root:has(> .MuiAccordion-root) .MuiAccordionDetails-root > .MuiToolbar-root{background:transparent!important;box-shadow:none!important;border-radius:0!important}.MuiPaper-root:has(> .MuiAccordion-root) > .MuiAccordion-root{border:0!important;border-top:1px solid rgba(128,128,128,.3)!important;margin:0!important}.MuiPaper-root:has(> .MuiAccordion-root) > .MuiAccordion-root::before{display:none!important}.MuiPaper-root:has(> .MuiTableContainer-root) .MuiTableCell-root{padding-left:8px!important;padding-right:8px!important}</style>",
-                    "format": "html",
-                    "noTranslation": true,
-                    "style": {
-                        "display": "none"
-                    }
-                },
-                "_headerCustomApps": {
-                    "newLine": true,
-                    "type": "header",
-                    "text": "Custom Apps",
-                    "size": 2,
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 12,
-                    "lg": 12,
-                    "xl": 12
-                },
-                "customApps": {
-                    "newLine": true,
-                    "type": "accordion",
-                    "titleAttr": "name",
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 12,
-                    "lg": 12,
-                    "xl": 12,
-                    "items": [
-                        {
-                            "type": "text",
-                            "attr": "name",
-                            "label": "Name",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4,
-                            "default": "custom",
-                            "help": "Letters, digits, _ and -, max. 32 characters (unique)",
-                            "validator": "/^[A-Za-z0-9_-]{1,32}$/.test(data.name) && !['time', 'date', 'temperature', 'humidity', 'battery', 'status', 'active', 'next', 'prev', 'previous', 'order'].includes(String(data.name).toLowerCase()) && [...globalData.customApps, ...globalData.historyApps, ...globalData.expertApps].filter(app => app.name === data.name).length === 1",
-                            "validatorErrorText": "Letters, digits, _ and -, max. 32 characters (unique)",
-                            "validatorNoSaveOnError": true
-                        },
-                        {
-                            "type": "selectSendTo",
-                            "attr": "devices",
-                            "label": "Devices",
-                            "multiple": true,
-                            "command": "getDevices",
-                            "jsonData": "{\"devices\": ${JSON.stringify(globalData.devices || [])}}",
-                            "default": [],
-                            "help": "Empty = all devices",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4
-                        },
-                        {
-                            "type": "autocompleteSendTo",
-                            "attr": "icon",
-                            "label": "Icon",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4,
-                            "default": "",
-                            "help": "Select an icon of the device or enter an icon name",
-                            "helpLink": "https://blueforcer.github.io/awtrix-ng/guides/icons/",
-                            "command": "getIcons",
-                            "freeSolo": true,
-                            "data": {}
-                        },
-                        {
-                            "type": "number",
-                            "attr": "duration",
-                            "label": "Duration (in seconds)",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 2,
-                            "lg": 2,
-                            "xl": 2,
-                            "default": 0,
-                            "min": 0,
-                            "help": "0 = default"
-                        },
-                        {
-                            "type": "number",
-                            "attr": "repeat",
-                            "label": "Repetitions",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 2,
-                            "lg": 2,
-                            "xl": 2,
-                            "default": 0,
-                            "min": 0,
-                            "hidden": "!!data.noScroll",
-                            "disabled": "!!data.layout"
-                        },
-                        {
-                            "type": "text",
-                            "attr": "text",
-                            "label": "Text",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4,
-                            "default": "%s %u",
-                            "help": "%s will be replaced by value and %u by unit",
-                            "validator": "data.objId.length == 0 || data.text.includes('%s')",
-                            "validatorErrorText": "Remove object or add %s (and %u) to text",
-                            "validatorNoSaveOnError": true
-                        },
-                        {
-                            "type": "objectId",
-                            "attr": "objId",
-                            "label": "Object",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4,
-                            "default": "",
-                            "help": "Should be type of string or number",
-                            "validator": "!data.text.includes('%s') || data.objId.length > 0",
-                            "validatorErrorText": "Select object or remove %s and %u from text",
-                            "validatorNoSaveOnError": true
-                        },
-                        {
-                            "type": "number",
-                            "attr": "decimals",
-                            "label": "Decimals",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 2,
-                            "lg": 2,
-                            "xl": 2,
-                            "default": 3,
-                            "help": "Numeric values will be rounded",
-                            "hidden": "!data.objId"
-                        },
-                        {
-                            "type": "checkbox",
-                            "attr": "dynamicRound",
-                            "label": "Round dynamically",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 2,
-                            "lg": 2,
-                            "xl": 2,
-                            "default": false,
-                            "help": "Adjust digits to avoid scrolling",
-                            "hidden": "!data.objId"
-                        },
-                        {
-                            "newLine": true,
-                            "type": "header",
-                            "attr": "_textHeader",
-                            "text": "Text options",
-                            "size": 3,
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 12,
-                            "lg": 12,
-                            "xl": 12
-                        },
-                        {
-                            "newLine": true,
-                            "type": "color",
-                            "attr": "textColor",
-                            "label": "Text color",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4,
-                            "default": "#FFFFFF"
-                        },
-                        {
-                            "newLine": true,
-                            "type": "checkbox",
-                            "attr": "noScroll",
-                            "label": "Disable text scrolling",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4,
-                            "disabled": "!!data.layout"
-                        },
-                        {
-                            "hidden": "!!data.noScroll",
-                            "type": "number",
-                            "attr": "scrollSpeed",
-                            "label": "Scroll speed",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4,
-                            "default": 0,
-                            "min": 0,
-                            "max": 500,
-                            "help": "Percent of the default speed (100 = normal, 0 = default)",
-                            "disabled": "!!data.layout"
-                        },
-                        {
-                            "newLine": true,
-                            "type": "header",
-                            "attr": "_backgroundHeader",
-                            "text": "Background options",
-                            "size": 3,
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 12,
-                            "lg": 12,
-                            "xl": 12
-                        },
-                        {
-                            "newLine": true,
-                            "type": "checkbox",
-                            "attr": "useBackgroundEffect",
-                            "label": "Use background effect",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4,
-                            "default": false,
-                            "disabled": "!!data.layout"
-                        },
-                        {
-                            "hidden": "!!data.useBackgroundEffect",
-                            "type": "color",
-                            "attr": "backgroundColor",
-                            "label": "Background color",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4,
-                            "default": "#000000",
-                            "disabled": "!!data.layout"
-                        },
-                        {
-                            "hidden": "!data.useBackgroundEffect",
-                            "type": "selectSendTo",
-                            "attr": "backgroundEffect",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4,
-                            "command": "getBackgroundEffects",
-                            "data": {},
-                            "noTranslation": true,
-                            "default": "BrickBreaker",
-                            "label": "Background effect",
-                            "help": "See all effects",
-                            "helpLink": "https://blueforcer.github.io/awtrix-ng/guides/effects/",
-                            "disabled": "!!data.layout"
-                        },
-                        {
-                            "hidden": "data.objId.length == 0",
-                            "newLine": true,
-                            "type": "header",
-                            "attr": "_thresholdHeader",
-                            "text": "Threshold overrides (type of state must be number)",
-                            "size": 3,
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 12,
-                            "lg": 12,
-                            "xl": 12
-                        },
-                        {
-                            "hidden": "data.objId.length == 0",
-                            "newLine": true,
-                            "type": "checkbox",
-                            "attr": "thresholdLtActive",
-                            "label": "If value less than",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4
-                        },
-                        {
-                            "hidden": "!data.thresholdLtActive",
-                            "type": "number",
-                            "attr": "thresholdLtValue",
-                            "label": "If value less than",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 2,
-                            "lg": 2,
-                            "xl": 2,
-                            "default": 0,
-                            "step": 0.1,
-                            "validator": "!isNaN(data.thresholdLtValue) && (!data.thresholdGtActive || data.thresholdLtValue <= data.thresholdGtValue)",
-                            "validatorErrorText": "Set valid number ('less than' must not be greater than 'greater than')",
-                            "validatorNoSaveOnError": true
-                        },
-                        {
-                            "hidden": "!data.thresholdLtActive",
-                            "type": "autocompleteSendTo",
-                            "attr": "thresholdLtIcon",
-                            "label": "Icon",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 2,
-                            "lg": 2,
-                            "xl": 2,
-                            "default": "",
-                            "validator": "data.thresholdLtIcon || data.thresholdLtTextColor || data.thresholdLtBackgroundColor",
-                            "validatorErrorText": "Set icon, text color or background color override",
-                            "validatorNoSaveOnError": true,
-                            "command": "getIcons",
-                            "freeSolo": true,
-                            "data": {}
-                        },
-                        {
-                            "hidden": "!data.thresholdLtActive",
-                            "type": "color",
-                            "attr": "thresholdLtTextColor",
-                            "label": "Text color",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 2,
-                            "lg": 2,
-                            "xl": 2,
-                            "default": "",
-                            "validator": "data.thresholdLtIcon || data.thresholdLtTextColor || data.thresholdLtBackgroundColor",
-                            "validatorErrorText": "Set icon, text color or background color override",
-                            "validatorNoSaveOnError": true
-                        },
-                        {
-                            "hidden": "!data.thresholdLtActive",
-                            "type": "color",
-                            "attr": "thresholdLtBackgroundColor",
-                            "label": "Background color",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 2,
-                            "lg": 2,
-                            "xl": 2,
-                            "default": "",
-                            "validator": "data.thresholdLtIcon || data.thresholdLtTextColor || data.thresholdLtBackgroundColor",
-                            "validatorErrorText": "Set icon, text color or background color override",
-                            "validatorNoSaveOnError": true,
-                            "disabled": "!!data.layout"
-                        },
-                        {
-                            "hidden": "data.objId.length == 0",
-                            "newLine": true,
-                            "type": "checkbox",
-                            "attr": "thresholdGtActive",
-                            "label": "If value greater than",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4
-                        },
-                        {
-                            "hidden": "!data.thresholdGtActive",
-                            "type": "number",
-                            "attr": "thresholdGtValue",
-                            "label": "If value greater than",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 2,
-                            "lg": 2,
-                            "xl": 2,
-                            "default": 100,
-                            "step": 0.1,
-                            "validator": "!isNaN(data.thresholdGtValue) && (!data.thresholdLtActive || data.thresholdLtValue <= data.thresholdGtValue)",
-                            "validatorErrorText": "Set valid number ('less than' must not be greater than 'greater than')",
-                            "validatorNoSaveOnError": true
-                        },
-                        {
-                            "hidden": "!data.thresholdGtActive",
-                            "type": "autocompleteSendTo",
-                            "attr": "thresholdGtIcon",
-                            "label": "Icon",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 2,
-                            "lg": 2,
-                            "xl": 2,
-                            "default": "",
-                            "validator": "data.thresholdGtIcon || data.thresholdGtTextColor || data.thresholdGtBackgroundColor",
-                            "validatorErrorText": "Set icon, text color or background color override",
-                            "validatorNoSaveOnError": true,
-                            "command": "getIcons",
-                            "freeSolo": true,
-                            "data": {}
-                        },
-                        {
-                            "hidden": "!data.thresholdGtActive",
-                            "type": "color",
-                            "attr": "thresholdGtTextColor",
-                            "label": "Text color",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 2,
-                            "lg": 2,
-                            "xl": 2,
-                            "default": "",
-                            "validator": "data.thresholdGtIcon || data.thresholdGtTextColor || data.thresholdGtBackgroundColor",
-                            "validatorErrorText": "Set icon, text color or background color override",
-                            "validatorNoSaveOnError": true
-                        },
-                        {
-                            "hidden": "!data.thresholdGtActive",
-                            "type": "color",
-                            "attr": "thresholdGtBackgroundColor",
-                            "label": "Background color",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 2,
-                            "lg": 2,
-                            "xl": 2,
-                            "default": "",
-                            "validator": "data.thresholdGtIcon || data.thresholdGtTextColor || data.thresholdGtBackgroundColor",
-                            "validatorErrorText": "Set icon, text color or background color override",
-                            "validatorNoSaveOnError": true,
-                            "disabled": "!!data.layout"
-                        },
-                        {
-                            "newLine": true,
-                            "type": "header",
-                            "text": "Layout",
-                            "size": 4,
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 12,
-                            "lg": 12,
-                            "xl": 12
-                        },
-                        {
-                            "type": "custom",
-                            "attr": "layout",
-                            "webComponent": "webcomponents/awtrix-layout-editor.json",
-                            "settings": {
-                                "instance": "awtrix-ng-admin.${typeof _instance !== 'undefined' ? _instance : ''}",
-                                "appType": "custom",
-                                "appName": "${data.name}"
-                            },
-                            "height": 620,
-                            "default": null,
-                            "newLine": true,
-                            "help": "Optional: own layout for each display size. Without a layout the app is shown with the fields above.",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 12,
-                            "lg": 12,
-                            "xl": 12
-                        }
-                    ]
                 },
                 "ignoreNewValueForAppInTimeRange": {
                     "newLine": true,
@@ -964,282 +474,11 @@
                     ],
                     "default": "system",
                     "label": "Number format",
-                    "help": "Used for values of custom apps"
-                },
-                "_headerHistoryApps": {
-                    "newLine": true,
-                    "type": "header",
-                    "text": "History Apps",
-                    "size": 2,
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 12,
-                    "lg": 12,
-                    "xl": 12
-                },
-                "historyApps": {
-                    "newLine": true,
-                    "type": "accordion",
-                    "titleAttr": "name",
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 12,
-                    "lg": 12,
-                    "xl": 12,
-                    "items": [
-                        {
-                            "type": "text",
-                            "attr": "name",
-                            "label": "Name",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4,
-                            "default": "history",
-                            "help": "Letters, digits, _ and -, max. 32 characters (unique)",
-                            "validator": "/^[A-Za-z0-9_-]{1,32}$/.test(data.name) && !['time', 'date', 'temperature', 'humidity', 'battery', 'status', 'active', 'next', 'prev', 'previous', 'order'].includes(String(data.name).toLowerCase()) && [...globalData.customApps, ...globalData.historyApps, ...globalData.expertApps].filter(app => app.name === data.name).length === 1",
-                            "validatorErrorText": "Letters, digits, _ and -, max. 32 characters (unique)",
-                            "validatorNoSaveOnError": true
-                        },
-                        {
-                            "type": "selectSendTo",
-                            "attr": "devices",
-                            "label": "Devices",
-                            "multiple": true,
-                            "command": "getDevices",
-                            "jsonData": "{\"devices\": ${JSON.stringify(globalData.devices || [])}}",
-                            "default": [],
-                            "help": "Empty = all devices",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4
-                        },
-                        {
-                            "type": "autocompleteSendTo",
-                            "attr": "icon",
-                            "label": "Icon",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4,
-                            "default": "",
-                            "help": "Select an icon of the device or enter an icon name",
-                            "helpLink": "https://blueforcer.github.io/awtrix-ng/guides/icons/",
-                            "command": "getIcons",
-                            "freeSolo": true,
-                            "data": {}
-                        },
-                        {
-                            "type": "number",
-                            "attr": "duration",
-                            "label": "Duration (in seconds)",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 2,
-                            "lg": 2,
-                            "xl": 2,
-                            "default": 0,
-                            "min": 0,
-                            "help": "0 = default"
-                        },
-                        {
-                            "type": "number",
-                            "attr": "repeat",
-                            "label": "Repetitions",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 2,
-                            "lg": 2,
-                            "xl": 2,
-                            "default": 0,
-                            "min": 0,
-                            "disabled": "!!data.layout"
-                        },
-                        {
-                            "newLine": true,
-                            "type": "instance",
-                            "attr": "sourceInstance",
-                            "label": "Source instance",
-                            "adapter": "_dataSources",
-                            "allowDeactivate": false,
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4,
-                            "validator": "!!data.sourceInstance",
-                            "validatorErrorText": "Select a source instance",
-                            "validatorNoSaveOnError": true
-                        },
-                        {
-                            "type": "objectId",
-                            "attr": "objId",
-                            "label": "Object",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4,
-                            "default": "",
-                            "help": "Logging must be enabled for the selected ID",
-                            "validator": "data.objId.length > 0",
-                            "validatorErrorText": "Select data source",
-                            "validatorNoSaveOnError": true
-                        },
-                        {
-                            "type": "color",
-                            "attr": "lineColor",
-                            "label": "Chart color",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 2,
-                            "lg": 2,
-                            "xl": 2,
-                            "default": "#FF0000",
-                            "help": "Color of line or bars",
-                            "disabled": "!!data.layout"
-                        },
-                        {
-                            "type": "color",
-                            "attr": "backgroundColor",
-                            "label": "Background color",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 2,
-                            "lg": 2,
-                            "xl": 2,
-                            "default": "#000000",
-                            "disabled": "!!data.layout"
-                        },
-                        {
-                            "newLine": true,
-                            "attr": "display",
-                            "type": "select",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4,
-                            "options": [
-                                {
-                                    "label": "Line",
-                                    "value": "line"
-                                },
-                                {
-                                    "label": "Bar",
-                                    "value": "bar"
-                                }
-                            ],
-                            "default": "line",
-                            "label": "Display as",
-                            "help": "A line chart requires at least 2 values",
-                            "disabled": "!!data.layout"
-                        },
-                        {
-                            "newLine": true,
-                            "attr": "mode",
-                            "type": "select",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4,
-                            "options": [
-                                {
-                                    "label": "Last values",
-                                    "value": "last"
-                                },
-                                {
-                                    "label": "Aggregated values",
-                                    "value": "aggregate"
-                                }
-                            ],
-                            "default": "last",
-                            "label": "Mode"
-                        },
-                        {
-                            "hidden": "data.mode !== 'aggregate'",
-                            "attr": "aggregation",
-                            "type": "select",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4,
-                            "options": [
-                                {
-                                    "label": "Average",
-                                    "value": "average"
-                                },
-                                {
-                                    "label": "Min",
-                                    "value": "min"
-                                },
-                                {
-                                    "label": "Max",
-                                    "value": "max"
-                                },
-                                {
-                                    "label": "Count",
-                                    "value": "count"
-                                }
-                            ],
-                            "default": "average",
-                            "label": "Aggregation"
-                        },
-                        {
-                            "hidden": "data.mode !== 'aggregate'",
-                            "type": "number",
-                            "attr": "step",
-                            "label": "Step size",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 2,
-                            "lg": 2,
-                            "xl": 2,
-                            "default": 3600,
-                            "min": 1,
-                            "help": "seconds"
-                        },
-                        {
-                            "newLine": true,
-                            "type": "header",
-                            "text": "Layout",
-                            "size": 4,
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 12,
-                            "lg": 12,
-                            "xl": 12
-                        },
-                        {
-                            "type": "custom",
-                            "attr": "layout",
-                            "webComponent": "webcomponents/awtrix-layout-editor.json",
-                            "settings": {
-                                "instance": "awtrix-ng-admin.${typeof _instance !== 'undefined' ? _instance : ''}",
-                                "appType": "history",
-                                "appName": "${data.name}"
-                            },
-                            "height": 620,
-                            "default": null,
-                            "newLine": true,
-                            "help": "Optional: own layout for each display size. Without a layout the app is shown with the fields above.",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 12,
-                            "lg": 12,
-                            "xl": 12
-                        }
-                    ]
+                    "help": "Used for values of apps"
                 },
                 "historyAppsRefreshInterval": {
                     "type": "number",
-                    "label": "Refresh interval (in seconds)",
+                    "label": "Refresh interval of charts (in seconds)",
                     "min": 60,
                     "max": 86400,
                     "xs": 12,
@@ -1247,17 +486,6 @@
                     "md": 4,
                     "lg": 4,
                     "xl": 4
-                },
-                "_dividerBottom": {
-                    "newLine": true,
-                    "type": "divider",
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 12,
-                    "lg": 12,
-                    "xl": 12,
-                    "height": "1px",
-                    "color": "rgba(128, 128, 128, 0.35)"
                 },
                 "removeAppsOnStop": {
                     "type": "checkbox",
@@ -1267,28 +495,13 @@
                     "md": 6,
                     "lg": 6,
                     "xl": 6,
-                    "help": "Apps are transferred with a lifetime and disappear from the device if the instance is not running anymore"
-                }
-            }
-        },
-        "_expertOptions": {
-            "type": "panel",
-            "label": "Expert options",
-            "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48IS0tISBGb250IEF3ZXNvbWUgUHJvIDYuNC4yIGJ5IEBmb250YXdlc29tZSAtIGh0dHBzOi8vZm9udGF3ZXNvbWUuY29tIExpY2Vuc2UgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbS9saWNlbnNlIChDb21tZXJjaWFsIExpY2Vuc2UpIENvcHlyaWdodCAyMDIzIEZvbnRpY29ucywgSW5jLiAtLT48cGF0aCBkPSJNMjU2IDMyYzE0LjIgMCAyNy4zIDcuNSAzNC41IDE5LjhsMjE2IDM2OGM3LjMgMTIuNCA3LjMgMjcuNyAuMiA0MC4xUzQ4Ni4zIDQ4MCA0NzIgNDgwSDQwYy0xNC4zIDAtMjcuNi03LjctMzQuNy0yMC4xcy03LTI3LjggLjItNDAuMWwyMTYtMzY4QzIyOC43IDM5LjUgMjQxLjggMzIgMjU2IDMyem0wIDEyOGMtMTMuMyAwLTI0IDEwLjctMjQgMjRWMjk2YzAgMTMuMyAxMC43IDI0IDI0IDI0czI0LTEwLjcgMjQtMjRWMTg0YzAtMTMuMy0xMC43LTI0LTI0LTI0em0zMiAyMjRhMzIgMzIgMCAxIDAgLTY0IDAgMzIgMzIgMCAxIDAgNjQgMHoiLz48L3N2Zz4=",
-            "items": {
-                "_style": {
-                    "type": "staticText",
-                    "text": "<style>.MuiPaper-root:has(> .MuiTableContainer-root),.MuiPaper-root:has(> .MuiAccordion-root),.MuiPaper-root:has(> .MuiAccordion-root) > .MuiAccordion-root,.MuiPaper-root:has(> .MuiAccordion-root) .MuiAccordionSummary-root,.MuiPaper-root:has(> .MuiAccordion-root) .MuiAccordionDetails-root > .MuiToolbar-root{background:transparent!important;box-shadow:none!important;border-radius:0!important}.MuiPaper-root:has(> .MuiAccordion-root) > .MuiAccordion-root{border:0!important;border-top:1px solid rgba(128,128,128,.3)!important;margin:0!important}.MuiPaper-root:has(> .MuiAccordion-root) > .MuiAccordion-root::before{display:none!important}.MuiPaper-root:has(> .MuiTableContainer-root) .MuiTableCell-root{padding-left:8px!important;padding-right:8px!important}</style>",
-                    "format": "html",
-                    "noTranslation": true,
-                    "style": {
-                        "display": "none"
-                    }
+                    "help": "Apps are transferred with a lifetime and disappear from the device if the instance is not running anymore",
+                    "newLine": true
                 },
-                "_headerExpertApps": {
+                "_headerOptionsScreen": {
                     "newLine": true,
                     "type": "header",
-                    "text": "Expert Apps",
+                    "text": "Screen",
                     "size": 2,
                     "xs": 12,
                     "sm": 12,
@@ -1296,77 +509,47 @@
                     "lg": 12,
                     "xl": 12
                 },
-                "expertApps": {
+                "downloadScreenContent": {
+                    "type": "checkbox",
+                    "label": "Download screen content",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 6,
+                    "xl": 6
+                },
+                "downloadScreenContentInterval": {
+                    "hidden": "!data.downloadScreenContent",
+                    "type": "number",
+                    "label": "Download interval (in seconds)",
+                    "min": 5,
+                    "max": 86400,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 6,
+                    "xl": 6
+                }
+            }
+        },
+        "_apps": {
+            "type": "panel",
+            "label": "Apps",
+            "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1NzYgNTEyIj48IS0tISBGb250IEF3ZXNvbWUgUHJvIDYuNC4yIGJ5IEBmb250YXdlc29tZSAtIGh0dHBzOi8vZm9udGF3ZXNvbWUuY29tIExpY2Vuc2UgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbS9saWNlbnNlIChDb21tZXJjaWFsIExpY2Vuc2UpIENvcHlyaWdodCAyMDIzIEZvbnRpY29ucywgSW5jLiAtLT48cGF0aCBkPSJNNjQgMEMyOC43IDAgMCAyOC43IDAgNjRWMzUyYzAgMzUuMyAyOC43IDY0IDY0IDY0SDI0MGwtMTAuNyAzMkgxNjBjLTE3LjcgMC0zMiAxNC4zLTMyIDMyczE0LjMgMzIgMzIgMzJINDE2YzE3LjcgMCAzMi0xNC4zIDMyLTMycy0xNC4zLTMyLTMyLTMySDM0Ni43TDMzNiA0MTZINTEyYzM1LjMgMCA2NC0yOC43IDY0LTY0VjY0YzAtMzUuMy0yOC43LTY0LTY0LTY0SDY0ek01MTIgNjRWMzUySDY0VjY0SDUxMnoiLz48L3N2Zz4=",
+            "items": {
+                "apps": {
                     "newLine": true,
-                    "type": "accordion",
-                    "titleAttr": "name",
+                    "type": "custom",
+                    "webComponent": "webcomponents/awtrix-app-editor.json",
+                    "settings": {
+                        "instance": "awtrix-ng-admin.${typeof _instance !== 'undefined' ? _instance : ''}"
+                    },
+                    "default": [],
                     "xs": 12,
                     "sm": 12,
                     "md": 12,
                     "lg": 12,
-                    "xl": 12,
-                    "items": [
-                        {
-                            "type": "text",
-                            "attr": "name",
-                            "label": "Name",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4,
-                            "default": "expert",
-                            "help": "Letters, digits, _ and -, max. 32 characters (unique)",
-                            "validator": "/^[A-Za-z0-9_-]{1,32}$/.test(data.name) && !['time', 'date', 'temperature', 'humidity', 'battery', 'status', 'active', 'next', 'prev', 'previous', 'order'].includes(String(data.name).toLowerCase()) && [...globalData.customApps, ...globalData.historyApps, ...globalData.expertApps].filter(app => app.name === data.name).length === 1",
-                            "validatorErrorText": "Letters, digits, _ and -, max. 32 characters (unique)",
-                            "validatorNoSaveOnError": true
-                        },
-                        {
-                            "type": "selectSendTo",
-                            "attr": "devices",
-                            "label": "Devices",
-                            "multiple": true,
-                            "command": "getDevices",
-                            "jsonData": "{\"devices\": ${JSON.stringify(globalData.devices || [])}}",
-                            "default": [],
-                            "help": "Empty = all devices",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 4,
-                            "lg": 4,
-                            "xl": 4
-                        },
-                        {
-                            "newLine": true,
-                            "type": "header",
-                            "text": "Layout",
-                            "size": 4,
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 12,
-                            "lg": 12,
-                            "xl": 12
-                        },
-                        {
-                            "type": "custom",
-                            "attr": "layout",
-                            "webComponent": "webcomponents/awtrix-layout-editor.json",
-                            "settings": {
-                                "instance": "awtrix-ng-admin.${typeof _instance !== 'undefined' ? _instance : ''}",
-                                "appType": "expert",
-                                "appName": "${data.name}"
-                            },
-                            "height": 620,
-                            "default": null,
-                            "newLine": true,
-                            "help": "Optional: own layout for each display size. Without a layout the app is shown with the fields above.",
-                            "xs": 12,
-                            "sm": 12,
-                            "md": 12,
-                            "lg": 12,
-                            "xl": 12
-                        }
-                    ]
+                    "xl": 12
                 }
             }
         }

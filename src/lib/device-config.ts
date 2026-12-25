@@ -418,19 +418,17 @@ export function resolveTargetDevices(
 }
 
 /**
- * An app of the instance configuration is shown on the device if its list of devices is empty or contains the device
+ * An app of the instance configuration is shown on the device if it is switched on and its list of devices contains the
+ * device (no list = all devices, empty list = none)
  *
- * @param app - row of customApps, historyApps or expertApps
- * @param app.devices - names of the devices (empty = all)
+ * @param app - app of the configuration
+ * @param app.enabled - false: the app is switched off
+ * @param app.devices - names of the devices
  * @param deviceName - name of the device
  */
-export function appMatchesDevice(app: { devices?: unknown }, deviceName: string): boolean {
-    // a single name (configuration edited by hand) is accepted as well
-    const names = (
-        typeof app.devices === 'string' ? app.devices.split(',') : Array.isArray(app.devices) ? app.devices : []
-    )
-        .map(name => String(name).trim())
-        .filter(Boolean);
-
-    return names.length === 0 || names.includes(deviceName);
+export function appMatchesDevice(app: { enabled?: unknown; devices?: unknown }, deviceName: string): boolean {
+    if (app.enabled === false) {
+        return false;
+    }
+    return Array.isArray(app.devices) ? app.devices.includes(deviceName) : true;
 }

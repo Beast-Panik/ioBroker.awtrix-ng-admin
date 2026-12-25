@@ -1,0 +1,50 @@
+{
+    "$schema": "https://raw.githubusercontent.com/ioBroker/web-components/main/schemas/manifest.json",
+    "manifestVersion": 1,
+    "tag": "awtrix-app-editor",
+    "name": {
+        "en": "Awtrix app editor",
+        "de": "Awtrix-App-Editor",
+        "ru": "Редактор приложений Awtrix",
+        "pt": "Editor de aplicações Awtrix",
+        "nl": "Awtrix-app-editor",
+        "fr": "Éditeur d’applications Awtrix",
+        "it": "Editor di app Awtrix",
+        "es": "Editor de aplicaciones Awtrix",
+        "pl": "Edytor aplikacji Awtrix",
+        "uk": "Редактор застосунків Awtrix",
+        "zh-cn": "Awtrix 应用编辑器"
+    },
+    "description": {
+        "en": "Apps of awtrix-ng-admin with live preview",
+        "de": "Apps von awtrix-ng-admin mit Live-Vorschau",
+        "ru": "Приложения awtrix-ng-admin с предпросмотром",
+        "pt": "Aplicações do awtrix-ng-admin com pré-visualização",
+        "nl": "Apps van awtrix-ng-admin met livevoorbeeld",
+        "fr": "Applications d’awtrix-ng-admin avec aperçu en direct",
+        "it": "App di awtrix-ng-admin con anteprima dal vivo",
+        "es": "Aplicaciones de awtrix-ng-admin con vista previa",
+        "pl": "Aplikacje awtrix-ng-admin z podglądem na żywo",
+        "uk": "Застосунки awtrix-ng-admin з попереднім переглядом",
+        "zh-cn": "awtrix-ng-admin 的应用，带实时预览"
+    },
+    "module": "awtrix-app-editor.js",
+    "size": {
+        "width": 1100,
+        "height": 800
+    },
+    "editsValue": true,
+    "settings": {
+        "type": "panel",
+        "items": {
+            "instance": {
+                "type": "text",
+                "label": {
+                    "en": "Instance",
+                    "de": "Instanz"
+                },
+                "default": "awtrix-ng-admin.0"
+            }
+        }
+    }
+}

@@ -43,7 +43,7 @@ The instance creates the folder of a device when it reached the device for the f
 
 ```
 awtrix-ng-admin.0.info.connection         true if at least one device is connected
-awtrix-ng-admin.0.apps.<expert app>       inputs of expert apps (shared by all devices), .layout.* for layouts
+awtrix-ng-admin.0.apps.<app>.*            contents of scripts (shared by all devices)
 awtrix-ng-admin.0.all.*                   goes to all enabled devices (see below)
 awtrix-ng-admin.0.<device>.info.connection
 awtrix-ng-admin.0.<device>.settings.*     settings of the device
@@ -62,7 +62,7 @@ Writes below `awtrix-ng-admin.0.all` go to **all enabled devices** of the table 
 - All writable states of a device exist there a second time, e.g. `all.display.power`, `all.settings.brightness.brightness`, `all.display.moodlight.*`, `all.indicator.1.*`, `all.notification.dismiss`, `all.apps.next` or `all.device.reboot`. A value there is written to the state of the same name of each enabled device. Exception: the firmware (`device.firmware.*`) - install an update per device.
 - `all.notification.text`: a text shows a notification on all enabled devices at once. Icon, text color, duration, hold, wakeup and sound are taken from the states next to it (`all.notification.icon`, `.textColor`, `.durationMs`, `.hold`, `.wakeup`, `.sound`) - so set them first.
 - `all.notification.json`: a notification with all options as JSON, e.g. `{"text": "Hello", "icon": "37620", "durationMs": 5000}`. With `"device": "kitchen"` it goes to this device only.
-- `all.notification.app`: the name of an app with a layout (see [Layout editor](#layout-editor)) shows its layout with the current values as a notification on all devices which show the app. Duration, hold, wakeup and sound come from the states next to it.
+- `all.notification.app`: the name of an app (tab Apps) shows it once with the current values as a notification on all devices which show the app. Duration, hold, wakeup and sound come from the states next to it.
 
 ### Find devices in the network
 
@@ -90,7 +90,7 @@ Just create an alias in `alias.0` of type `string` and convert your `boolean` va
 
 **Can I define a custom number format?**
 
-All states (of common.type `number`) are formatted in custom apps as configured in the system settings of ioBroker. It is possible to override the system format in the instance configuration (tab Apps). Numbers can be formatted in the following styles:
+All states (of common.type `number`) are formatted in apps as configured in the system settings of ioBroker. It is possible to override the system format in the instance configuration (tab Options). Numbers can be formatted in the following styles:
 
 - System default
 - `xx.xxx,xx`
@@ -112,7 +112,7 @@ If your states changes very often (like every second), some changes will be igno
 
 ## Apps on several devices
 
-Custom apps, history apps and expert apps are created **once** in the instance configuration. In the column **Devices** of each app you choose the devices which show it - empty means: all devices. The selection needs a running instance.
+Apps are created **once** in the tab **Apps** of the instance configuration. For each app you check the devices which show it under "On which clocks?". The selection needs a running instance.
 
 Each device has its own states for each of its apps (`<device>.apps.<name>.enabled`, `.slot`, `.activate`, ...): order and visibility can be set per device.
 
@@ -162,13 +162,13 @@ The message object supports all available options of the firmware. See [document
 
 *You can also use a Blockly block to send a notification (doesn't provide all available options). The field "Device" takes the name of the device - empty means all devices.*
 
-A notification can also show the layout of an app (see [Layout editor](#layout-editor)) with its current values - e.g. a "doorbell" app with icon and text designed in the editor:
+A notification can also show an app of the tab Apps with its current values - e.g. a "doorbell" app with icon and text:
 
 ```javascript
 sendTo('awtrix-ng-admin.0', 'notification', { app: 'doorbell', durationMs: 8000, sound: 'gong' });
 ```
 
-With `app` just `name`, `hold`, `stack`, `wakeup`, `sound`, `durationMs` and `repeat` are used, text options are ignored. A device on which the app is not shown answers an error. The Blockly block has the field "App layout" for it, the state `<device>.notification.app` does the same for one device.
+With `app` just `name`, `hold`, `stack`, `wakeup`, `sound`, `durationMs` and `repeat` are used, text options are ignored. A device on which the app is not shown answers an error. The Blockly block has the field "App (instead of text)" for it, the state `<device>.notification.app` does the same for one device.
 
 ### Sounds
 
@@ -240,9 +240,9 @@ The device does not report if a melody is playing - that's why there is a button
 
 ## Apps
 
-**App names must be unique and may contain letters (A-Z, a-z), digits (0-9), `_` and `-` (max. 32 characters). No whitespaces or other special characters.**
+**App names must be unique and may contain letters (A-Z, a-z), digits (0-9), `_` and `-` (max. 32 characters). No whitespaces or other special characters.** The editor converts other characters (`Living room` becomes `Living_room`).
 
-The following names are used by internal apps or the device and cannot be used: `Time`, `Date`, `Temperature`, `Humidity`, `Battery`, `Status`, `active`, `next`, `prev`, `previous`, `order`.
+The following names are used by internal apps or the device and cannot be used: `Time`, `Date`, `Temperature`, `Humidity`, `Battery`, `Status`, `active`, `next`, `prev`, `previous`, `order`, `ioBrokerReserve`.
 
 Each app has the following states on each device which shows it:
 
@@ -254,133 +254,50 @@ Each app has the following states on each device which shows it:
 
 The order and the enabled state of the apps are managed by ioBroker. Changes made on the device (e.g. via web interface) are overwritten with the next synchronization. The order of the device is just used for new apps.
 
-If the option "Delete apps when instance is stopped" is enabled, custom and expert apps are transferred with a lifetime and are transferred again every 5 minutes. So these apps will also disappear from the device if the instance is not running anymore (e.g. after a crash).
+If the option "Delete apps when instance is stopped" is enabled, the apps of the tab Apps are transferred with a lifetime and are transferred again every 5 minutes. So these apps will also disappear from the device if the instance is not running anymore (e.g. after a crash).
 
-### Custom apps
+### Create and design apps
 
-- `%s` is a placeholder for the state value
-- `%u` is a placeholder for the unit of the state object (e.g. `°C`)
+The tab **Apps** of the instance configuration shows all apps as tiles with a live picture (Admin 8.3.10 or later). **New app** opens the templates:
 
-It is possible to define a custom text with those placeholders (e.g. `Outside: %s %u`).
+| Template | Content |
+|----------|---------|
+| Own clock | the time, below it date, weekday and your values in turn |
+| Several areas | the display is split, each area shows its own contents |
+| Show a value, Value with icon, Two values | values of states with their unit |
+| Bar, Chart | how full a value is, the course of the last values |
+| By script | your script writes the text |
+| Scrolling text | your own text that runs across |
 
-**Custom apps just display acknowledged values! Control states with `ack: false` are ignored (to prevent duplicate requests and to ensure that values are valid / confirmed)!**
+A click on a tile opens the app. Changes are transferred to the devices when you save the settings. **Show on clock** sends the current state to a device at once, for 10 seconds.
 
-The selected state should have the data type `string` or `number`. Other tyes (like `boolean`) are also supported but raise a warning. It is recommended to use an alias state with a convert function to replace a boolean value with text (e.g. `val ? 'on' : 'off'` or `val ? 'open' : 'closed'`). See ioBroker documentation for details. *This standard feature is not related to this adapter.*
+**Areas:** the display consists of one or more areas (8 at most). "Split the display" creates them with one click. Drag an area with the mouse, the blue corner changes its size; the arrow keys move it by one pixel, Shift + arrow keys change the size.
 
-The following combinations will lead to a warning in the log:
+**Contents:** a single content stays, several take turns ("Next content after"). Possible contents are the value of a state, your own text, time, date, weekday and a text of a script. For each content you set:
 
-- A custom app with a selected object id of a state, but `%s` is missing in the text (state changes are ignored then)
-- A custom app with a selected object id of a state without a unit `common.unit`, but `%u` is used in the text
+- **Display as:** text, icon and text, icon only, bar or chart. Icons are the names of the icons stored on the device. Charts need a history adapter (e.g. history, sql) which records the state, and are read again in the configured interval (tab Options, default 300 seconds).
+- **Scrolling:** automatically (if the text is too long), always or never, and the speed. A scrolling text always runs through completely before the next content or app is shown.
+- **Color**, also depending on the value (below / above a limit). "Try out" shows the effect in the preview.
+- Under **More:** text before and after, decimals, unit.
 
-### History apps / graphs
+Short texts in areas with a height of 10 pixels or more are shown in double size.
 
-A history app shows the latest values of a state as a small line or bar chart, e.g. the temperature of the last hours. The values do not come from the state directly but from the recording of a history adapter, e.g. [History](https://github.com/ioBroker/ioBroker.history), [InfluxDB](https://github.com/ioBroker/ioBroker.influxdb) or [SQL](https://github.com/ioBroker/ioBroker.sql).
+**Large and small clock:** an app has one arrangement for the TC002 (52x16) and one for the TC001 and other devices with 32x8 pixels. Each area can be hidden per size. Devices with 32x8 pixels can scroll one text only, and only across the whole width (also to the right of an icon). Other texts which are too long are cut off there - the editor points it out, and the reason is in `<device>.apps.<name>.lastError`. If an app has no content for a device, it is not shown there.
 
-**Requirements:**
+**What your clock shows:** below the tiles you see the real picture of each device and the order of its apps, the built-in ones too. Check marks and arrows take effect there at once, without saving.
 
-- An instance of a history adapter is running.
-- Logging of the state is enabled in exactly this instance (tab Objects, gear icon of the state).
-- The state contains numbers. Other values are skipped.
+### Own clock instead of the built-in time
 
-If a requirement is missing, a message is logged on start. The adapter checks again on every refresh. As soon as everything is in place, the app appears without restarting the instance.
+Create an app with the template "Own clock", save, and switch off the built-in app `Time` under "What your clock shows".
 
-**Settings** (tab Apps, section History Apps):
+If ioBroker fails, the own clock disappears by itself after 2.5 minutes at the latest. So that the display does not stay dark, the adapter installs the small script `ioBrokerReserve` on the device: it shows the time as long as the own clock is missing. The script is only installed on devices which show an app with time, date or weekday while `Time` is switched off, and it is removed when it is not needed anymore. Scripts have to be allowed on the device.
 
-| Field | Meaning |
-|-------|---------|
-| Name | Name of the app (see the rules above) |
-| Devices | Devices which show the app (empty = all) |
-| Icon | Optional icon on the left. With an icon the chart has room for 11 values, without one for 16 |
-| Duration (in seconds) | Display time in the app loop (0 = default of the device) |
-| Repetitions | How often the app is repeated (0 = default of the device) |
-| Source instance | Instance of the history adapter, e.g. `history.0` |
-| Object | State whose history is shown |
-| Chart color | Color of the line or bars (default red `#FF0000`) |
-| Background color | Background of the app (default black `#000000`) |
-| Display as | Line or bar |
-| Mode | Last values or aggregated values (see below) |
-| Aggregation | Only with "Aggregated values": average, min, max or count |
-| Step size | Only with "Aggregated values": length of one step in seconds (default 3600 = 1 hour) |
+### Contents of scripts
 
-**Mode:**
+For each content "From a script" there is a state `awtrix-ng-admin.0.apps.<app>.<content>` after saving, **once for all devices**; the editor shows the exact name. Write the value there: text or number, for bars a number, for charts a JSON list of numbers, e.g. `[1,3,2]`.
 
-- **Last values:** the latest single values as recorded by the history adapter. The time span of the chart depends on how often values are recorded.
-- **Aggregated values:** the time is split into steps of the configured step size, and each step gives one value (average, lowest or highest value, or number of values). This gives the chart fixed intervals. Example: step size 3600 and average show the hourly averages of the last 16 hours (without an icon).
+```javascript
+setState('awtrix-ng-admin.0.apps.Washer.text', 'Laundry is done');
+```
 
-**Display and refresh:**
-
-- Values are rounded to whole numbers. The chart scales automatically: the lowest and the highest value use the full height.
-- All history apps are read again and sent to the devices every "Refresh interval (in seconds)" (default 300). A new value appears with the next refresh.
-- History apps are always sent with a lifetime (interval plus 60 seconds). If the instance is not running anymore, they disappear from the device by themselves, even without the option "Delete apps when instance is stopped".
-- If the history adapter returns no values, the app is removed from the device until values are available again.
-
-**History apps just display acknowledged history values! Control states with `ack: false` are filtered and ignored!**
-
-### Expert apps
-
-Expert apps allow to set all values manually and to implement your own logic by controlling all data via states. To create a new expert app
-
-- Go to expert options in instance settings
-- Create a new expert app by choosing a name (e.g. `test`) and optionally the devices (empty = all)
-- Save and close the instance settings
-
-After that, all controllable states for the app name `test` will be created in `awtrix-ng-admin.0.apps.test` - **once for all devices**. Just set values of `icon`, `text` and other states by using your own scripts and logic (e.g. JavaScript or Blockly). Each device the app is assigned to shows the new values. Visibility and position are set per device in `<device>.apps.test.*`.
-
-Example: [Weather app](weather-app.md) (current weather of ioBroker.openweathermap)
-
-#### Base Object
-
-The base object is a basic defition of an awtrix app to allow all possible attributes. *The base object will be extended with other attributes of the expert app.*
-
-See [documentation](https://blueforcer.github.io/awtrix-ng/reference/payload/) for available attributes.
-
-## Layout editor
-
-Custom apps, history apps and expert apps can get their own layout: several texts, icons, progress bars, charts, rectangles and lines at any position - e.g. temperature and humidity in one app. The editor is in each app row of the instance configuration (field "Layout"); it needs Admin 8.3.10 or later.
-
-**Without a layout** the app looks as before (fields of the row). As soon as a layout is created, the fields it replaces are greyed out (e.g. background, repeat). "Remove layout (classic display)" goes back.
-
-### One layout per display size
-
-The clocks have different displays: Ulanzi TC001 and other ESP32 clocks 32x8 pixels, Ulanzi TC002 52x16 pixels. The editor has a tab for each size (and for each other size a device reports):
-
-- A clock shows the layout of its size.
-- If there is none, it shows the next smaller layout centered - e.g. the TC002 shows the 32x8 layout in the middle of its display.
-- If there is no smaller one either, the clock does not show the app and writes the reason to `<device>.apps.<name>.lastError` (e.g. a TC001 without a 32x8 layout).
-
-"Copy from 32x8" takes the layout of another size as a start (centered; elements which do not fit are moved into the display and made smaller if needed).
-
-### Using the editor
-
-- **Add** elements with the buttons above the display: text, icon, progress bar, chart, rectangle, line (at most 16).
-- **Move** with the mouse, **resize** at the corners. Everything snaps to pixels and stays inside the display. Arrow keys move the selected element by one pixel, Shift + arrow keys change its size, Delete removes it, Esc ends the selection.
-- The **properties** of the selected element are on the right. Without a selection there are the settings of the page (background color, effect, weather overlay, font) and the list of elements. ▲ / ▼ change the order of the layers.
-- **Notes** below the display show what does not fit, e.g. a text which is wider than its box, or sizes without a layout.
-- **Show on clock** sends the layout with the current values for about a second to the selected clock and shows the real pixels of the display next to the drawing. The instance has to run for it (also for the clock list and the icons).
-
-The drawing in the editor uses the pixel fonts of the clocks and the current values of the states, so it is very close to the clock. The exact picture comes from "Show on clock".
-
-### Where values come from
-
-Each text, icon, progress bar and chart has a **source**:
-
-| Source | Value |
-|--------|-------|
-| Fixed | the value entered in the editor |
-| State | the value of a state (selected with the object browser) |
-| History | the recording of a history adapter (charts only, like the history apps: instance, state, last or aggregated values) |
-| Value of the app | what the app shows anyway: custom app - the formatted value with the threshold color / icon, history app - the chart values, expert app - the inputs `text`, `icon`, `progress` ... |
-| Input state | expert apps only: an own state `awtrix-ng-admin.0.apps.<app>.layout.<element>` for scripts (text: text, icon: icon name, progress: number, chart: JSON list of numbers, e.g. `[1,3,2]`) |
-
-**Placeholders in texts:** `%s` = value, `%u` = unit of the first state; with several states `{1}`, `{2}` ... = their values and `{u1}`, `{u2}` ... = their units. Example: `{1}°  {2}%`. Numbers are formatted with the number format of the instance; "Decimals" rounds them.
-
-**Thresholds:** below or above a value, a text, icon or progress bar gets another color (and an icon another icon).
-
-States of the sources "State" and "Input state" count with every change, acknowledged or not (like a visualization). The value of a custom app (source "Value of the app") still takes acknowledged values only. A change is sent to the clocks right away - at most once within the time of the option "Ignore new values after state change".
-
-### Differences between TC002 and TC001
-
-- **TC002 (52x16 and other clocks with layout support):** each element becomes a region of the clock. Every text has its own font, alignment and scrolling.
-- **TC001 and other ESP32 clocks (32x8):** the clock knows just one text and icon of an app. The adapter draws the layout with drawing commands: the first scrolling text becomes the main text, other texts are drawn still, at most 4 more icons, progress bars and charts are drawn by the adapter. One font per page (setting of the page). Whatever does not fit appears as a note in the editor and in `lastError`.
-- **Case:** "as the clock" follows the setting of the clock (uppercase letters), "UPPERCASE" and "as typed" are fixed.
-
+If several contents take turns, an empty text of a script is skipped.

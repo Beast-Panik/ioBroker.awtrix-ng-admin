@@ -1,9 +1,9 @@
 // Build of the web components: each one is an ES module with lit and the base class, loaded by json-config.
-// `vite build --mode <name>` builds src-editor/<name>.ts to admin/webcomponents/<name>.js (default: the layout editor).
+// `vite build --mode <name>` builds src-editor/<name>.ts to admin/webcomponents/<name>.js (default: the app editor).
 import { defineConfig } from 'vite';
 
 export default defineConfig(({ mode }) => {
-    const name = mode && mode !== 'production' ? mode : 'awtrix-layout-editor';
+    const name = mode && mode !== 'production' ? mode : 'awtrix-app-editor';
     return {
         publicDir: false,
         logLevel: 'warn',
