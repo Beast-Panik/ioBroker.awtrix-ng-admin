@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "awtrix-ng-admin",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "news": {
+      "0.2.0": {
+        "en": "Renamed to awtrix-ng-admin; new app editor with live preview, areas and templates; own clock with many settings; folder \"all\" for all devices. Apps of 0.1.0 are not taken over",
+        "de": "Umbenannt in awtrix-ng-admin; neuer App-Editor mit Live-Vorschau, Bereichen und Vorlagen; eigene Uhr mit vielen Einstellungen; Ordner „all“ für alle Uhren. Apps aus 0.1.0 werden nicht übernommen",
+        "ru": "Переименован в awtrix-ng-admin; новый редактор приложений с предпросмотром, областями и шаблонами; свои часы с множеством настроек; папка «all» для всех устройств. Приложения из 0.1.0 не переносятся",
+        "pt": "Renomeado para awtrix-ng-admin; novo editor de apps com pré-visualização, áreas e modelos; relógio próprio com muitas opções; pasta \"all\" para todos os dispositivos. As apps da 0.1.0 não são transferidas",
+        "nl": "Hernoemd naar awtrix-ng-admin; nieuwe app-editor met live voorbeeld, gebieden en sjablonen; eigen klok met veel instellingen; map \"all\" voor alle apparaten. Apps van 0.1.0 worden niet overgenomen",
+        "fr": "Renommé en awtrix-ng-admin ; nouvel éditeur d'applications avec aperçu, zones et modèles ; horloge personnalisée très réglable ; dossier « all » pour tous les appareils. Les applications de la 0.1.0 ne sont pas reprises",
+        "it": "Rinominato in awtrix-ng-admin; nuovo editor delle app con anteprima, aree e modelli; orologio personale con molte impostazioni; cartella \"all\" per tutti i dispositivi. Le app della 0.1.0 non vengono riprese",
+        "es": "Renombrado a awtrix-ng-admin; nuevo editor de aplicaciones con vista previa, zonas y plantillas; reloj propio con muchos ajustes; carpeta \"all\" para todos los dispositivos. Las aplicaciones de 0.1.0 no se conservan",
+        "pl": "Zmieniono nazwę na awtrix-ng-admin; nowy edytor aplikacji z podglądem, obszarami i szablonami; własny zegar z wieloma ustawieniami; folder „all” dla wszystkich urządzeń. Aplikacje z 0.1.0 nie są przejmowane",
+        "uk": "Перейменовано на awtrix-ng-admin; новий редактор застосунків із переглядом, областями та шаблонами; власний годинник із багатьма налаштуваннями; тека «all» для всіх пристроїв. Застосунки з 0.1.0 не переносяться",
+        "zh-cn": "更名为 awtrix-ng-admin；新的应用编辑器，带实时预览、区域和模板；可自由设置的自定义时钟；用于所有设备的 all 文件夹。0.1.0 的应用不会保留"
+      },
       "0.1.0": {
         "en": "First version of awtrix-ng-base: one instance controls several Awtrix NG devices, devices are found in the network",
         "de": "Erste Version von awtrix-ng-base: eine Instanz steuert mehrere Awtrix-NG-Geräte, Geräte werden im Netzwerk gefunden",

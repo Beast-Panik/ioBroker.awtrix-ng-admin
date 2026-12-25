@@ -19,11 +19,14 @@ Independent further development of [ioBroker.awtrix-ng](https://github.com/klein
 [🇩🇪 Dokumentation](./docs/de/README.md)
 
 ## Changelog
+
+The adapter is under development (0.x): the middle number rises with new functions and changes that need attention, the last one with fixes. Version 1.0.0 follows when it has proven itself on all supported devices.
+
 <!--
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.2.0 (2026-12-25)
 
 * (@Beast-Panik) **Breaking change:** renamed from awtrix-ng-base to awtrix-ng-admin (package `iobroker.awtrix-ng-admin`, states `awtrix-ng-admin.<instance>.*`, repository `Beast-Panik/ioBroker.awtrix-ng-admin`) - an installation of awtrix-ng-base is not taken over: install awtrix-ng-admin, set up the devices again and change scripts from `awtrix-ng-base.0` to `awtrix-ng-admin.0`
 * (@Beast-Panik) Own logo (a clock of LED dots) instead of the logo of the original adapter
@@ -32,6 +35,7 @@ Independent further development of [ioBroker.awtrix-ng](https://github.com/klein
 * (@Beast-Panik) The tab "Apps" shows the current picture of each device and the order of its apps, which can be changed and switched on and off there
 * (@Beast-Panik) Own clock: apps with time, date and weekday; if ioBroker fails while the built-in time is switched off, a script on the device shows the time
 * (@Beast-Panik) Time, date and weekday of the apps can be configured: seconds (also smaller than the other digits), blinking colon, 12-hour clock, date format, own colors, size of the text; new displays: bar of the seconds, binary clock, calendar sheet, month at a glance, days of the week; new template "Clock with calendar"
+* (@Beast-Panik) The texts before and after a value can have their own color and be smaller than the value
 * (@Beast-Panik) Contents of scripts: states `apps.<app>.<content>` below the instance
 * (@Beast-Panik) Notifications can show an app: parameter `app` of the message `notification`, field "App (instead of text)" of the Blockly block, states `all.notification.app` and `<device>.notification.app`
 * (@Beast-Panik) New messages `getDisplays`, `getIconImage`, `getScreen` and `previewApp` (used by the app editor)
