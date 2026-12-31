@@ -4,6 +4,7 @@
  */
 import type { DrawCommand } from 'awtrix-ng-api';
 import type { LayoutElement, TextElement, Thresholds } from './model';
+import type { TimerEntry } from './timer';
 
 /** Value and unit of a state */
 export interface StateInfo {
@@ -36,6 +37,8 @@ export interface ValueContext {
     history(elementId: string): number[] | undefined;
     /** values of the app (source app) */
     app?: AppValues;
+    /** running timer to show (undefined: no timer) */
+    timer?: TimerEntry;
     /** formats a number with the configured number format */
     formatNumber(value: number, decimals: number | undefined): string;
 }

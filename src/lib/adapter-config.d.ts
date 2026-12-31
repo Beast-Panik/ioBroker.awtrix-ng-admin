@@ -2,6 +2,7 @@
 
 import type { DeviceConfig } from './device-config';
 import type { Area } from './layout/areas';
+import type { TimerOptions } from './layout/timer';
 
 /** App of the app editor */
 export type AppDefinition = {
@@ -14,6 +15,8 @@ export type AppDefinition = {
     duration: number;
     /** '#RRGGBB' */
     background?: string;
+    /** settings of an app with a timer */
+    timer?: TimerOptions;
     areas: Array<Area>;
 };
 
@@ -38,5 +41,4 @@ declare global {
 }
 
 // this is required so the above AdapterConfig is found by TypeScript / type checking
-export { };
-
+export {};

@@ -5,20 +5,26 @@
 import type { AppPayload } from 'awtrix-ng-api';
 import type { AwtrixDevice } from '../device';
 import type { Area, AreaState } from './areas';
-import { contentElement, resolvePage, visibleAreas } from './areas';
+import { contentElement, resolvePage, usesTimer, visibleAreas } from './areas';
 import { LayoutBinding, formatNumber, historyCharts } from './bindings';
 import type { AppLayout, Box } from './model';
 import { LAYOUT_VERSION } from './model';
 import { pickVariant, renderLayout } from './render';
+import type { TimerEntry, TimerOptions } from './timer';
+import { nextTimerChange, normalizeTimerOptions, pickTimer, sampleTimer, selectTimers } from './timer';
 
 export interface PageRender {
     payload?: AppPayload;
     /** the app cannot be shown on this device (e.g. no areas for the size of its display) */
     error?: string;
+    /** the app has nothing to show at the moment (no timer is running) - this is not an error */
+    idle?: boolean;
     warnings: string[];
     /** time of the next change of a content */
     next?: number;
     usesHistory: boolean;
+    /** running timers of the app, the next one first */
+    timers?: TimerEntry[];
 }
 
 export class AreaPage {
@@ -27,10 +33,13 @@ export class AreaPage {
     private readonly background: string | undefined;
     public readonly binding: LayoutBinding;
     private readonly states = new Map<string, AreaState>();
+    /** settings of the timer (undefined: the app has no timer) */
+    public readonly timer: TimerOptions | undefined;
 
-    public constructor(device: AwtrixDevice, areas: Area[], background?: string) {
+    public constructor(device: AwtrixDevice, areas: Area[], background?: string, timer?: unknown) {
         this.device = device;
         this.areas = areas;
+        this.timer = usesTimer(areas) ? normalizeTimerOptions(timer) : undefined;
         this.background = background && /^#[0-9A-Fa-f]{6}$/.test(background) ? background : undefined;
 
         // all contents of all areas: the states to subscribe and the charts to read
@@ -51,11 +60,23 @@ export class AreaPage {
      * Payload with the current contents and values
      *
      * @param now - current time
+     * @param sample - show a sample timer if no timer is running (preview)
      */
-    public async render(now = Date.now()): Promise<PageRender> {
+    public async render(now = Date.now(), sample = false): Promise<PageRender> {
         const display = this.device.getDisplayInfo();
         if (!display) {
             return { error: 'size of the display is unknown', warnings: [], usesHistory: false };
+        }
+
+        let timers: TimerEntry[] | undefined;
+        if (this.timer) {
+            timers = selectTimers(this.device.adapter.alexaTimers.list(), this.timer, now);
+            if (!timers.length && sample) {
+                timers = [sampleTimer(now)];
+            }
+            if (!timers.length && !this.timer.always) {
+                return { error: 'no timer is running', idle: true, warnings: [], usesHistory: false, timers };
+            }
         }
 
         // same size as the display or a smaller one, centered
@@ -80,17 +101,22 @@ export class AreaPage {
         const page = resolvePage(this.areas, this.states, {
             size: picked.key,
             regions: display.layouts,
-            ctx: this.binding.context(undefined, (value, decimals) => formatNumber(this.device, value, decimals)),
+            ctx: {
+                ...this.binding.context(undefined, (value, decimals) => formatNumber(this.device, value, decimals)),
+                timer: timers && this.timer && pickTimer(timers, this.timer, now),
+            },
             now,
             lang: this.device.adapter.language ?? 'en',
         });
+        const nextChange = timers && this.timer && nextTimerChange(timers, this.timer, now);
         const { payload, warnings } = renderLayout(picked, page.elements, display);
 
         return {
             payload: page.wait ? { ...payload, repeat: 1 } : payload,
             warnings: [...this.binding.errors(), ...page.warnings, ...warnings],
-            next: page.next,
+            next: nextChange === undefined ? page.next : Math.min(page.next ?? nextChange, nextChange),
             usesHistory: charts.length > 0,
+            timers,
         };
     }
 }

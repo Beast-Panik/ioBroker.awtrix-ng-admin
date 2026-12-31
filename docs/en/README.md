@@ -267,6 +267,7 @@ The tab **Apps** of the instance configuration shows all apps as tiles with a li
 | Several areas | the display is split, each area shows its own contents |
 | Show a value, Value with icon, Two values | values of states with their unit |
 | Bar, Chart | how full a value is, the course of the last values |
+| Alexa timer | time left of a running timer with a bar |
 | By script | your script writes the text |
 | Scrolling text | your own text that runs across |
 
@@ -274,7 +275,7 @@ A click on a tile opens the app. Changes are transferred to the devices when you
 
 **Areas:** the display consists of one or more areas (8 at most). "Split the display" creates them with one click. Drag an area with the mouse, the blue corner changes its size; the arrow keys move it by one pixel, Shift + arrow keys change the size.
 
-**Contents:** a single content stays, several take turns ("Next content after"). Possible contents are the value of a state, your own text, time, date, weekday and a text of a script. For each content you set:
+**Contents:** a single content stays, several take turns ("Next content after"). Possible contents are the value of a state, your own text, time, date, weekday, a running Alexa timer and a text of a script. For each content you set:
 
 - **Display as:** text, icon and text, icon only, bar or chart. Icons are the names of the icons stored on the device. Charts need a history adapter (e.g. history, sql) which records the state, and are read again in the configured interval (tab Options, default 300 seconds).
 - **Scrolling:** automatically (if the text is too long), always or never, and the speed. A scrolling text always runs through completely before the next content or app is shown.
@@ -313,6 +314,22 @@ Apps on the device have no running time. So the adapter transfers an app with se
 Create an app with the template "Own clock", save, and switch off the built-in app `Time` under "What your clock shows".
 
 If ioBroker fails, the own clock disappears by itself after 2.5 minutes at the latest. So that the display does not stay dark, the adapter installs the small script `ioBrokerReserve` on the device: it shows the time as long as the own clock is missing. The script is only installed on devices which show an app with time, date or weekday while `Time` is switched off, and it is removed when it is not needed anymore. Scripts have to be allowed on the device.
+
+### Alexa timer
+
+Shows the time left of running timers of your Echo devices. It needs the adapter [alexa2](https://github.com/Apollon77/ioBroker.alexa2) with the push connection switched on: it writes a list of the timers for each Echo (`alexa2.<n>.Echo-Devices.<device>.Timer.activeTimerList`). A new timer appears a few seconds after you have set it.
+
+The content "Timer" shows the time left, the name of the timer (else that of the Echo), the time when it ends or a bar. The last seconds can have another color. The settings under "Timer" apply to the whole app:
+
+| Setting | Effect |
+| --- | --- |
+| Show the app only while a timer is running | Without a timer the app is not on the clock. Switched off it stays in the loop, the timer is left out while none is running. |
+| Stay on the display until the timer ends | The clock switches to the app when a timer starts and stays there. Else the app appears in turn with the others. |
+| Show several timers in turn | Changes every 5 seconds. Switched off, the app shows the next timer only. |
+| When a timer has ended | Message, message with sound or nothing. Cancelled timers do not cause a message. |
+| Echo devices | which Echos are considered |
+
+The timers come from the servers of Amazon. For important things rely on the sound of the Echo, not on the clock alone.
 
 ### Contents of scripts
 

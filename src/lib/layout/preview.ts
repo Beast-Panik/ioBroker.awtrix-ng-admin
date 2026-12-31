@@ -31,17 +31,18 @@ const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(r
  * @param app.name - name of the app (values written by scripts)
  * @param app.areas - areas of the app
  * @param app.background - background color
+ * @param app.timer - settings of the timer
  */
 export async function previewApp(
     device: AwtrixDevice,
-    app: { name?: string; areas: unknown; background?: string },
+    app: { name?: string; areas: unknown; background?: string; timer?: unknown },
 ): Promise<PreviewResult> {
     const client = device.getConnectedClient();
     if (!client) {
         throw new Error('API is not connected (device offline ?)');
     }
 
-    const page = new AreaPage(device, normalizeAreas(app.areas), app.background);
+    const page = new AreaPage(device, normalizeAreas(app.areas), app.background, app.timer);
     await page.binding.init(false);
 
     const appNameC = AppTypeAbstract.cleanAppName(app.name ?? '', device.FORBIDDEN_CHARS);
@@ -52,7 +53,11 @@ export async function previewApp(
         }
     }
 
-    const { payload, error, warnings } = await page.render();
+    if (page.timer) {
+        // not subscribed if no saved app has a timer
+        await device.adapter.alexaTimers.read();
+    }
+    const { payload, error, warnings } = await page.render(Date.now(), true);
     if (!payload) {
         throw new Error(error ?? 'unable to render the app');
     }

@@ -267,6 +267,7 @@ Der Tab **Apps** der Instanz-Konfiguration zeigt alle Apps als Kacheln mit Live-
 | Mehrere Bereiche | das Display ist geteilt, jeder Bereich zeigt eigene Inhalte |
 | Wert anzeigen, Wert mit Symbol, Zwei Werte | Werte von Datenpunkten mit Einheit |
 | Balken, Diagramm | wie voll ein Wert ist, Verlauf der letzten Werte |
+| Alexa-Timer | Restzeit eines laufenden Timers mit Balken |
 | Per Skript | dein Skript schreibt den Text |
 | Laufschrift | ein eigener Text, der durchläuft |
 
@@ -274,7 +275,7 @@ Ein Klick auf eine Kachel öffnet die App. Änderungen kommen auf die Uhren, sob
 
 **Bereiche:** Das Display besteht aus einem oder mehreren Bereichen (höchstens 8). „Display aufteilen“ legt sie mit einem Klick an. Du kannst einen Bereich mit der Maus verschieben und an der blauen Ecke größer oder kleiner ziehen; die Pfeiltasten verschieben ihn um ein Pixel, Umschalt + Pfeiltasten ändern die Größe.
 
-**Inhalte:** Ein einzelner Inhalt bleibt stehen, mehrere wechseln sich ab („Nächster Inhalt nach“). Möglich sind der Wert eines Datenpunkts, eigener Text, Uhrzeit, Datum, Wochentag und Text aus einem Skript. Je Inhalt stellst du ein:
+**Inhalte:** Ein einzelner Inhalt bleibt stehen, mehrere wechseln sich ab („Nächster Inhalt nach“). Möglich sind der Wert eines Datenpunkts, eigener Text, Uhrzeit, Datum, Wochentag, ein laufender Alexa-Timer und Text aus einem Skript. Je Inhalt stellst du ein:
 
 - **Darstellung:** Text, Symbol und Text, nur Symbol, Balken oder Diagramm. Symbole sind die Namen der auf der Uhr gespeicherten Symbole. Diagramme brauchen einen Verlaufs-Adapter (z.B. history, sql), der den Datenpunkt aufzeichnet, und werden im eingestellten Abstand neu gelesen (Tab Optionen, Vorgabe 300 Sekunden).
 - **Laufschrift:** Läuft automatisch (wenn der Text zu lang ist), immer oder nie, dazu das Tempo. Ein Lauftext läuft immer ganz durch, bevor der nächste Inhalt oder die nächste App kommt.
@@ -313,6 +314,22 @@ Das Gerät kennt in Apps keine laufende Uhrzeit. Deshalb überträgt der Adapter
 Lege eine App mit der Vorlage „Eigene Uhr“ an, speichere und schalte unter „So läuft deine Uhr“ die eingebaute App `Time` aus.
 
 Fällt ioBroker aus, verschwindet die eigene Uhr spätestens nach 2,5 Minuten von selbst. Damit das Display dann nicht dunkel bleibt, installiert der Adapter auf der Uhr das kleine Skript `ioBrokerReserve`: Es zeigt die Uhrzeit, solange die eigene Uhr fehlt. Das Skript kommt nur auf Uhren, auf denen eine App mit Uhrzeit, Datum oder Wochentag läuft und `Time` ausgeschaltet ist, und wird wieder entfernt, wenn es nicht mehr gebraucht wird. Skripte müssen auf der Uhr erlaubt sein.
+
+### Alexa-Timer
+
+Zeigt die Restzeit laufender Timer deiner Echo-Geräte. Voraussetzung ist der Adapter [alexa2](https://github.com/Apollon77/ioBroker.alexa2) mit eingeschalteter Push-Verbindung: Er schreibt für jedes Echo eine Liste der Timer (`alexa2.<n>.Echo-Devices.<gerät>.Timer.activeTimerList`). Ein neuer Timer erscheint wenige Sekunden nach der Ansage.
+
+Der Inhalt „Timer“ zeigt die Restzeit, den Namen des Timers (sonst den des Echos), die Uhrzeit des Endes oder einen Balken. Für die letzten Sekunden kannst du eine andere Farbe wählen. Unter „Timer“ gelten für die ganze App:
+
+| Einstellung | Wirkung |
+| --- | --- |
+| App nur zeigen, solange ein Timer läuft | Ohne Timer ist die App nicht auf der Uhr. Ausgeschaltet bleibt sie in der Schleife, der Timer-Inhalt wird ohne Timer ausgelassen. |
+| Dauerhaft anzeigen, bis der Timer endet | Die Uhr wechselt beim Start eines Timers zur App und bleibt dort. Sonst erscheint sie im Wechsel mit den anderen Apps. |
+| Mehrere Timer abwechselnd zeigen | Wechsel alle 5 Sekunden. Ausgeschaltet zeigt die App nur den nächsten Timer. |
+| Wenn ein Timer abgelaufen ist | Meldung, Meldung mit Ton oder nichts. Abgebrochene Timer lösen keine Meldung aus. |
+| Echo-Geräte | welche Echos berücksichtigt werden |
+
+Die Timer kommen über die Amazon-Server. Verlass dich bei Wichtigem auf den Ton des Echos, nicht allein auf die Uhr.
 
 ### Inhalte aus Skripten
 

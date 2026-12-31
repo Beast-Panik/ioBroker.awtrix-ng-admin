@@ -31,6 +31,7 @@ import { CLOCK_RESERVE_NAME, clockReserveScript } from './clock-reserve';
 import type { DeviceConfig } from './device-config';
 import type { DisplayInfo } from './layout/render';
 import { appMatchesDevice, boardName } from './device-config';
+import type { TimerEntry } from './layout/timer';
 import { DEVICE_OBJECTS } from './device-objects';
 import { normalizeDeviceId } from './discovery';
 import { screenToSvg } from './screen';
@@ -64,6 +65,21 @@ type ResyncStep =
     | 'indicators'
     | 'moodlight'
     | 'screenContent';
+
+const TIMER_SOUND = 'timer:d=8,o=6,b=140:c,e,g,p,c,e,g,p,c,e,g';
+const TIMER_ENDED: Record<ioBroker.Languages, string> = {
+    en: 'Timer finished',
+    de: 'Timer abgelaufen',
+    ru: 'Таймер истёк',
+    pt: 'Temporizador terminado',
+    nl: 'Timer afgelopen',
+    fr: 'Minuteur terminé',
+    it: 'Timer scaduto',
+    es: 'Temporizador terminado',
+    pl: 'Minutnik zakończony',
+    uk: 'Таймер завершено',
+    'zh-cn': '计时结束',
+};
 
 /** Features of the connected device (defaults until the capabilities have been loaded) */
 type DeviceCapabilities = {
@@ -192,6 +208,10 @@ export class AwtrixDevice extends EventEmitter {
     private mp3: Mp3 | null;
     private melody: Melody | null;
     private capabilities: DeviceCapabilities;
+    /** the apps are being initialized: their order is transferred at the end */
+    private initializingApps = false;
+    /** timers whose end has been shown */
+    private readonly endedTimers = new Set<string>();
     private refreshStateTimeout: ioBroker.Timeout | undefined;
     private downloadScreenContentInterval: ioBroker.Interval | undefined;
     private firmwareUpdateBusy: boolean;
@@ -805,6 +825,34 @@ export class AwtrixDevice extends EventEmitter {
 
         const { lifetimeMs, lifetimeExpiry, ...payload } = result.payload;
         return payload;
+    }
+
+    /**
+     * Notification at the end of a timer - once, even if several apps show the timer
+     *
+     * @param timer - timer that has ended
+     * @param sound - play a sound
+     */
+    public async notifyTimerEnd(timer: TimerEntry, sound: boolean): Promise<void> {
+        const key = `${timer.id}@${timer.end}`;
+        if (!this.apiClient || !this.apiConnected || this.endedTimers.has(key)) {
+            return;
+        }
+        this.endedTimers.add(key);
+
+        const text = TIMER_ENDED[this.adapter.language as ioBroker.Languages] ?? TIMER_ENDED.en;
+        try {
+            await this.apiClient.notifications.send({
+                text: timer.label ? `${timer.label}: ${text}` : text,
+                name: 'timer',
+                durationMs: 10_000,
+                repeat: 1,
+                wakeup: true,
+                ...(sound ? { sound: { rtttl: TIMER_SOUND } } : {}),
+            });
+        } catch (error) {
+            this.log.warn(`Unable to show the end of a timer: ${this.errorToString(error)}`);
+        }
     }
 
     /**
@@ -1460,6 +1508,7 @@ export class AwtrixDevice extends EventEmitter {
         }
 
         // Create new app structure for all existing apps and apps of instance configuration
+        this.initializingApps = true;
         for (const name of allApps) {
             const isBuiltinApp = builtinApps.includes(name);
             const isScriptApp = scriptApps.includes(name);
@@ -1498,6 +1547,8 @@ export class AwtrixDevice extends EventEmitter {
                 }
             }
         }
+
+        this.initializingApps = false;
 
         // Delete non existent app objects
         for (const app of appsAll) {
@@ -1569,7 +1620,7 @@ export class AwtrixDevice extends EventEmitter {
     }
 
     public async refreshAppOrder(): Promise<void> {
-        if (this.apiClient && this.apiConnected) {
+        if (this.apiClient && this.apiConnected && !this.initializingApps) {
             try {
                 await this.sendAppOrder();
             } catch (err) {

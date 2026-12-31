@@ -4,6 +4,8 @@ import type { AwtrixDevice } from '../device';
 import { normalizeAreas, usesClock } from '../layout/areas';
 import type { PageRender } from '../layout/page';
 import { AreaPage } from '../layout/page';
+import type { TimerEntry } from '../layout/timer';
+import { selectTimers } from '../layout/timer';
 import { AppType as AbstractAppType } from './abstract';
 
 // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -17,6 +19,12 @@ export namespace AppType {
 
         private pageTimeout: ioBroker.Timeout | undefined;
         private valueTimeout: ioBroker.Timeout | undefined;
+        /** next end of a timer */
+        private timerEnd: { end: number; timeout: ioBroker.Timeout | undefined } | undefined;
+        /** running timers when the app was transferred the last time */
+        private timers: TimerEntry[] = [];
+        /** the app has been brought to the display for these timers */
+        private readonly held = new Set<string>();
         private lastPush = 0;
         private unloaded = false;
         /** refreshes run one after another */
@@ -26,6 +34,11 @@ export namespace AppType {
         private static readonly KEEP_ALIVE_INTERVAL_MS = 5 * 60 * 1000;
         /** A clock is transferred every minute - it disappears soon if the adapter does not run anymore */
         private static readonly CLOCK_LIFETIME_MS = 150 * 1000;
+        /**
+         * Duration of an app that stays on the display. The device counts from the moment the app appeared, so the time
+         * left would be over too early.
+         */
+        private static readonly HOLD_MS = 24 * 60 * 60 * 1000;
         /** Transfers start a little earlier: time until the device shows the new page */
         private static readonly LEAD_MS = 100;
 
@@ -33,7 +46,7 @@ export namespace AppType {
             super(apiClient, device, definition.name);
 
             this.definition = definition;
-            this.page = new AreaPage(device, normalizeAreas(definition.areas), definition.background);
+            this.page = new AreaPage(device, normalizeAreas(definition.areas), definition.background, definition.timer);
             this.showsClock = usesClock(this.page.areas);
             this.minPushInterval = Math.min(Math.max(device.config.ignoreNewValueForAppInTimeRange || 0, 0), 10) * 1000;
         }
@@ -46,9 +59,9 @@ export namespace AppType {
             return 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NDggNTEyIj48IS0tIUZvbnQgQXdlc29tZSBGcmVlIDYuNy4yIGJ5IEBmb250YXdlc29tZSAtIGh0dHBzOi8vZm9udGF3ZXNvbWUuY29tIExpY2Vuc2UgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbS9saWNlbnNlL2ZyZWUgQ29weXJpZ2h0IDIwMjUgRm9udGljb25zLCBJbmMuLS0+PHBhdGggZD0iTTIyNCAyNTZBMTI4IDEyOCAwIDEgMCAyMjQgMGExMjggMTI4IDAgMSAwIDAgMjU2em0tNDUuNyA0OEM3OS44IDMwNCAwIDM4My44IDAgNDgyLjNDMCA0OTguNyAxMy4zIDUxMiAyOS43IDUxMmwzODguNiAwYzE2LjQgMCAyOS43LTEzLjMgMjkuNy0yOS43QzQ0OCAzODMuOCAzNjguMiAzMDQgMjY5LjcgMzA0bC05MS40IDB6Ii8+PC9zdmc+';
         }
 
-        /** The app shows the time or date */
+        /** The app shows the time or date all the time */
         public isClock(): boolean {
-            return this.showsClock;
+            return this.showsClock && (!this.page.timer || !!this.page.timer.always);
         }
 
         /** Prefix of the states written by scripts (shared by all devices, below the instance) */
@@ -72,7 +85,11 @@ export namespace AppType {
             if (this.definition.duration > 0) {
                 timing.durationMs = this.definition.duration * 1000;
             }
-            if (this.showsClock) {
+            if (this.timers.length && this.page.timer?.hold) {
+                // removed (or transferred without this duration) when the last timer has ended
+                timing.durationMs = UserApp.HOLD_MS;
+            }
+            if (this.showsClock || this.timers.length) {
                 timing.lifetimeMs = UserApp.CLOCK_LIFETIME_MS;
             } else if (this.device.config.removeAppsOnStop) {
                 // the app disappears if the adapter is not running anymore (e.g. after a crash)
@@ -83,7 +100,7 @@ export namespace AppType {
 
         /** Page with the current values for this device (e.g. as notification) */
         public async renderPage(): Promise<PageRender> {
-            const page = new AreaPage(this.device, this.page.areas, this.definition.background);
+            const page = new AreaPage(this.device, this.page.areas, this.definition.background, this.definition.timer);
             await page.binding.init(false);
             this.page.binding.inputs.forEach((value, id) => page.binding.inputs.set(id, value));
             const result = await page.render();
@@ -111,13 +128,29 @@ export namespace AppType {
             if (this.unloaded) {
                 return false;
             }
+            this.timers = result.timers ?? [];
+            if (!this.timers.length) {
+                this.held.clear();
+            }
+            this.scheduleTimerEnd();
 
-            if (result.payload) {
+            // an app that comes and goes would be switched on by its transfer
+            const comesAndGoes = !!this.page.timer && !this.page.timer.always;
+            if (result.payload && !(comesAndGoes && !this.isEnabled)) {
+                const isNew = !this.isPresent;
                 refreshed = await this.pushApp(
                     { ...result.payload, ...this.getTiming() },
                     'page',
                     result.warnings.join('; ') || null,
                 );
+                if (refreshed && this.page.timer) {
+                    await this.showTimer(comesAndGoes && isNew);
+                }
+            } else if (result.payload || result.idle) {
+                if (this.isPresent) {
+                    await this.removeApp(result.error ?? 'switched off');
+                }
+                await this.setAppStatus(this.isPresent, null);
             } else {
                 this.device.log.debug(`App "${this.getName()}" is not shown: ${result.error}`);
                 if (this.isPresent) {
@@ -129,6 +162,81 @@ export namespace AppType {
             this.schedule(result);
 
             return refreshed;
+        }
+
+        /**
+         * Puts an app that has just appeared at its place and brings it to the display (setting "hold") - once for each
+         * timer, so the buttons of the clock still work
+         *
+         * @param isNew - the app was not on the device before
+         */
+        private async showTimer(isNew: boolean): Promise<void> {
+            if (isNew) {
+                await this.device.refreshAppOrder();
+            }
+            const added = this.timers.filter(t => !this.held.has(t.id));
+            if (added.length && this.page.timer?.hold && this.isEnabled) {
+                added.forEach(t => this.held.add(t.id));
+                try {
+                    await this.apiClient.apps.switchTo(this.getName());
+                } catch (error) {
+                    this.device.log.warn(`Unable to show app "${this.getName()}": ${error}`);
+                }
+            }
+        }
+
+        /** Tells the end of the next timer on the clock - a cancelled timer is not in the list anymore */
+        private scheduleTimerEnd(): void {
+            const { timer } = this.page;
+            const now = Date.now();
+            if (this.timerEnd && this.timerEnd.end <= now) {
+                // about to be told
+                return;
+            }
+            this.device.clearTimeout(this.timerEnd?.timeout);
+            this.timerEnd = undefined;
+
+            const mode = timer?.end ?? 'message';
+            if (!timer || mode === 'none' || !this.isEnabled || this.unloaded) {
+                return;
+            }
+            // not this.timers: the page is rendered a little earlier and does not contain a timer that is about to end
+            const { alexaTimers } = this.device.adapter;
+            const [next] = selectTimers(alexaTimers.list(), timer, now);
+            if (!next) {
+                return;
+            }
+            const timeout = this.device.setTimeout(async () => {
+                this.timerEnd = undefined;
+                const known = alexaTimers.list().some(t => t.id === next.id && t.end === next.end);
+                if (known && this.isEnabled && !this.unloaded) {
+                    await this.device.notifyTimerEnd(next, mode === 'sound');
+                }
+                this.scheduleTimerEnd();
+            }, next.end - now);
+            this.timerEnd = { end: next.end, timeout };
+        }
+
+        /** The running timers of the app are not those of the last transfer */
+        private timersChanged(): boolean {
+            const { timer } = this.page;
+            const key = (timers: TimerEntry[]): string => timers.map(t => `${t.id}@${t.end}`).join();
+            return (
+                !!timer &&
+                key(selectTimers(this.device.adapter.alexaTimers.list(), timer, Date.now())) !== key(this.timers)
+            );
+        }
+
+        /**
+         * An app without a running timer is not on the device
+         *
+         * @param enabled - new state
+         */
+        protected override async setEnabledOnDevice(enabled: boolean): Promise<unknown> {
+            if (this.page.timer && !this.page.timer.always && !this.isPresent) {
+                return undefined;
+            }
+            return super.setEnabledOnDevice(enabled);
         }
 
         /**
@@ -195,8 +303,12 @@ export namespace AppType {
             const wasEnabled = this.isEnabled;
             await super.stateChanged(id, state);
 
-            if (this.isEnabled && !wasEnabled) {
+            if (this.isEnabled !== wasEnabled && (this.isEnabled || this.page.timer)) {
                 await this.refresh();
+            }
+
+            if (this.device.adapter.alexaTimers.isSource(id) && this.timersChanged()) {
+                this.scheduleValueChange();
             }
 
             const { binding } = this.page;
@@ -225,8 +337,11 @@ export namespace AppType {
         public override async unloadAsync(removeFromDevice: boolean): Promise<void> {
             this.unloaded = true;
             this.clearTimeouts();
+            this.device.clearTimeout(this.timerEnd?.timeout);
 
-            if (removeFromDevice && this.device.config.removeAppsOnStop) {
+            // an app that comes and goes would not be removed anymore when its timer has ended
+            const comesAndGoes = !!this.page.timer && !this.page.timer.always;
+            if (removeFromDevice && (comesAndGoes ? this.isPresent : this.device.config.removeAppsOnStop)) {
                 this.device.log.info(`Deleting app "${this.getName()}" on the device`);
                 await this.removeApp('instance stopped');
             }

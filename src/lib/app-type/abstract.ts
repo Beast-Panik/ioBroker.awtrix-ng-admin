@@ -392,8 +392,7 @@ export namespace AppType {
                     this.device.log.debug(`[onStateChange] ${appName}: Enabled of app changed to ${enabled}`);
 
                     // Switches just this app on or off - it keeps its place in the order
-                    await this.apiClient.apps
-                        .setEnabled(appName, enabled)
+                    await this.setEnabledOnDevice(enabled)
                         .then(async () => {
                             this.isEnabled = enabled;
 
@@ -428,6 +427,15 @@ export namespace AppType {
                     }
                 }
             }
+        }
+
+        /**
+         * Switches the app on or off on the device
+         *
+         * @param enabled - new state
+         */
+        protected async setEnabledOnDevice(enabled: boolean): Promise<unknown> {
+            return this.apiClient.apps.setEnabled(this.getName(), enabled);
         }
 
         private async onObjectChange(id: string, obj: ioBroker.Object | null | undefined): Promise<void> {

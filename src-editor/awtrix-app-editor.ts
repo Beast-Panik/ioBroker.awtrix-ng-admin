@@ -23,6 +23,7 @@ import {
     resolvePage,
     ticks,
     usesClock,
+    usesTimer,
     visibleAreas,
 } from '../src/lib/layout/areas';
 import type { ClockKind, ClockOptions } from '../src/lib/layout/clock';
@@ -34,6 +35,8 @@ import type { Box, TextElement, Thresholds } from '../src/lib/layout/model';
 import type { IconPixels, Pixels } from '../src/lib/layout/pixels';
 import { pagePixels } from '../src/lib/layout/pixels';
 import type { ValueContext } from '../src/lib/layout/resolve';
+import type { TimerEnd, TimerEntry, TimerOptions, TimerText } from '../src/lib/layout/timer';
+import { normalizeTimerOptions, pickTimer, sampleTimer, selectTimers } from '../src/lib/layout/timer';
 import { translate } from './i18n';
 import { adapterInstance } from './instance';
 
@@ -46,8 +49,12 @@ interface AppEntry {
     devices?: string[];
     duration: number;
     background?: string;
+    timer?: TimerOptions;
     areas: Area[];
 }
+
+/** What the preview needs of an app */
+type PreviewApp = Pick<AppEntry, 'areas' | 'timer'> & { name?: string };
 
 interface DisplayEntry {
     name: string;
@@ -210,6 +217,19 @@ const TEMPLATES: Template[] = [
             area('a3', [content('weekday', 'weekday', BLUE)], [27, 11, 25, 5]),
         ],
     },
+    {
+        key: 'timer',
+        states: 0,
+        make: () => [
+            area(
+                'a1',
+                [content('left', 'timer', WHITE, { thresholds: { below: { value: 60, color: '#FF5030' } } })],
+                [0, 0, 52, 10],
+                [0, 0, 32, 6],
+            ),
+            area('a2', [content('bar', 'timer', GREEN, { kind: 'progress' })], [2, 12, 48, 3], [1, 7, 30, 1]),
+        ],
+    },
     { key: 'value', states: 1, make: ([oid]) => [area('a1', [content('c1', 'state', WHITE, { oid })], FULL, SMALL)] },
     {
         key: 'icon',
@@ -288,6 +308,7 @@ function parseApps(raw: unknown): AppEntry[] {
             ...(Array.isArray(app.devices) ? { devices: app.devices.map(String) } : {}),
             duration: Math.max(Number(app.duration) || 0, 0),
             ...(app.background ? { background: app.background } : {}),
+            ...(app.timer ? { timer: normalizeTimerOptions(app.timer) } : {}),
             areas: normalizeAreas(app.areas),
         }));
 }
@@ -371,6 +392,8 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
     #loadedFor = '';
     #running = true;
     #displays: DisplayEntry[] = [];
+    /** Echos of the adapter alexa2 and their running timers (null: not read yet) */
+    #alexa: { devices: Array<{ id: string; name: string }>; timers: TimerEntry[] } | null = null;
     #iconList: string[] = [];
     #historyInstances: string[] = [];
     #icons = new Map<string, IconPixels | null>();
@@ -399,6 +422,7 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
             setInterval(() => this.#paint(), 60),
             setInterval(() => void this.#refreshClock(), 1500),
             setInterval(() => void this.#loadDisplays(), 15000),
+            setInterval(() => void this.#loadTimers(), 5000),
         ];
     }
 
@@ -464,6 +488,28 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
         this.#draw();
     }
 
+    /** Running timers for the previews */
+    async #loadTimers(first = false): Promise<void> {
+        if (!this.socket || (!first && (!this.#visible() || !this.#apps.some(app => usesTimer(app.areas))))) {
+            return;
+        }
+        try {
+            const answer = await this.#send<{ devices?: Array<{ id: string; name: string }>; timers?: TimerEntry[] }>(
+                'getTimers',
+                {},
+            );
+            if (Array.isArray(answer?.devices)) {
+                const known = this.#alexa?.devices.length;
+                this.#alexa = { devices: answer.devices, timers: answer.timers ?? [] };
+                if (known !== answer.devices.length) {
+                    this.#draw();
+                }
+            }
+        } catch {
+            // the instance is not running
+        }
+    }
+
     /** Lists of the instance and the history instances - once per instance */
     async #load(): Promise<void> {
         if (!this.socket || this.#loadedFor === this.#instance) {
@@ -472,6 +518,7 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
         this.#loadedFor = this.#instance;
         await this.#loadDisplays(true);
         void this.#refreshClock();
+        void this.#loadTimers(true);
         try {
             const icons = await this.#send<Array<{ value: string }>>('getIcons', {});
             this.#iconList = Array.isArray(icons) ? icons.map(i => i.value).filter(Boolean) : [];
@@ -627,9 +674,13 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
         return this.#icons.get(name) ?? undefined;
     }
 
-    #context(app: Pick<AppEntry, 'areas'> & { name?: string }): ValueContext {
+    #context(app: PreviewApp): ValueContext {
         const contents = app.areas.flatMap(a => a.contents);
+        const now = Date.now();
+        const options = app.timer ?? {};
+        const timers = usesTimer(app.areas) ? selectTimers(this.#alexa?.timers ?? [], options, now) : [];
         return {
+            timer: usesTimer(app.areas) ? (pickTimer(timers, options, now) ?? sampleTimer(now)) : undefined,
             state: oid => {
                 const state = this.#state(oid);
                 return state && { val: this.#probe.get(oid) ?? state.val, unit: state.unit };
@@ -662,7 +713,7 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
         return known.length ? known.every(d => d.layouts) : size === '52x16';
     }
 
-    #page(key: string, app: Pick<AppEntry, 'areas'> & { name?: string }, size: Size): [Page, Map<string, AreaState>] {
+    #page(key: string, app: PreviewApp, size: Size): [Page, Map<string, AreaState>] {
         let states = this.#pages.get(key);
         if (!states) {
             states = new Map();
@@ -836,6 +887,7 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
             enabled: true,
             ...(this.#device ? { devices: [this.#device] } : {}),
             duration: 10,
+            ...(usesTimer(areas) ? { timer: {} } : {}),
             areas,
         });
         this.#store();
@@ -868,6 +920,10 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
             return;
         }
         this.#patch(app => {
+            if (source === 'timer' && !usesTimer(app.areas)) {
+                // an app with other contents stays in the loop
+                app.timer = { ...app.timer, always: true };
+            }
             const found = app.areas.find(a => a.id === this.#area);
             found?.contents.push({
                 id: this.#newId(source === 'input' ? 'text' : 'c', app),
@@ -924,10 +980,10 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
         this.#message = { text: '…', error: false };
         this.#draw();
         try {
-            const { name, areas, background } = app;
+            const { name, areas, background, timer } = app;
             const answer = await this.#send<Screen>(
                 'previewApp',
-                { device: device.name, name, areas, background },
+                { device: device.name, name, areas, background, timer },
                 20000,
             );
             this.#message = answer?.error
@@ -1576,8 +1632,8 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
 
     #areaPanel(app: AppEntry, a: Area): TemplateResult {
         const place = a.places[this.#size];
-        const sources: ContentSource[] = ['state', 'text', 'time', 'date', 'weekday', 'input'];
-        const names = ['addValue', 'addText', 'addTime', 'addDate', 'addWeekday', 'addInput'];
+        const sources: ContentSource[] = ['state', 'text', 'time', 'date', 'weekday', 'timer', 'input'];
+        const names = ['addValue', 'addText', 'addTime', 'addDate', 'addWeekday', 'addTimer', 'addInput'];
         return html`<h3>${this.#t('area', app.areas.indexOf(a) + 1)}</h3>
             <span class="muted">${this.#t('contentsHint')}</span>
             ${a.contents.map((c, i) => this.#contentPanel(app, a, c, i))}
@@ -1653,6 +1709,8 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
                 return this.#t('addText');
             case 'input':
                 return this.#t('addInput');
+            case 'timer':
+                return this.#t('addTimer');
             default:
                 return this.#t({ time: 'addTime', date: 'addDate', weekday: 'addWeekday' }[c.source]);
         }
@@ -1664,7 +1722,9 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
         const kinds: ContentKind[] =
             value || c.source === 'input'
                 ? ['text', 'iconText', 'icon', 'progress', 'chart']
-                : ['text', 'iconText', 'icon', ...(isClockSource(c.source) ? CLOCK_KINDS[c.source] : [])];
+                : c.source === 'timer'
+                  ? ['text', 'iconText', 'icon', 'progress']
+                  : ['text', 'iconText', 'icon', ...(isClockSource(c.source) ? CLOCK_KINDS[c.source] : [])];
         const drawn = isClockKind(c.kind);
         const name = this.#contentName(c);
         const withText = c.kind === 'text' || c.kind === 'iconText';
@@ -1763,12 +1823,20 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
                           <datalist id="icons">
                               ${this.#iconList.map(icon => html`<option value=${icon}></option>`)}
                           </datalist>`
-                    : c.kind === 'progress'
+                    : c.kind === 'progress' && c.source !== 'timer'
                       ? html`<div class="row tight">
                             ${this.#number(`${this.#t('range')} (min)`, c.min ?? 0, min => patch({ min }))}
                             ${this.#number(`${this.#t('range')} (max)`, c.max ?? 100, max => patch({ max }))}
                         </div>`
                       : nothing}
+                ${withText && c.source === 'timer'
+                    ? this.#select(
+                          `${this.#t('addTimer')}: ${this.#t('kind')}`,
+                          c.timerText ?? 'left',
+                          (['left', 'name', 'end'] as const).map(text => [text, this.#t(`tt_${text}`)]),
+                          text => patch({ timerText: text === 'left' ? undefined : (text as TimerText) }),
+                      )
+                    : nothing}
                 ${withText && !ticks(c)
                     ? html`${this.#select(
                           `${this.#t('scroll')} ${name}`,
@@ -1797,6 +1865,7 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
             ${(value || c.source === 'input') && c.kind !== 'chart' && c.kind !== 'icon'
                 ? this.#thresholdFields(c, patch)
                 : nothing}
+            ${c.source === 'timer' && c.kind !== 'icon' ? this.#timerLimit(c, patch) : nothing}
             ${withText || drawn
                 ? html`<details open>
                       <summary>${this.#t('format')}</summary>
@@ -2070,6 +2139,100 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
                 : nothing}`;
     }
 
+    /** Another color for the last seconds of a timer */
+    #timerLimit(c: AreaContent, patch: (change: Partial<AreaContent>, done?: boolean) => void): TemplateResult {
+        const below = c.thresholds?.below;
+        const set = (change: { value?: number; color?: string }, done = true): void =>
+            patch({ thresholds: { below: { value: 60, color: '#FF5030', ...below, ...change } } }, done);
+        return html`<div
+            class="row tight"
+            style="margin-top: 6px"
+        >
+            <label class="check grow"
+                ><input
+                    type="checkbox"
+                    .checked=${!!below}
+                    @change=${(e: Event) =>
+                        (e.target as HTMLInputElement).checked ? set({}) : patch({ thresholds: undefined })}
+                />${this.#t('timerLimit')}</label
+            >
+            ${below
+                ? html`<span style="width: 80px"
+                          >${this.#number(this.#t('timerLimit'), below.value, value =>
+                              set({ value: value ?? 60 }),
+                          )}</span
+                      >
+                      ${this.#color(
+                          `${this.#t('timerLimit')}: ${this.#t('color')}`,
+                          below.color ?? '#FF5030',
+                          (color, done) => set({ color }, done),
+                      )}`
+                : nothing}
+        </div>`;
+    }
+
+    /** Settings of an app with a timer */
+    #timerPanel(app: AppEntry): TemplateResult {
+        const options = app.timer ?? {};
+        const echos = this.#alexa?.devices ?? [];
+        const set = (change: Partial<TimerOptions>): void =>
+            this.#patch(x => (x.timer = normalizeTimerOptions({ ...x.timer, ...change })));
+        const check = (key: 'always' | 'hold' | 'nextOnly', label: string, inverted = false): TemplateResult =>
+            html`<label class="check"
+                ><input
+                    type="checkbox"
+                    .checked=${!!options[key] !== inverted}
+                    @change=${(e: Event) => set({ [key]: (e.target as HTMLInputElement).checked !== inverted })}
+                />${this.#t(label)}</label
+            >`;
+        const running = selectTimers(this.#alexa?.timers ?? [], options, Date.now()).length;
+        return html`<h3>${this.#t('addTimer')}</h3>
+            ${this.#alexa && !echos.length
+                ? html`<p class="warning">${this.#t('noAlexa')}</p>`
+                : running
+                  ? nothing
+                  : html`<p class="muted">${this.#t('timerSample')}</p>`}
+            ${check('always', 'timerOnly', true)} ${check('hold', 'timerHold')} ${check('nextOnly', 'timerTurn', true)}
+            <label
+                class="field"
+                style="display: block; margin-top: 6px"
+                ><span class="label">${this.#t('timerEnd')}</span>${this.#select(
+                    this.#t('timerEnd'),
+                    options.end ?? 'message',
+                    (['message', 'sound', 'none'] as const).map(end => [end, this.#t(`te_${end}`)]),
+                    end => set({ end: end as TimerEnd }),
+                )}</label
+            >
+            ${echos.length
+                ? html`<details>
+                      <summary>
+                          ${this.#t('echos')}:
+                          ${options.devices ? `${options.devices.length} / ${echos.length}` : this.#t('all')}
+                      </summary>
+                      ${echos.map(
+                          echo =>
+                              html`<label class="check"
+                                  ><input
+                                      type="checkbox"
+                                      .checked=${!options.devices || options.devices.includes(echo.id)}
+                                      @change=${(e: Event) => {
+                                          const on = (e.target as HTMLInputElement).checked;
+                                          const ids = echos
+                                              .map(other => other.id)
+                                              .filter(id =>
+                                                  id === echo.id
+                                                      ? on
+                                                      : !options.devices || options.devices.includes(id),
+                                              );
+                                          set({ devices: ids.length === echos.length ? undefined : ids });
+                                      }}
+                                  />${echo.name}</label
+                              >`,
+                      )}
+                  </details>`
+                : nothing}`;
+    }
+
     #tryOut(oid: string, state: CachedState): TemplateResult {
         const now = Number(state.val) || 0;
         const reach = Math.max(Math.abs(now), 10);
@@ -2090,7 +2253,8 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
     }
 
     #appPanel(app: AppEntry): TemplateResult {
-        return html`<div class="content">
+        return html`${usesTimer(app.areas) ? this.#timerPanel(app) : nothing}
+            <div class="content">
                 <span class="label">${this.#t('devices')}</span>
                 ${this.#displays.map(
                     d =>

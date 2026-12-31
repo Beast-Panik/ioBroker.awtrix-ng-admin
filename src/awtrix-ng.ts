@@ -29,6 +29,11 @@ import { COMMANDS, HELP } from './lib/help';
 import { STANDARD_SIZES, sizeKey } from './lib/layout/model';
 import type { PreviewResult } from './lib/layout/preview';
 import { previewApp } from './lib/layout/preview';
+import type { TimerDevice } from './lib/alexa-timers';
+import { AlexaTimers } from './lib/alexa-timers';
+import { normalizeAreas, usesTimer } from './lib/layout/areas';
+import type { TimerEntry } from './lib/layout/timer';
+import { selectTimers } from './lib/layout/timer';
 
 /** Devices which are not reachable search themselves in the network - one search is shared for this time */
 const DISCOVERY_CACHE_MS = 60 * 1000;
@@ -111,6 +116,8 @@ export class AwtrixNg extends utils.Adapter {
     public readonly supportedVersion: string;
 
     private devices: Map<string, AwtrixDevice>;
+    /** running timers of Alexa (apps with a timer) */
+    public readonly alexaTimers: AlexaTimers;
     private discoveryCache: { promise: Promise<DiscoveredDevice[]>; ts: number } | undefined;
     private configLock: Promise<void>;
     /** images of icons for the app editor (name -> data URL) */
@@ -126,6 +133,7 @@ export class AwtrixNg extends utils.Adapter {
         this.supportedVersion = '1.3.0';
 
         this.devices = new Map();
+        this.alexaTimers = new AlexaTimers(this);
         this.discoveryCache = undefined;
         this.configLock = Promise.resolve();
         this.iconImages = new Map();
@@ -157,6 +165,14 @@ export class AwtrixNg extends utils.Adapter {
         await this.createAllDeviceObjects();
 
         await this.subscribeStatesAsync('*');
+
+        if ((this.config.apps ?? []).some(app => app?.enabled !== false && usesTimer(normalizeAreas(app?.areas)))) {
+            try {
+                await this.alexaTimers.start();
+            } catch (error) {
+                this.log.warn(`Unable to read the timers of Alexa: ${this.errorToString(error)}`);
+            }
+        }
 
         for (const definition of devices) {
             // the admin stores the password of the table encrypted (encryptedAttributes)
@@ -204,6 +220,9 @@ export class AwtrixNg extends utils.Adapter {
         if (!id) {
             return;
         }
+
+        // before the devices: their apps read the list
+        await this.alexaTimers.stateChanged(id, state);
 
         for (const device of this.devices.values()) {
             try {
@@ -515,6 +534,9 @@ export class AwtrixNg extends utils.Adapter {
             case 'getDisplays':
                 return this.getDisplays();
 
+            case 'getTimers':
+                return this.getTimers();
+
             case 'getIconImage':
                 return this.getIconImage(options);
 
@@ -683,6 +705,14 @@ export class AwtrixNg extends utils.Adapter {
         return { displays, sizes: [...sizes] };
     }
 
+    /** Message "getTimers" (app editor): Echos of the adapter alexa2 and their running timers */
+    private async getTimers(): Promise<{ devices: TimerDevice[]; timers: TimerEntry[] }> {
+        // read again: the lists are subscribed only if an app shows them
+        const timers = new AlexaTimers(this);
+        await timers.read();
+        return { devices: timers.devices(), timers: selectTimers(timers.list(), {}, Date.now()) };
+    }
+
     /**
      * Message "getIconImage" (app editor): image of an icon stored on a device as data URL
      *
@@ -770,6 +800,7 @@ export class AwtrixNg extends utils.Adapter {
                 name: typeof options.name === 'string' ? options.name : undefined,
                 areas: options.areas,
                 background: typeof options.background === 'string' ? options.background : undefined,
+                timer: options.timer,
             });
         } catch (error) {
             return { error: this.errorToString(error) };

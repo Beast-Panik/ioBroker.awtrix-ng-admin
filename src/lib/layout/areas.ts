@@ -23,10 +23,15 @@ import {
     partsWidth,
     timeParts,
 } from './clock';
+import type { TimerText } from './timer';
+import { formatLeft, secondsLeft } from './timer';
 
 export type ContentKind = 'text' | 'iconText' | 'icon' | 'progress' | 'chart' | ClockKind;
-/** state: value of a state, text: own text, time / date / weekday: clock, input: written by a script, history: chart */
-export type ContentSource = 'state' | 'text' | 'time' | 'date' | 'weekday' | 'input' | 'history';
+/**
+ * state: value of a state, text: own text, time / date / weekday: clock, timer: running timer of Alexa,
+ * input: written by a script, history: chart
+ */
+export type ContentSource = 'state' | 'text' | 'time' | 'date' | 'weekday' | 'timer' | 'input' | 'history';
 /** auto: scrolls if the text is too long, always, never */
 export type ContentScroll = 'auto' | 'always' | 'never';
 export type ContentSpeed = 'slow' | 'normal' | 'fast';
@@ -67,6 +72,8 @@ export interface AreaContent extends ClockOptions {
     scroll?: ContentScroll;
     speed?: ContentSpeed;
     size?: ContentSize;
+    /** source timer: shown text (default left) */
+    timerText?: TimerText;
 }
 
 export interface AreaPlace {
@@ -111,7 +118,7 @@ const ICON_GAP = 2;
 const KINDS: readonly ContentKind[] = ['text', 'iconText', 'icon', 'progress', 'chart'];
 /** Font of medium texts */
 const MEDIUM_FONT = 'matrix-chunky8x6';
-const SOURCES: readonly ContentSource[] = ['state', 'text', 'time', 'date', 'weekday', 'input', 'history'];
+const SOURCES: readonly ContentSource[] = ['state', 'text', 'time', 'date', 'weekday', 'timer', 'input', 'history'];
 
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
     return allowed.includes(value as T) ? (value as T) : fallback;
@@ -133,6 +140,9 @@ export function isClockKind(kind: ContentKind): kind is ClockKind {
 
 /** The content changes every second */
 export function ticks(content: AreaContent): boolean {
+    if (content.source === 'timer') {
+        return content.kind === 'progress' || (content.kind !== 'icon' && (content.timerText ?? 'left') === 'left');
+    }
     if (content.source !== 'time' || content.kind === 'icon') {
         return false;
     }
@@ -161,6 +171,14 @@ function normalizeContent(raw: unknown): AreaContent | undefined {
     };
     if (['small', 'medium', 'large'].includes(c.size as string)) {
         result.size = c.size as ContentSize;
+    }
+    if (source === 'timer') {
+        if (result.kind === 'chart') {
+            result.kind = 'text';
+        }
+        if (c.timerText === 'name' || c.timerText === 'end') {
+            result.timerText = c.timerText;
+        }
     }
     // colors, limits, decimals and the value range are checked like those of a layout element
     const checked = normalizeElement({ ...c, id, type: 'text', box: [0, 0, 1, 1] }, 1, 1);
@@ -254,6 +272,11 @@ export function usesClock(areas: readonly Area[]): boolean {
     return areas.some(a => a.contents.some(c => isClockSource(c.source)));
 }
 
+/** The app shows a running timer */
+export function usesTimer(areas: readonly Area[]): boolean {
+    return areas.some(a => a.contents.some(c => c.source === 'timer'));
+}
+
 /** Element of the layout that reads the value of a content (also used to subscribe the states) */
 export function contentElement(content: AreaContent, box: Box = [0, 0, 1, 1]): LayoutElement {
     const base = { id: content.id, box, ...(content.color ? { color: content.color } : {}) };
@@ -271,7 +294,7 @@ export function contentElement(content: AreaContent, box: Box = [0, 0, 1, 1]): L
         return {
             ...base,
             type: 'progress',
-            source: content.source === 'input' ? 'input' : 'state',
+            source: content.source === 'input' || content.source === 'timer' ? 'input' : 'state',
             oid: content.oid,
             min: content.min,
             max: content.max,
@@ -292,7 +315,7 @@ export function contentElement(content: AreaContent, box: Box = [0, 0, 1, 1]): L
     return {
         ...base,
         type: 'text',
-        source: content.source === 'state' || content.source === 'input' ? content.source : 'static',
+        source: content.source === 'state' ? 'state' : ['input', 'timer'].includes(content.source) ? 'input' : 'static',
         text: content.source === 'state' && content.unit !== false ? '%s %u' : '%s',
         oids: content.source === 'state' && content.oid ? [content.oid] : undefined,
         decimals: content.decimals,
@@ -337,6 +360,22 @@ function textParts(content: AreaContent, value: string, now: Date, small: boolea
             : [{ text: value }]),
         extra('after'),
     ].filter(part => part.text);
+}
+
+/** Text of a timer */
+function timerValue(content: AreaContent, ctx: ValueContext, clock: { now: Date; lang: string }): string {
+    const { timer } = ctx;
+    if (!timer) {
+        return '';
+    }
+    switch (content.timerText) {
+        case 'name':
+            return timer.label ?? timer.deviceName ?? 'Timer';
+        case 'end':
+            return clockText('time', new Date(timer.end), clock.lang, {});
+        default:
+            return formatLeft(secondsLeft(timer, clock.now.getTime()));
+    }
 }
 
 function isSmall(size: PartSize | undefined): boolean {
@@ -402,6 +441,13 @@ export function resolveArea(
     clock: { now: Date; lang: string },
 ): ResolvedArea {
     const box = area.places[size].box;
+    const { timer } = ctx;
+    if (content.source === 'timer' && timer) {
+        // the seconds left are the value of bars and limits
+        const left = secondsLeft(timer, clock.now.getTime());
+        ctx = { ...ctx, input: () => left };
+        content = { ...content, min: 0, max: Math.max(timer.duration / 1000, 1) };
+    }
     if (isClockKind(content.kind)) {
         const commands = clockCommands(content.kind, box, area.align, clock, content);
         return commands
@@ -422,6 +468,8 @@ export function resolveArea(
         value = content.text ?? '';
     } else if (isEmptyInput(content, ctx)) {
         value = '';
+    } else if (content.source === 'timer') {
+        value = timerValue(content, ctx, clock);
     } else if (isClockSource(content.source)) {
         value = clockText(content.source, clock.now, clock.lang, content);
     }
@@ -562,8 +610,14 @@ export interface Page {
     warnings: string[];
 }
 
-/** Content written by a script which has no value (yet) - it is left out as long as the area has other contents */
+/**
+ * Content written by a script which has no value (yet) or timer that is not running - it is left out as long as the
+ * area has other contents
+ */
 function isEmptyInput(content: AreaContent, ctx: ValueContext): boolean {
+    if (content.source === 'timer') {
+        return !ctx.timer;
+    }
     const value = content.source === 'input' ? ctx.input(content.id) : 0;
     return value === undefined || value === null || value === '';
 }
@@ -659,6 +713,11 @@ export function resolvePage(
         const state = states.get(area.id) ?? { index: 0, since: now };
         states.set(area.id, state);
         state.index %= contents.length;
+        if (!filled.length && contents[0].source === 'timer') {
+            state.text = undefined;
+            state.changed = undefined;
+            continue;
+        }
 
         const [, , , height] = area.places[size].box;
         let resolved = resolveArea(area, contents[state.index], size, ctx, clock);

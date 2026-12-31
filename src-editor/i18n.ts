@@ -87,6 +87,37 @@ const TEXTS: Record<string, string> = {
     addValue: 'Value|Wert|Значение|Valor|Waarde|Valeur|Valore|Valor|Wartość|Значення|值',
     addText:
         'Own text|Eigener Text|Свой текст|Texto próprio|Eigen tekst|Texte libre|Testo libero|Texto propio|Własny tekst|Власний текст|自定义文本',
+    t_timer:
+        'Alexa timer|Alexa-Timer|Таймер Alexa|Temporizador Alexa|Alexa-timer|Minuteur Alexa|Timer Alexa|Temporizador de Alexa|Minutnik Alexa|Таймер Alexa|Alexa 计时器',
+    t_timer_d:
+        'Time left of a running timer, appears by itself.|Restzeit eines laufenden Timers, erscheint von selbst.|Оставшееся время таймера, появляется само.|Tempo restante de um temporizador, aparece sozinho.|Resterende tijd van een timer, verschijnt vanzelf.|Temps restant d’un minuteur, apparaît tout seul.|Tempo rimanente di un timer, appare da solo.|Tiempo restante de un temporizador, aparece solo.|Pozostały czas minutnika, pojawia się sam.|Час, що лишився, з’являється сам.|正在运行的计时器的剩余时间，自动出现。',
+    addTimer: 'Timer|Timer|Таймер|Temporizador|Timer|Minuteur|Timer|Temporizador|Minutnik|Таймер|计时器',
+    tt_left:
+        'Time left|Restzeit|Осталось|Tempo restante|Resterende tijd|Temps restant|Tempo rimanente|Tiempo restante|Pozostały czas|Залишилось|剩余时间',
+    tt_name:
+        'Name of the timer|Name des Timers|Название таймера|Nome do temporizador|Naam van de timer|Nom du minuteur|Nome del timer|Nombre del temporizador|Nazwa minutnika|Назва таймера|计时器名称',
+    tt_end: 'Time when it ends|Uhrzeit des Endes|Время окончания|Hora do fim|Eindtijd|Heure de fin|Ora di fine|Hora de fin|Godzina zakończenia|Час завершення|结束时刻',
+    timerLimit:
+        'Other color for the last seconds|Andere Farbe in den letzten Sekunden|Другой цвет в последние секунды|Outra cor nos últimos segundos|Andere kleur in de laatste seconden|Autre couleur les dernières secondes|Altro colore negli ultimi secondi|Otro color en los últimos segundos|Inny kolor w ostatnich sekundach|Інший колір в останні секунди|最后几秒使用其他颜色',
+    timerOnly:
+        'Show the app only while a timer is running|App nur zeigen, solange ein Timer läuft|Показывать только при работающем таймере|Mostrar a aplicação só com um temporizador ativo|App alleen tonen als er een timer loopt|Afficher l’application seulement si un minuteur tourne|Mostra l’app solo con un timer attivo|Mostrar la aplicación solo con un temporizador activo|Pokazuj tylko, gdy minutnik działa|Показувати лише коли таймер працює|仅在计时器运行时显示应用',
+    timerHold:
+        'Stay on the display until the timer ends|Dauerhaft anzeigen, bis der Timer endet|Оставаться на экране до конца таймера|Manter no ecrã até o temporizador terminar|Op het scherm blijven tot de timer eindigt|Rester affichée jusqu’à la fin du minuteur|Resta sul display fino alla fine del timer|Mantener en pantalla hasta que termine|Pozostań na ekranie do końca minutnika|Залишати на екрані до кінця таймера|一直显示直到计时结束',
+    timerTurn:
+        'Show several timers in turn|Mehrere Timer abwechselnd zeigen|Показывать таймеры по очереди|Alternar entre vários temporizadores|Meerdere timers afwisselend tonen|Alterner entre plusieurs minuteurs|Alterna più timer|Alternar varios temporizadores|Pokazuj minutniki na przemian|Показувати таймери по черзі|轮流显示多个计时器',
+    timerEnd:
+        'When a timer has ended|Wenn ein Timer abgelaufen ist|Когда таймер истёк|Quando um temporizador termina|Als een timer is afgelopen|Quand un minuteur est terminé|Quando un timer scade|Cuando termina un temporizador|Gdy minutnik się skończy|Коли таймер завершено|计时结束时',
+    te_message:
+        'Message on the clock|Meldung auf der Uhr|Сообщение на часах|Mensagem no relógio|Melding op de klok|Message sur l’horloge|Messaggio sull’orologio|Mensaje en el reloj|Komunikat na zegarze|Повідомлення на годиннику|在时钟上显示消息',
+    te_sound:
+        'Message with sound|Meldung mit Ton|Сообщение со звуком|Mensagem com som|Melding met geluid|Message avec son|Messaggio con suono|Mensaje con sonido|Komunikat z dźwiękiem|Повідомлення зі звуком|带声音的消息',
+    te_none: 'Nothing|Nichts|Ничего|Nada|Niets|Rien|Niente|Nada|Nic|Нічого|无',
+    echos: 'Echo devices|Echo-Geräte|Устройства Echo|Dispositivos Echo|Echo-apparaten|Appareils Echo|Dispositivi Echo|Dispositivos Echo|Urządzenia Echo|Пристрої Echo|Echo 设备',
+    all: 'all|alle|все|todos|alle|tous|tutti|todos|wszystkie|усі|全部',
+    timerSample:
+        'No timer is running, the preview shows an example.|Es läuft kein Timer, die Vorschau zeigt ein Beispiel.|Таймер не запущен, показан пример.|Nenhum temporizador ativo, a pré-visualização mostra um exemplo.|Er loopt geen timer, het voorbeeld is fictief.|Aucun minuteur en cours, l’aperçu montre un exemple.|Nessun timer attivo, l’anteprima mostra un esempio.|No hay ningún temporizador activo, se muestra un ejemplo.|Żaden minutnik nie działa, podgląd pokazuje przykład.|Таймер не працює, показано приклад.|没有正在运行的计时器，预览显示示例。',
+    noAlexa:
+        'No Echo found. The timers come from the adapter alexa2.|Kein Echo gefunden. Die Timer kommen vom Adapter alexa2.|Echo не найден. Таймеры берутся из адаптера alexa2.|Nenhum Echo encontrado. Os temporizadores vêm do adaptador alexa2.|Geen Echo gevonden. De timers komen van de adapter alexa2.|Aucun Echo trouvé. Les minuteurs viennent de l’adaptateur alexa2.|Nessun Echo trovato. I timer arrivano dall’adattatore alexa2.|No se encontró ningún Echo. Los temporizadores vienen del adaptador alexa2.|Nie znaleziono Echo. Minutniki pochodzą z adaptera alexa2.|Echo не знайдено. Таймери надходять з адаптера alexa2.|未找到 Echo。计时器来自 alexa2 适配器。',
     addTime: 'Time|Uhrzeit|Время|Hora|Tijd|Heure|Ora|Hora|Czas|Час|时间',
     addDate: 'Date|Datum|Дата|Data|Datum|Date|Data|Fecha|Data|Дата|日期',
     addWeekday:
