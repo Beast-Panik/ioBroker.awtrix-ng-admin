@@ -151,15 +151,14 @@ export function secondsLeft(timer: Pick<TimerEntry, 'end'>, now: number): number
 }
 
 /**
- * Time left as text: 4:05 or 1:04:05
+ * Time left as text, always with two digits for hours, minutes and seconds: 00:04:05
  *
  * @param seconds - seconds left
  */
 export function formatLeft(seconds: number): string {
-    const two = (n: number): string => String(n).padStart(2, '0');
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor(seconds / 60) % 60;
-    return `${hours ? `${hours}:${two(minutes)}` : minutes}:${two(seconds % 60)}`;
+    return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+        .map(n => String(n).padStart(2, '0'))
+        .join(':');
 }
 
 /** Timer for previews while no timer is running */

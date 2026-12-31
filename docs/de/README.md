@@ -319,7 +319,7 @@ Fällt ioBroker aus, verschwindet die eigene Uhr spätestens nach 2,5 Minuten vo
 
 Zeigt die Restzeit laufender Timer deiner Echo-Geräte. Voraussetzung ist der Adapter [alexa2](https://github.com/Apollon77/ioBroker.alexa2) mit eingeschalteter Push-Verbindung: Er schreibt für jedes Echo eine Liste der Timer (`alexa2.<n>.Echo-Devices.<gerät>.Timer.activeTimerList`). Ein neuer Timer erscheint wenige Sekunden nach der Ansage.
 
-Der Inhalt „Timer“ zeigt die Restzeit, den Namen des Timers (sonst den des Echos), die Uhrzeit des Endes oder einen Balken. Für die letzten Sekunden kannst du eine andere Farbe wählen. Unter „Timer“ gelten für die ganze App:
+Der Inhalt „Timer“ zeigt die Restzeit (immer als `00:12:34`), den Namen des Timers (sonst den des Echos), die Uhrzeit des Endes oder einen Balken. Für die letzten Sekunden kannst du eine andere Farbe wählen. Unter „Timer“ gelten für die ganze App:
 
 | Einstellung | Wirkung |
 | --- | --- |

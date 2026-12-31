@@ -319,7 +319,7 @@ If ioBroker fails, the own clock disappears by itself after 2.5 minutes at the l
 
 Shows the time left of running timers of your Echo devices. It needs the adapter [alexa2](https://github.com/Apollon77/ioBroker.alexa2) with the push connection switched on: it writes a list of the timers for each Echo (`alexa2.<n>.Echo-Devices.<device>.Timer.activeTimerList`). A new timer appears a few seconds after you have set it.
 
-The content "Timer" shows the time left, the name of the timer (else that of the Echo), the time when it ends or a bar. The last seconds can have another color. The settings under "Timer" apply to the whole app:
+The content "Timer" shows the time left (always as `00:12:34`), the name of the timer (else that of the Echo), the time when it ends or a bar. The last seconds can have another color. The settings under "Timer" apply to the whole app:
 
 | Setting | Effect |
 | --- | --- |

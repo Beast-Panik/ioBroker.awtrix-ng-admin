@@ -378,6 +378,11 @@ function timerValue(content: AreaContent, ctx: ValueContext, clock: { now: Date;
     }
 }
 
+/** A time or the time left: may be drawn with less space between its digits */
+function isDigits(content: AreaContent): boolean {
+    return content.source === 'time' || (content.source === 'timer' && (content.timerText ?? 'left') !== 'name');
+}
+
 function isSmall(size: PartSize | undefined): boolean {
     return size === 'bottom' || size === 'top';
 }
@@ -409,7 +414,7 @@ function fitSmallParts(
         ...(size !== 'medium'
             ? [
                   { font: 'small', scale: 2, tight: false },
-                  ...(content.source === 'time' ? [{ font: 'small', scale: 2, tight: true }] : []),
+                  ...(isDigits(content) ? [{ font: 'small', scale: 2, tight: true }] : []),
               ]
             : []),
         { font: MEDIUM_FONT, scale: 1, tight: false },
@@ -486,7 +491,7 @@ export function resolveArea(
     const tight = mini
         ? mini.tight
         : wantsDouble &&
-          content.source === 'time' &&
+          isDigits(content) &&
           h >= 10 &&
           !fitsDoubled(shown, room, h) &&
           drawnWidth(shown, 'small', 2, true) <= room;

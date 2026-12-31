@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import type { AreaState } from './areas';
 import { normalizeAreas, resolvePage, ticks, usesTimer } from './areas';
+import { pagePixels } from './pixels';
 import type { ValueContext } from './resolve';
 import type { TimerEntry } from './timer';
 import {
@@ -96,12 +97,12 @@ describe('timer', () => {
             [10, 10, 9, 1, 0, 0],
         );
         assert.deepEqual([0, 59, 60, 754, 3599, 3600, 36_005].map(formatLeft), [
-            '0:00',
-            '0:59',
-            '1:00',
-            '12:34',
-            '59:59',
-            '1:00:00',
+            '00:00:00',
+            '00:00:59',
+            '00:01:00',
+            '00:12:34',
+            '00:59:59',
+            '01:00:00',
             '10:00:05',
         ]);
     });
@@ -145,8 +146,8 @@ describe('timer', () => {
         const t = timer('a', 95, { label: 'Pizza', deviceName: 'Küche' });
         const text = (content: object, shown = t): string | undefined =>
             page([{ id: 'c1', source: 'timer', size: 'small', ...content }], shown).elements[0]?.text;
-        assert.equal(text({}), '1:35');
-        assert.equal(text({ before: 'noch ' }), 'noch 1:35');
+        assert.equal(text({}), '00:01:35');
+        assert.equal(text({ before: 'noch ' }), 'noch 00:01:35');
         assert.equal(text({ timerText: 'name' }), 'Pizza');
         assert.equal(text({ timerText: 'name' }, { ...t, label: undefined }), 'Küche');
         const end = new Date(t.end);
@@ -180,6 +181,34 @@ describe('timer', () => {
             { id: 'c2', source: 'text', text: 'Hallo', size: 'small' },
         ];
         assert.equal(page(mixed).elements[0].text, 'Hallo');
-        assert.equal(page(mixed, timer('a', 10)).elements[0].text, '0:10');
+        assert.equal(page(mixed, timer('a', 10)).elements[0].text, '00:00:10');
+    });
+
+    it('fits large into the template of both displays', () => {
+        for (const [size, width, height] of [
+            ['52x16', 52, 10],
+            ['32x8', 32, 6],
+        ] as const) {
+            for (const seconds of [5, 754, 36_005]) {
+                const result = resolvePage(
+                    normalizeAreas([
+                        {
+                            id: 'a1',
+                            contents: [{ id: 'c1', source: 'timer' }],
+                            places: { [size]: { box: [0, 0, width, height] } },
+                        },
+                    ]),
+                    new Map<string, AreaState>(),
+                    { size, regions: size === '52x16', ctx: context(timer('a', seconds)), now: NOW, lang: 'de' },
+                );
+                assert.deepEqual(result.warnings, []);
+                const [w, h] = size.split('x').map(Number);
+                const lit = pagePixels(result.elements, w, h, { icon: () => undefined, elapsed: () => 0 }).flatMap(
+                    (p, i) => (p ? [i] : []),
+                );
+                const rows = lit.map(i => Math.floor(i / w));
+                assert.equal(Math.max(...rows) - Math.min(...rows) + 1, size === '52x16' ? 10 : 5);
+            }
+        }
     });
 });
