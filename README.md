@@ -26,6 +26,10 @@ The adapter is under development (0.x): the middle number rises with new functio
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### 0.3.1 (2026-12-31)
+
+* (@Beast-Panik) App editor: the list of Echo devices of a timer contains no Alexa apps, multiroom groups and removed devices anymore
+
 ### 0.3.0 (2026-12-31)
 
 * (@Beast-Panik) App editor: new content "Timer" and template "Alexa timer" - time left, name or end of the running timers of the adapter alexa2, also as bar; the app appears only while a timer is running, optionally stays on the display until its end, shows several timers in turn and tells the end with a message (optionally with sound)

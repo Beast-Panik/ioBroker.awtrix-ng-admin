@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "awtrix-ng-admin",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "news": {
+      "0.3.1": {
+        "en": "App editor: the Echo list of a timer shows real devices only",
+        "de": "App-Editor: Die Echo-Auswahl eines Timers zeigt nur noch echte Geräte",
+        "ru": "Редактор приложений: в списке Echo для таймера только реальные устройства",
+        "pt": "Editor de apps: a lista de Echo de um temporizador mostra só dispositivos reais",
+        "nl": "App-editor: de Echo-lijst van een timer toont alleen echte apparaten",
+        "fr": "Éditeur d'applications : la liste des Echo d'un minuteur ne montre que de vrais appareils",
+        "it": "Editor delle app: l'elenco degli Echo di un timer mostra solo dispositivi reali",
+        "es": "Editor de aplicaciones: la lista de Echo de un temporizador solo muestra dispositivos reales",
+        "pl": "Edytor aplikacji: lista Echo minutnika pokazuje tylko prawdziwe urządzenia",
+        "uk": "Редактор застосунків: список Echo для таймера показує лише справжні пристрої",
+        "zh-cn": "应用编辑器：计时器的 Echo 列表仅显示真实设备"
+      },
       "0.3.0": {
         "en": "App editor: running Alexa timers (adapter alexa2) as countdown, with a message at the end",
         "de": "App-Editor: laufende Alexa-Timer (Adapter alexa2) als Countdown, mit Meldung am Ende",
