@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "awtrix-ng-admin",
-    "version": "0.2.1",
+    "version": "0.3.0",
     "news": {
+      "0.3.0": {
+        "en": "App editor: running Alexa timers (adapter alexa2) as countdown, with a message at the end",
+        "de": "App-Editor: laufende Alexa-Timer (Adapter alexa2) als Countdown, mit Meldung am Ende",
+        "ru": "Редактор приложений: таймеры Alexa (адаптер alexa2) с обратным отсчётом и сообщением в конце",
+        "pt": "Editor de apps: temporizadores Alexa (adaptador alexa2) em contagem decrescente, com mensagem no fim",
+        "nl": "App-editor: lopende Alexa-timers (adapter alexa2) als aftelling, met melding aan het einde",
+        "fr": "Éditeur d'applications : minuteurs Alexa (adaptateur alexa2) en compte à rebours, avec message à la fin",
+        "it": "Editor delle app: timer Alexa attivi (adattatore alexa2) come conto alla rovescia, con messaggio alla fine",
+        "es": "Editor de aplicaciones: temporizadores de Alexa (adaptador alexa2) como cuenta atrás, con mensaje al final",
+        "pl": "Edytor aplikacji: minutniki Alexa (adapter alexa2) jako odliczanie, z komunikatem na końcu",
+        "uk": "Редактор застосунків: таймери Alexa (адаптер alexa2) зі зворотним відліком і повідомленням наприкінці",
+        "zh-cn": "应用编辑器：以倒计时显示正在运行的 Alexa 计时器（alexa2 适配器），结束时显示消息"
+      },
       "0.2.1": {
         "en": "App editor: format and colors of all contents are visible at once",
         "de": "App-Editor: Format und Farben aller Inhalte sind sofort sichtbar",
