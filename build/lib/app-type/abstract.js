@@ -338,7 +338,7 @@ var AppType;
         if (id === `${this.device.namespace}.apps.${appNameC}.enabled`) {
           const enabled = !!state.val;
           this.device.log.debug(`[onStateChange] ${appName}: Enabled of app changed to ${enabled}`);
-          await this.apiClient.apps.setEnabled(appName, enabled).then(async () => {
+          await this.setEnabledOnDevice(enabled).then(async () => {
             this.isEnabled = enabled;
             await this.device.setState(idOwnNamespace, {
               val: enabled,
@@ -367,6 +367,14 @@ var AppType;
           }
         }
       }
+    }
+    /**
+     * Switches the app on or off on the device
+     *
+     * @param enabled - new state
+     */
+    async setEnabledOnDevice(enabled) {
+      return this.apiClient.apps.setEnabled(this.getName(), enabled);
     }
     async onObjectChange(id, obj) {
       await this.objectChanged(id, obj);

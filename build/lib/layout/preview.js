@@ -34,7 +34,7 @@ async function previewApp(device, app) {
   if (!client) {
     throw new Error("API is not connected (device offline ?)");
   }
-  const page = new import_page.AreaPage(device, (0, import_areas.normalizeAreas)(app.areas), app.background);
+  const page = new import_page.AreaPage(device, (0, import_areas.normalizeAreas)(app.areas), app.background, app.timer);
   await page.binding.init(false);
   const appNameC = import_abstract.AppType.cleanAppName((_a = app.name) != null ? _a : "", device.FORBIDDEN_CHARS);
   if (appNameC) {
@@ -43,7 +43,10 @@ async function previewApp(device, app) {
       page.binding.inputs.set(id, (_b = state == null ? void 0 : state.val) != null ? _b : void 0);
     }
   }
-  const { payload, error, warnings } = await page.render();
+  if (page.timer) {
+    await device.adapter.alexaTimers.read();
+  }
+  const { payload, error, warnings } = await page.render(Date.now(), true);
   if (!payload) {
     throw new Error(error != null ? error : "unable to render the app");
   }

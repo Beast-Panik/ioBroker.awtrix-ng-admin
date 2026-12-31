@@ -34,6 +34,7 @@ __export(areas_exports, {
   resolvePage: () => resolvePage,
   ticks: () => ticks,
   usesClock: () => usesClock,
+  usesTimer: () => usesTimer,
   visibleAreas: () => visibleAreas
 });
 module.exports = __toCommonJS(areas_exports);
@@ -42,6 +43,7 @@ var import_resolve = require("./resolve");
 var import_fonts = require("./fonts");
 var import_render = require("./render");
 var import_clock = require("./clock");
+var import_timer = require("./timer");
 const SCROLL_SPEED = { slow: 50, normal: 100, fast: 200 };
 const PIXELS_PER_SECOND = 21;
 const SCROLL_HOLD_MS = 1e3;
@@ -56,7 +58,7 @@ const ICON_WIDTH = 8;
 const ICON_GAP = 2;
 const KINDS = ["text", "iconText", "icon", "progress", "chart"];
 const MEDIUM_FONT = "matrix-chunky8x6";
-const SOURCES = ["state", "text", "time", "date", "weekday", "input", "history"];
+const SOURCES = ["state", "text", "time", "date", "weekday", "timer", "input", "history"];
 function oneOf(value, allowed, fallback) {
   return allowed.includes(value) ? value : fallback;
 }
@@ -70,6 +72,10 @@ function isClockKind(kind) {
   return !KINDS.includes(kind);
 }
 function ticks(content) {
+  var _a;
+  if (content.source === "timer") {
+    return content.kind === "progress" || content.kind !== "icon" && ((_a = content.timerText) != null ? _a : "left") === "left";
+  }
   if (content.source !== "time" || content.kind === "icon") {
     return false;
   }
@@ -98,6 +104,14 @@ function normalizeContent(raw) {
   };
   if (["small", "medium", "large"].includes(c.size)) {
     result.size = c.size;
+  }
+  if (source === "timer") {
+    if (result.kind === "chart") {
+      result.kind = "text";
+    }
+    if (c.timerText === "name" || c.timerText === "end") {
+      result.timerText = c.timerText;
+    }
   }
   const checked = (0, import_model.normalizeElement)({ ...c, id, type: "text", box: [0, 0, 1, 1] }, 1, 1);
   const range = (0, import_model.normalizeElement)({ ...c, id, type: "progress", box: [0, 0, 1, 1] }, 1, 1);
@@ -180,6 +194,9 @@ function visibleAreas(areas, size) {
 function usesClock(areas) {
   return areas.some((a) => a.contents.some((c) => isClockSource(c.source)));
 }
+function usesTimer(areas) {
+  return areas.some((a) => a.contents.some((c) => c.source === "timer"));
+}
 function contentElement(content, box = [0, 0, 1, 1]) {
   var _a;
   const base = { id: content.id, box, ...content.color ? { color: content.color } : {} };
@@ -197,7 +214,7 @@ function contentElement(content, box = [0, 0, 1, 1]) {
     return {
       ...base,
       type: "progress",
-      source: content.source === "input" ? "input" : "state",
+      source: content.source === "input" || content.source === "timer" ? "input" : "state",
       oid: content.oid,
       min: content.min,
       max: content.max,
@@ -218,7 +235,7 @@ function contentElement(content, box = [0, 0, 1, 1]) {
   return {
     ...base,
     type: "text",
-    source: content.source === "state" || content.source === "input" ? content.source : "static",
+    source: content.source === "state" ? "state" : ["input", "timer"].includes(content.source) ? "input" : "static",
     text: content.source === "state" && content.unit !== false ? "%s %u" : "%s",
     oids: content.source === "state" && content.oid ? [content.oid] : void 0,
     decimals: content.decimals,
@@ -242,6 +259,21 @@ function textParts(content, value, now, small) {
     ...content.source === "time" ? (0, import_clock.timeParts)(now, content, small && isSmall(content.secondsSize)) : [{ text: value }],
     extra("after")
   ].filter((part) => part.text);
+}
+function timerValue(content, ctx, clock) {
+  var _a, _b;
+  const { timer } = ctx;
+  if (!timer) {
+    return "";
+  }
+  switch (content.timerText) {
+    case "name":
+      return (_b = (_a = timer.label) != null ? _a : timer.deviceName) != null ? _b : "Timer";
+    case "end":
+      return (0, import_clock.clockText)("time", new Date(timer.end), clock.lang, {});
+    default:
+      return (0, import_timer.formatLeft)((0, import_timer.secondsLeft)(timer, clock.now.getTime()));
+  }
 }
 function isSmall(size) {
   return size === "bottom" || size === "top";
@@ -267,6 +299,12 @@ function fitSmallParts(content, value, now, width, height) {
 function resolveArea(area, content, size, ctx, clock) {
   var _a, _b, _c, _d, _e, _f, _g, _h, _i;
   const box = area.places[size].box;
+  const { timer } = ctx;
+  if (content.source === "timer" && timer) {
+    const left = (0, import_timer.secondsLeft)(timer, clock.now.getTime());
+    ctx = { ...ctx, input: () => left };
+    content = { ...content, min: 0, max: Math.max(timer.duration / 1e3, 1) };
+  }
   if (isClockKind(content.kind)) {
     const commands = (0, import_clock.clockCommands)(content.kind, box, area.align, clock, content);
     return commands ? { elements: [{ element: { id: content.id, type: "draw", box }, commands }], scrollMs: 0 } : { elements: [], scrollMs: 0, problem: "small" };
@@ -284,6 +322,8 @@ function resolveArea(area, content, size, ctx, clock) {
     value = (_b = content.text) != null ? _b : "";
   } else if (isEmptyInput(content, ctx)) {
     value = "";
+  } else if (content.source === "timer") {
+    value = timerValue(content, ctx, clock);
   } else if (isClockSource(content.source)) {
     value = (0, import_clock.clockText)(content.source, clock.now, clock.lang, content);
   }
@@ -371,6 +411,9 @@ function contentDuration(area, scrollMs) {
   return scrollMs > 0 ? Math.ceil(interval / scrollMs) * scrollMs : interval;
 }
 function isEmptyInput(content, ctx) {
+  if (content.source === "timer") {
+    return !ctx.timer;
+  }
   const value = content.source === "input" ? ctx.input(content.id) : 0;
   return value === void 0 || value === null || value === "";
 }
@@ -440,6 +483,11 @@ function resolvePage(areas, states, options) {
     const state = (_a = states.get(area.id)) != null ? _a : { index: 0, since: now };
     states.set(area.id, state);
     state.index %= contents.length;
+    if (!filled.length && contents[0].source === "timer") {
+      state.text = void 0;
+      state.changed = void 0;
+      continue;
+    }
     const [, , , height] = area.places[size].box;
     let resolved = resolveArea(area, contents[state.index], size, ctx, clock);
     if (contents.length > 1 && now >= state.since + contentDuration(area, resolved.scrollMs)) {
@@ -516,6 +564,7 @@ function resolvePage(areas, states, options) {
   resolvePage,
   ticks,
   usesClock,
+  usesTimer,
   visibleAreas
 });
 //# sourceMappingURL=areas.js.map

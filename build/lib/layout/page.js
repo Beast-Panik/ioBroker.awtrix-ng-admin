@@ -25,15 +25,19 @@ var import_areas = require("./areas");
 var import_bindings = require("./bindings");
 var import_model = require("./model");
 var import_render = require("./render");
+var import_timer = require("./timer");
 class AreaPage {
   device;
   areas;
   background;
   binding;
   states = /* @__PURE__ */ new Map();
-  constructor(device, areas, background) {
+  /** settings of the timer (undefined: the app has no timer) */
+  timer;
+  constructor(device, areas, background, timer) {
     this.device = device;
     this.areas = areas;
+    this.timer = (0, import_areas.usesTimer)(areas) ? (0, import_timer.normalizeTimerOptions)(timer) : void 0;
     this.background = background && /^#[0-9A-Fa-f]{6}$/.test(background) ? background : void 0;
     const elements = areas.flatMap((area) => {
       const widths = Object.values(area.places).map((place) => place.box[2]);
@@ -50,12 +54,23 @@ class AreaPage {
    * Payload with the current contents and values
    *
    * @param now - current time
+   * @param sample - show a sample timer if no timer is running (preview)
    */
-  async render(now = Date.now()) {
-    var _a;
+  async render(now = Date.now(), sample = false) {
+    var _a, _b;
     const display = this.device.getDisplayInfo();
     if (!display) {
       return { error: "size of the display is unknown", warnings: [], usesHistory: false };
+    }
+    let timers;
+    if (this.timer) {
+      timers = (0, import_timer.selectTimers)(this.device.adapter.alexaTimers.list(), this.timer, now);
+      if (!timers.length && sample) {
+        timers = [(0, import_timer.sampleTimer)(now)];
+      }
+      if (!timers.length && !this.timer.always) {
+        return { error: "no timer is running", idle: true, warnings: [], usesHistory: false, timers };
+      }
     }
     const layout = { version: import_model.LAYOUT_VERSION, variants: {} };
     for (const size of new Set(this.areas.flatMap((area) => Object.keys(area.places)))) {
@@ -76,16 +91,21 @@ class AreaPage {
     const page = (0, import_areas.resolvePage)(this.areas, this.states, {
       size: picked.key,
       regions: display.layouts,
-      ctx: this.binding.context(void 0, (value, decimals) => (0, import_bindings.formatNumber)(this.device, value, decimals)),
+      ctx: {
+        ...this.binding.context(void 0, (value, decimals) => (0, import_bindings.formatNumber)(this.device, value, decimals)),
+        timer: timers && this.timer && (0, import_timer.pickTimer)(timers, this.timer, now)
+      },
       now,
       lang: (_a = this.device.adapter.language) != null ? _a : "en"
     });
+    const nextChange = timers && this.timer && (0, import_timer.nextTimerChange)(timers, this.timer, now);
     const { payload, warnings } = (0, import_render.renderLayout)(picked, page.elements, display);
     return {
       payload: page.wait ? { ...payload, repeat: 1 } : payload,
       warnings: [...this.binding.errors(), ...page.warnings, ...warnings],
-      next: page.next,
-      usesHistory: charts.length > 0
+      next: nextChange === void 0 ? page.next : Math.min((_b = page.next) != null ? _b : nextChange, nextChange),
+      usesHistory: charts.length > 0,
+      timers
     };
   }
 }

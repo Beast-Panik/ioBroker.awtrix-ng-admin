@@ -40,6 +40,20 @@ function hasValues(expected, actual, ignore = []) {
     ([key, value]) => ignore.includes(key) || JSON.stringify(value) === JSON.stringify(actual == null ? void 0 : actual[key])
   );
 }
+const TIMER_SOUND = "timer:d=8,o=6,b=140:c,e,g,p,c,e,g,p,c,e,g";
+const TIMER_ENDED = {
+  en: "Timer finished",
+  de: "Timer abgelaufen",
+  ru: "\u0422\u0430\u0439\u043C\u0435\u0440 \u0438\u0441\u0442\u0451\u043A",
+  pt: "Temporizador terminado",
+  nl: "Timer afgelopen",
+  fr: "Minuteur termin\xE9",
+  it: "Timer scaduto",
+  es: "Temporizador terminado",
+  pl: "Minutnik zako\u0144czony",
+  uk: "\u0422\u0430\u0439\u043C\u0435\u0440 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u043E",
+  "zh-cn": "\u8BA1\u65F6\u7ED3\u675F"
+};
 const DEFAULT_CAPABILITIES = {
   loaded: false,
   effects: [
@@ -126,6 +140,10 @@ class AwtrixDevice extends import_node_events.EventEmitter {
   mp3;
   melody;
   capabilities;
+  /** the apps are being initialized: their order is transferred at the end */
+  initializingApps = false;
+  /** timers whose end has been shown */
+  endedTimers = /* @__PURE__ */ new Set();
   refreshStateTimeout;
   downloadScreenContentInterval;
   firmwareUpdateBusy;
@@ -620,6 +638,33 @@ class AwtrixDevice extends import_node_events.EventEmitter {
     }
     const { lifetimeMs, lifetimeExpiry, ...payload } = result.payload;
     return payload;
+  }
+  /**
+   * Notification at the end of a timer - once, even if several apps show the timer
+   *
+   * @param timer - timer that has ended
+   * @param sound - play a sound
+   */
+  async notifyTimerEnd(timer, sound) {
+    var _a;
+    const key = `${timer.id}@${timer.end}`;
+    if (!this.apiClient || !this.apiConnected || this.endedTimers.has(key)) {
+      return;
+    }
+    this.endedTimers.add(key);
+    const text = (_a = TIMER_ENDED[this.adapter.language]) != null ? _a : TIMER_ENDED.en;
+    try {
+      await this.apiClient.notifications.send({
+        text: timer.label ? `${timer.label}: ${text}` : text,
+        name: "timer",
+        durationMs: 1e4,
+        repeat: 1,
+        wakeup: true,
+        ...sound ? { sound: { rtttl: TIMER_SOUND } } : {}
+      });
+    } catch (error) {
+      this.log.warn(`Unable to show the end of a timer: ${this.errorToString(error)}`);
+    }
   }
   /**
    * App of the instance configuration by name
@@ -1139,6 +1184,7 @@ class AwtrixDevice extends import_node_events.EventEmitter {
         appsAll.push(id);
       }
     }
+    this.initializingApps = true;
     for (const name of allApps) {
       const isBuiltinApp = builtinApps.includes(name);
       const isScriptApp = scriptApps.includes(name);
@@ -1171,6 +1217,7 @@ class AwtrixDevice extends import_node_events.EventEmitter {
         }
       }
     }
+    this.initializingApps = false;
     for (const app of appsAll) {
       if (!appsKeep.includes(app)) {
         await this.delObjectAsync(app, { recursive: true });
@@ -1230,7 +1277,7 @@ class AwtrixDevice extends import_node_events.EventEmitter {
     await this.updateClockReserve();
   }
   async refreshAppOrder() {
-    if (this.apiClient && this.apiConnected) {
+    if (this.apiClient && this.apiConnected && !this.initializingApps) {
       try {
         await this.sendAppOrder();
       } catch (err) {

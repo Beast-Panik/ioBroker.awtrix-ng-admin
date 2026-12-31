@@ -30,6 +30,7 @@ const COMMANDS = [
   { command: "getBackgroundEffects", write: false },
   { command: "getIcons", write: false },
   { command: "getDisplays", write: false },
+  { command: "getTimers", write: false },
   { command: "getIconImage", write: false },
   { command: "getScreen", write: false },
   { command: "previewApp", write: true },
@@ -71,10 +72,12 @@ addressed.
 - getDisplays {}: used by the app editor - {displays: [{name, enabled, connected, model, width, height, layouts
   (true: region layouts, e.g. TC002), fonts, uppercase (global setting of the device)}], sizes: ["32x8", "52x16", ...]}
   (width / height / layouts / uppercase null until the device was reached).
+- getTimers {}: running timers of Alexa (states of the adapter alexa2) - {devices: [{id (object id of the Echo), name}],
+  timers: [{id, end (ms), duration (ms), label, device, deviceName}]}, the next one first.
 - getIconImage {icon, device}: used by the app editor - {data: data URL of the icon file} or {error}.
 - getScreen {device}: what the clock shows at the moment - {width, height, pixels (0xRRGGBB row by row), app (name)}
   or {error}.
-- previewApp {device, areas, name, background}: used by the app editor - shows the areas of an app (format of
+- previewApp {device, areas, name, background, timer}: used by the app editor - shows the areas of an app (format of
   native.apps[].areas; name: app whose script values are used) for 10 seconds as notification on the device and
   answers {width, height, pixels, warnings} or {error}.
 - discover {timeoutMs}: searches Awtrix NG devices in the local network (mDNS service _awtrixng._tcp and UDP

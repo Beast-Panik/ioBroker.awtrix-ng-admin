@@ -40,12 +40,17 @@ var import_discovery = require("./lib/discovery");
 var import_help = require("./lib/help");
 var import_model = require("./lib/layout/model");
 var import_preview = require("./lib/layout/preview");
+var import_alexa_timers = require("./lib/alexa-timers");
+var import_areas = require("./lib/layout/areas");
+var import_timer = require("./lib/layout/timer");
 const DISCOVERY_CACHE_MS = 60 * 1e3;
 const APP_NOTIFICATION_OPTIONS = ["name", "hold", "stack", "wakeup", "sound", "durationMs", "repeat"];
 class AwtrixNg extends utils.Adapter {
   /** Recommended firmware version - a warning is logged for devices with an older version */
   supportedVersion;
   devices;
+  /** running timers of Alexa (apps with a timer) */
+  alexaTimers;
   discoveryCache;
   configLock;
   /** images of icons for the app editor (name -> data URL) */
@@ -58,6 +63,7 @@ class AwtrixNg extends utils.Adapter {
     });
     this.supportedVersion = "1.3.0";
     this.devices = /* @__PURE__ */ new Map();
+    this.alexaTimers = new import_alexa_timers.AlexaTimers(this);
     this.discoveryCache = void 0;
     this.configLock = Promise.resolve();
     this.iconImages = /* @__PURE__ */ new Map();
@@ -68,7 +74,7 @@ class AwtrixNg extends utils.Adapter {
     this.on("unload", this.onUnload.bind(this));
   }
   async onReady() {
-    var _a;
+    var _a, _b;
     await this.setState("info.connection", { val: false, ack: true });
     const { devices, errors } = (0, import_device_config.validateDevices)(this.config.devices);
     for (const error of errors) {
@@ -85,6 +91,13 @@ class AwtrixNg extends utils.Adapter {
     }
     await this.createAllDeviceObjects();
     await this.subscribeStatesAsync("*");
+    if (((_b = this.config.apps) != null ? _b : []).some((app) => (app == null ? void 0 : app.enabled) !== false && (0, import_areas.usesTimer)((0, import_areas.normalizeAreas)(app == null ? void 0 : app.areas)))) {
+      try {
+        await this.alexaTimers.start();
+      } catch (error) {
+        this.log.warn(`Unable to read the timers of Alexa: ${this.errorToString(error)}`);
+      }
+    }
     for (const definition of devices) {
       const userPassword = definition.userPassword ? this.decrypt(definition.userPassword) : "";
       this.devices.set(definition.name, new import_device.AwtrixDevice(this, { ...definition, userPassword }));
@@ -124,6 +137,7 @@ class AwtrixNg extends utils.Adapter {
     if (!id) {
       return;
     }
+    await this.alexaTimers.stateChanged(id, state);
     for (const device of this.devices.values()) {
       try {
         await device.handleStateChange(id, state);
@@ -383,6 +397,8 @@ class AwtrixNg extends utils.Adapter {
         return this.sendNotificationToDevices(message);
       case "getDisplays":
         return this.getDisplays();
+      case "getTimers":
+        return this.getTimers();
       case "getIconImage":
         return this.getIconImage(options);
       case "getScreen":
@@ -518,6 +534,12 @@ class AwtrixNg extends utils.Adapter {
     }
     return { displays, sizes: [...sizes] };
   }
+  /** Message "getTimers" (app editor): Echos of the adapter alexa2 and their running timers */
+  async getTimers() {
+    const timers = new import_alexa_timers.AlexaTimers(this);
+    await timers.read();
+    return { devices: timers.devices(), timers: (0, import_timer.selectTimers)(timers.list(), {}, Date.now()) };
+  }
   /**
    * Message "getIconImage" (app editor): image of an icon stored on a device as data URL
    *
@@ -594,7 +616,8 @@ class AwtrixNg extends utils.Adapter {
       return await (0, import_preview.previewApp)(device, {
         name: typeof options.name === "string" ? options.name : void 0,
         areas: options.areas,
-        background: typeof options.background === "string" ? options.background : void 0
+        background: typeof options.background === "string" ? options.background : void 0,
+        timer: options.timer
       });
     } catch (error) {
       return { error: this.errorToString(error) };
