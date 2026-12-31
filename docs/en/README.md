@@ -327,7 +327,7 @@ The content "Timer" shows the time left, the name of the timer (else that of the
 | Stay on the display until the timer ends | The clock switches to the app when a timer starts and stays there. Else the app appears in turn with the others. |
 | Show several timers in turn | Changes every 5 seconds. Switched off, the app shows the next timer only. |
 | When a timer has ended | Message, message with sound or nothing. Cancelled timers do not cause a message. |
-| Echo devices | which Echos are considered |
+| Echo devices | which Echos are considered. Alexa apps and multiroom groups are not listed, but their timers count as long as all devices are selected. |
 
 The timers come from the servers of Amazon. For important things rely on the sound of the Echo, not on the clock alone.
 

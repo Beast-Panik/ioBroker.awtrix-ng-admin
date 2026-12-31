@@ -8,6 +8,9 @@ import { parseTimers } from './layout/timer';
 const PATTERN = 'alexa2.*.Echo-Devices.*.Timer.activeTimerList';
 const STATE_ID = /^(alexa2\.\d+\.Echo-Devices\.[^.]+)\.Timer\.activeTimerList$/;
 
+/** Device families of alexa2 which are no devices to choose: Alexa apps and multiroom groups */
+const HIDDEN_FAMILIES = ['VOX', 'WHA'];
+
 /** Echo with a list of timers */
 export interface TimerDevice {
     /** object id of the Echo */
@@ -19,6 +22,8 @@ export class AlexaTimers {
     private readonly adapter: ioBroker.Adapter;
     private readonly lists = new Map<string, TimerEntry[]>();
     private readonly names = new Map<string, string>();
+    /** apps, groups and leftovers without a device: their timers count, but they are not offered for selection */
+    private readonly hidden = new Set<string>();
 
     public constructor(adapter: ioBroker.Adapter) {
         this.adapter = adapter;
@@ -39,14 +44,23 @@ export class AlexaTimers {
         await Promise.all(
             ids.map(async id => {
                 const device = STATE_ID.exec(id)![1];
-                await this.readName(device);
+                await this.readDevice(device);
                 this.lists.set(device, parseTimers(states[id]?.val, device, this.names.get(device)));
             }),
         );
     }
 
-    private async readName(device: string): Promise<void> {
-        const name = (await this.adapter.getForeignObjectAsync(device))?.common?.name;
+    private async readDevice(device: string): Promise<void> {
+        const [obj, family] = await Promise.all([
+            this.adapter.getForeignObjectAsync(device),
+            this.adapter.getForeignStateAsync(`${device}.Info.deviceFamily`),
+        ]);
+        if (!obj || HIDDEN_FAMILIES.includes(String(family?.val))) {
+            this.hidden.add(device);
+        } else {
+            this.hidden.delete(device);
+        }
+        const name = obj?.common?.name;
         const text =
             name && typeof name === 'object'
                 ? (name[this.adapter.language as ioBroker.Languages] ?? name.en ?? Object.values(name)[0])
@@ -72,7 +86,7 @@ export class AlexaTimers {
         }
         this.lists.set(device, parseTimers(state?.val, device, this.names.get(device)));
         if (!this.names.has(device)) {
-            await this.readName(device);
+            await this.readDevice(device);
             this.lists.get(device)?.forEach(timer => (timer.deviceName = this.names.get(device)));
         }
     }
@@ -82,9 +96,10 @@ export class AlexaTimers {
         return [...this.lists.values()].flat();
     }
 
-    /** All Echos, sorted by name */
+    /** Echos to choose from, sorted by name */
     public devices(): TimerDevice[] {
         return [...this.lists.keys()]
+            .filter(id => !this.hidden.has(id))
             .map(id => ({ id, name: this.names.get(id) ?? id }))
             .sort((a, b) => a.name.localeCompare(b.name));
     }

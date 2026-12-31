@@ -327,7 +327,7 @@ Der Inhalt „Timer“ zeigt die Restzeit, den Namen des Timers (sonst den des E
 | Dauerhaft anzeigen, bis der Timer endet | Die Uhr wechselt beim Start eines Timers zur App und bleibt dort. Sonst erscheint sie im Wechsel mit den anderen Apps. |
 | Mehrere Timer abwechselnd zeigen | Wechsel alle 5 Sekunden. Ausgeschaltet zeigt die App nur den nächsten Timer. |
 | Wenn ein Timer abgelaufen ist | Meldung, Meldung mit Ton oder nichts. Abgebrochene Timer lösen keine Meldung aus. |
-| Echo-Geräte | welche Echos berücksichtigt werden |
+| Echo-Geräte | welche Echos berücksichtigt werden. Alexa-Apps und Multiroom-Gruppen stehen nicht zur Auswahl, ihre Timer zählen aber mit, solange alle Geräte gewählt sind. |
 
 Die Timer kommen über die Amazon-Server. Verlass dich bei Wichtigem auf den Ton des Echos, nicht allein auf die Uhr.
 
