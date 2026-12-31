@@ -91,10 +91,7 @@ function secondsLeft(timer, now) {
   return Math.max(Math.round((timer.end - Math.floor(now / 1e3) * 1e3) / 1e3), 0);
 }
 function formatLeft(seconds) {
-  const two = (n) => String(n).padStart(2, "0");
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor(seconds / 60) % 60;
-  return `${hours ? `${hours}:${two(minutes)}` : minutes}:${two(seconds % 60)}`;
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map((n) => String(n).padStart(2, "0")).join(":");
 }
 function sampleTimer(now) {
   const duration = 15 * 6e4;

@@ -275,6 +275,10 @@ function timerValue(content, ctx, clock) {
       return (0, import_timer.formatLeft)((0, import_timer.secondsLeft)(timer, clock.now.getTime()));
   }
 }
+function isDigits(content) {
+  var _a;
+  return content.source === "time" || content.source === "timer" && ((_a = content.timerText) != null ? _a : "left") !== "name";
+}
 function isSmall(size) {
   return size === "bottom" || size === "top";
 }
@@ -288,7 +292,7 @@ function fitSmallParts(content, value, now, width, height) {
   const styles = [
     ...size !== "medium" ? [
       { font: "small", scale: 2, tight: false },
-      ...content.source === "time" ? [{ font: "small", scale: 2, tight: true }] : []
+      ...isDigits(content) ? [{ font: "small", scale: 2, tight: true }] : []
     ] : [],
     { font: MEDIUM_FONT, scale: 1, tight: false }
   ];
@@ -335,7 +339,7 @@ function resolveArea(area, content, size, ctx, clock) {
   const wanted = (_f = content.size) != null ? _f : "auto";
   const wantsDouble = moving !== "always" && (wanted === "auto" || wanted === "large");
   const mini = moving === "always" ? void 0 : fitSmallParts(content, value, clock.now, room, h);
-  const tight = mini ? mini.tight : wantsDouble && content.source === "time" && h >= 10 && !(0, import_render.fitsDoubled)(shown, room, h) && (0, import_clock.drawnWidth)(shown, "small", 2, true) <= room;
+  const tight = mini ? mini.tight : wantsDouble && isDigits(content) && h >= 10 && !(0, import_render.fitsDoubled)(shown, room, h) && (0, import_clock.drawnWidth)(shown, "small", 2, true) <= room;
   const doubled = mini ? mini.scale === 2 : tight || wantsDouble && (0, import_render.fitsDoubled)(shown, room, h);
   const fitsMedium = h >= 8 && (moving !== "never" || (0, import_fonts.textWidth)(shown, MEDIUM_FONT) <= room);
   const medium = !doubled && (!!mini || fitsMedium) && (!!mini || wanted === "medium" || wanted === "large" || wanted === "auto" && moving === "always" && h >= 10);
