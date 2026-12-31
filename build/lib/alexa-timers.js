@@ -24,10 +24,13 @@ module.exports = __toCommonJS(alexa_timers_exports);
 var import_timer = require("./layout/timer");
 const PATTERN = "alexa2.*.Echo-Devices.*.Timer.activeTimerList";
 const STATE_ID = /^(alexa2\.\d+\.Echo-Devices\.[^.]+)\.Timer\.activeTimerList$/;
+const HIDDEN_FAMILIES = ["VOX", "WHA"];
 class AlexaTimers {
   adapter;
   lists = /* @__PURE__ */ new Map();
   names = /* @__PURE__ */ new Map();
+  /** apps, groups and leftovers without a device: their timers count, but they are not offered for selection */
+  hidden = /* @__PURE__ */ new Set();
   constructor(adapter) {
     this.adapter = adapter;
   }
@@ -45,15 +48,24 @@ class AlexaTimers {
       ids.map(async (id) => {
         var _a;
         const device = STATE_ID.exec(id)[1];
-        await this.readName(device);
+        await this.readDevice(device);
         this.lists.set(device, (0, import_timer.parseTimers)((_a = states[id]) == null ? void 0 : _a.val, device, this.names.get(device)));
       })
     );
   }
-  async readName(device) {
-    var _a, _b, _c, _d;
-    const name = (_b = (_a = await this.adapter.getForeignObjectAsync(device)) == null ? void 0 : _a.common) == null ? void 0 : _b.name;
-    const text = name && typeof name === "object" ? (_d = (_c = name[this.adapter.language]) != null ? _c : name.en) != null ? _d : Object.values(name)[0] : name;
+  async readDevice(device) {
+    var _a, _b, _c;
+    const [obj, family] = await Promise.all([
+      this.adapter.getForeignObjectAsync(device),
+      this.adapter.getForeignStateAsync(`${device}.Info.deviceFamily`)
+    ]);
+    if (!obj || HIDDEN_FAMILIES.includes(String(family == null ? void 0 : family.val))) {
+      this.hidden.add(device);
+    } else {
+      this.hidden.delete(device);
+    }
+    const name = (_a = obj == null ? void 0 : obj.common) == null ? void 0 : _a.name;
+    const text = name && typeof name === "object" ? (_c = (_b = name[this.adapter.language]) != null ? _b : name.en) != null ? _c : Object.values(name)[0] : name;
     this.names.set(device, text || device.split(".").pop());
   }
   /** The state is a list of timers */
@@ -74,7 +86,7 @@ class AlexaTimers {
     }
     this.lists.set(device, (0, import_timer.parseTimers)(state == null ? void 0 : state.val, device, this.names.get(device)));
     if (!this.names.has(device)) {
-      await this.readName(device);
+      await this.readDevice(device);
       (_b = this.lists.get(device)) == null ? void 0 : _b.forEach((timer) => timer.deviceName = this.names.get(device));
     }
   }
@@ -82,9 +94,9 @@ class AlexaTimers {
   list() {
     return [...this.lists.values()].flat();
   }
-  /** All Echos, sorted by name */
+  /** Echos to choose from, sorted by name */
   devices() {
-    return [...this.lists.keys()].map((id) => {
+    return [...this.lists.keys()].filter((id) => !this.hidden.has(id)).map((id) => {
       var _a;
       return { id, name: (_a = this.names.get(id)) != null ? _a : id };
     }).sort((a, b) => a.name.localeCompare(b.name));
