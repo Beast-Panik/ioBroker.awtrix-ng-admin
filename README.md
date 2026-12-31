@@ -26,6 +26,10 @@ The adapter is under development (0.x): the middle number rises with new functio
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### 0.3.2 (2026-12-31)
+
+* (@Beast-Panik) App editor: the time left of a timer always has two digits for hours, minutes and seconds (00:12:34)
+
 ### 0.3.1 (2026-12-31)
 
 * (@Beast-Panik) App editor: the list of Echo devices of a timer contains no Alexa apps, multiroom groups and removed devices anymore

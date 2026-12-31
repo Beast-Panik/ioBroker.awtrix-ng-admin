@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "awtrix-ng-admin",
-    "version": "0.3.1",
+    "version": "0.3.2",
     "news": {
+      "0.3.2": {
+        "en": "Alexa timer: time left always as hours, minutes and seconds with two digits",
+        "de": "Alexa-Timer: Restzeit immer zweistellig mit Stunden, Minuten und Sekunden",
+        "ru": "Таймер Alexa: оставшееся время всегда в виде двузначных часов, минут и секунд",
+        "pt": "Temporizador Alexa: tempo restante sempre com dois dígitos para horas, minutos e segundos",
+        "nl": "Alexa-timer: resterende tijd altijd met twee cijfers voor uren, minuten en seconden",
+        "fr": "Minuteur Alexa : temps restant toujours à deux chiffres pour heures, minutes et secondes",
+        "it": "Timer Alexa: tempo rimanente sempre a due cifre per ore, minuti e secondi",
+        "es": "Temporizador de Alexa: tiempo restante siempre con dos dígitos para horas, minutos y segundos",
+        "pl": "Minutnik Alexa: pozostały czas zawsze dwucyfrowo w godzinach, minutach i sekundach",
+        "uk": "Таймер Alexa: час, що лишився, завжди двозначний у годинах, хвилинах і секундах",
+        "zh-cn": "Alexa 计时器：剩余时间始终以两位数的时、分、秒显示"
+      },
       "0.3.1": {
         "en": "App editor: the Echo list of a timer shows real devices only",
         "de": "App-Editor: Die Echo-Auswahl eines Timers zeigt nur noch echte Geräte",
