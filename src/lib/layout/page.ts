@@ -77,8 +77,9 @@ export class AreaPage {
      *
      * @param now - current time
      * @param sample - show a sample timer if no timer is running (preview)
+     * @param once - the page is not transferred again (preview, notification)
      */
-    public async render(now = Date.now(), sample = false): Promise<PageRender> {
+    public async render(now = Date.now(), sample = false, once = sample): Promise<PageRender> {
         const display = this.device.getDisplayInfo();
         if (!display) {
             return { error: 'size of the display is unknown', warnings: [], usesHistory: false };
@@ -124,6 +125,7 @@ export class AreaPage {
             },
             now,
             lang: this.device.adapter.language ?? 'en',
+            once,
         });
         let nextChange = timers && this.timer && nextTimerChange(timers, this.timer, now);
         if (timer && this.timer) {

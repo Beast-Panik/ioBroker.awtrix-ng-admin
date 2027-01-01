@@ -232,7 +232,12 @@ const TEXTS: Record<string, string> = {
     ss_bottom:
         'Small, at the bottom|Klein, unten|Маленькие, внизу|Pequenos, em baixo|Klein, onderaan|Petites, en bas|Piccoli, in basso|Pequeños, abajo|Małe, na dole|Малі, внизу|小，靠下',
     ss_top: 'Small, at the top|Klein, oben|Маленькие, вверху|Pequenos, em cima|Klein, bovenaan|Petites, en haut|Piccoli, in alto|Pequeños, arriba|Małe, u góry|Малі, вгорі|小，靠上',
-    blink: 'Colon blinks|Doppelpunkt blinkt|Двоеточие мигает|Dois pontos a piscar|Dubbele punt knippert|Deux-points clignotant|Due punti lampeggianti|Dos puntos parpadean|Dwukropek miga|Двокрапка блимає|冒号闪烁',
+    colonMode:
+        'Colon|Doppelpunkt|Двоеточие|Dois pontos|Dubbele punt|Deux-points|Due punti|Dos puntos|Dwukropek|Двокрапка|冒号',
+    cm_steady: 'does not blink|steht still|не мигает|fixos|knippert niet|fixe|fissi|fijos|nie miga|не блимає|不闪烁',
+    cm_fade:
+        'fades softly (TC002)|blendet weich (TC002)|плавно гаснет (TC002)|esbatem-se suavemente (TC002)|vervaagt zacht (TC002)|s’estompe en douceur (TC002)|sfumano dolcemente (TC002)|se atenúan suavemente (TC002)|łagodnie gaśnie (TC002)|плавно згасає (TC002)|柔和淡入淡出 (TC002)',
+    cm_blink: 'blinks|blinkt|мигает|a piscar|knippert|clignote|lampeggiano|parpadean|miga|блимає|闪烁',
     leadingZero:
         'Hour with two digits|Stunde zweistellig|Час двумя цифрами|Hora com dois dígitos|Uur met twee cijfers|Heure à deux chiffres|Ora a due cifre|Hora con dos cifras|Godzina dwucyfrowa|Година двома цифрами|小时显示两位数',
     hour12: '12-hour clock|12-Stunden-Uhr|12-часовой формат|Relógio de 12 horas|12-uursklok|Format 12 heures|Formato 12 ore|Formato de 12 horas|Zegar 12-godzinny|12-годинний формат|12 小时制',

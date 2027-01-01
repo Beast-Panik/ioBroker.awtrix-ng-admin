@@ -103,7 +103,7 @@ export namespace AppType {
             const page = new AreaPage(this.device, this.page.areas, this.definition.background, this.definition.timer);
             await page.binding.init(false);
             this.page.binding.inputs.forEach((value, id) => page.binding.inputs.set(id, value));
-            const result = await page.render();
+            const result = await page.render(Date.now(), false, true);
             if (result.payload && this.definition.duration > 0) {
                 result.payload = { ...result.payload, durationMs: this.definition.duration * 1000 };
             }

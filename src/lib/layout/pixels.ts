@@ -5,6 +5,7 @@ import { SCROLL_GAP, SCROLL_HOLD_MS, pixelsPerSecond } from './areas';
 import { fontMetrics, textWidth } from './fonts';
 import { glyphRows } from './glyphs';
 import type { Align, Box } from './model';
+import { pulseColor, pulseDots, pulseLevel } from './pulse';
 import { chartCommands, doubledTextCommands, progressCommands, textCommands } from './render';
 import type { ResolvedElement } from './resolve';
 
@@ -23,6 +24,8 @@ export interface PixelOptions {
     /** time an element has been shown for in ms (position of scrolling texts) */
     elapsed(elementId: string): number;
     background?: string;
+    /** time in ms: dots fade (undefined: they blink like on devices without region layouts) */
+    now?: number;
 }
 
 /**
@@ -104,7 +107,15 @@ export function pagePixels(
                 }
             }
         } else if (e.type === 'draw') {
-            run(r.commands ?? [], x, y);
+            if (!r.pulse || (options.now === undefined && r.pulse !== 'down')) {
+                run(r.commands ?? [], x, y);
+            } else if (options.now !== undefined) {
+                const level = pulseLevel(options.now);
+                const background = options.background ?? '#000000';
+                for (const { box, color: dot } of pulseDots(r.commands ?? [])) {
+                    run([['rectFill', ...box, pulseColor(dot, background, level)]], x, y);
+                }
+            }
         } else if (e.type === 'progress') {
             run(progressCommands(e.box, r.percent ?? 0, color, e.trackColor ?? '#333333'));
         } else if (e.type === 'chart') {

@@ -2,6 +2,7 @@
  * How the time left of a timer is drawn behind the areas of an app: a bar across the whole display or a frame around it
  * which gets shorter. Shared by the adapter and the editor (no imports of Node APIs).
  */
+import { encodeGif } from './gif';
 import type { DrawCommand } from 'awtrix-ng-api';
 import type { Box } from './model';
 import type { ResolvedElement } from './resolve';
@@ -206,62 +207,6 @@ export function timerElements(
     ];
 }
 
-/** LZW as used by GIF, in sub-blocks */
-function compress(indexes: readonly number[], codeSize: number): number[] {
-    const clear = 1 << codeSize;
-    const bytes: number[] = [];
-    let buffer = 0;
-    let bits = 0;
-    let size = codeSize + 1;
-    let next = clear + 2;
-    let table = new Map<number, number>();
-    const write = (code: number): void => {
-        buffer |= code << bits;
-        bits += size;
-        while (bits >= 8) {
-            bytes.push(buffer & 255);
-            buffer >>= 8;
-            bits -= 8;
-        }
-    };
-
-    write(clear);
-    let prefix = indexes[0];
-    for (const index of indexes.slice(1)) {
-        const key = (prefix << 8) | index;
-        const known = table.get(key);
-        if (known !== undefined) {
-            prefix = known;
-            continue;
-        }
-        write(prefix);
-        if (next === 4096) {
-            write(clear);
-            table = new Map();
-            size = codeSize + 1;
-            next = clear + 2;
-        } else {
-            if (next === 1 << size) {
-                size++;
-            }
-            table.set(key, next++);
-        }
-        prefix = index;
-    }
-    write(prefix);
-    write(clear + 1);
-    if (bits) {
-        bytes.push(buffer & 255);
-    }
-
-    const blocks: number[] = [];
-    for (let i = 0; i < bytes.length; i += 255) {
-        const block = bytes.slice(i, i + 255);
-        blocks.push(block.length, ...block);
-    }
-    return [codeSize, ...blocks, 0];
-}
-
 /**
  * Animated GIF of the rainbow which runs around the frame
  *
@@ -270,36 +215,17 @@ function compress(indexes: readonly number[], codeSize: number): number[] {
  */
 export function rainbowGif(width: number, height: number): Uint8Array {
     const path = framePath(width, height);
-    const word = (n: number): number[] => [n & 255, n >> 8];
     // color 0 is the inner part
     const colors = [[0, 0, 0], ...path.map((_, i) => rainbowColor(i / path.length))];
-    const depth = Math.max(Math.ceil(Math.log2(colors.length)), 2);
-    while (colors.length < 1 << depth) {
-        colors.push([0, 0, 0]);
-    }
-
     const step = 2;
-    const frames = path.length / step;
-    const delay = Math.max(Math.round(RAINBOW_ROUND_MS / frames / 10), 2);
-    const bytes = [
-        ...[...'GIF89a'].map(c => c.charCodeAt(0)),
-        ...word(width),
-        ...word(height),
-        0xf0 | (depth - 1),
-        0,
-        0,
-        ...colors.flat(),
-        // endless
-        ...[0x21, 0xff, 11, ...[...'NETSCAPE2.0'].map(c => c.charCodeAt(0)), 3, 1, 0, 0, 0],
-    ];
-    for (let frame = 0; frame < frames; frame++) {
+    const count = path.length / step;
+    const delay = Math.max(Math.round(RAINBOW_ROUND_MS / count / 10), 2);
+    const frames = Array.from({ length: count }, (_, frame) => {
         const indexes = new Array<number>(width * height).fill(0);
         path.forEach(([x, y], i) => {
             indexes[y * width + x] = 1 + ((i + path.length - frame * step) % path.length);
         });
-        bytes.push(0x21, 0xf9, 4, 4, ...word(delay), 0, 0);
-        bytes.push(0x2c, 0, 0, 0, 0, ...word(width), ...word(height), 0, ...compress(indexes, depth));
-    }
-    bytes.push(0x3b);
-    return Uint8Array.from(bytes);
+        return { indexes, delay };
+    });
+    return encodeGif(width, height, colors, frames, true);
 }

@@ -31,6 +31,8 @@ export interface ClockOptions {
     leadingZero?: boolean;
     /** time: the colons blink every second */
     blink?: boolean;
+    /** time: blinking colons fade in and out (devices without region layouts: they blink) */
+    fade?: boolean;
     dateOrder?: 'dmy' | 'mdy' | 'ymd';
     dateSeparator?: 'dot' | 'slash' | 'dash';
     dateYear?: 'none' | 'two' | 'four';
@@ -74,10 +76,13 @@ const two = (n: number): string => String(n).padStart(2, '0');
  */
 export function normalizeClockOptions(raw: Record<string, unknown>): ClockOptions {
     const result: Record<string, unknown> = {};
-    for (const key of ['seconds', 'hour12', 'ampm', 'blink', 'monthNames', 'withWeekday', 'shortName']) {
+    for (const key of ['seconds', 'hour12', 'ampm', 'blink', 'fade', 'monthNames', 'withWeekday', 'shortName']) {
         if (raw[key] === true) {
             result[key] = true;
         }
+    }
+    if (!result.blink) {
+        delete result.fade;
     }
     if (raw.leadingZero === false) {
         result.leadingZero = false;
@@ -113,6 +118,8 @@ export interface TextPart {
     color?: string | null;
     /** in the font "small", at the bottom or top of the other parts */
     small?: 'bottom' | 'top';
+    /** fades in and out, drawn on its own */
+    pulse?: boolean;
 }
 
 /**
@@ -125,7 +132,10 @@ export interface TextPart {
  */
 export function timeParts(now: Date, options: ClockOptions = {}, smallSeconds = false): TextPart[] {
     const hour = options.hour12 ? now.getHours() % 12 || 12 : now.getHours();
-    const colon: TextPart = { text: ':', color: options.blink && now.getSeconds() % 2 ? null : options.color2 };
+    const colon: TextPart =
+        options.blink && options.fade
+            ? { text: ':', color: options.color2, pulse: true }
+            : { text: ':', color: options.blink && now.getSeconds() % 2 ? null : options.color2 };
     const parts: TextPart[] = [
         { text: options.leadingZero === false ? String(hour) : two(hour) },
         colon,

@@ -5,6 +5,7 @@ import type { ClockKind, ClockOptions } from './clock';
 import { clockCommands, clockText, normalizeClockOptions } from './clock';
 import type { Box } from './model';
 import { pagePixels } from './pixels';
+import { renderRegions } from './render';
 import type { ValueContext } from './resolve';
 
 // Friday, 25.12.2026
@@ -102,6 +103,55 @@ describe('layout/clock', () => {
         const count = (lines: string[]): number => lines.join('').split('#').length - 1;
         assert.equal(count(even) - count(odd), 2);
         odd.forEach((line, y) => [...line].forEach((c, x) => assert.ok(c === '.' || even[y][x] === '#')));
+    });
+
+    it('fades the colons with a picture for each dot', () => {
+        const at = (second: number, more: Partial<AreaContent> = {}, once = false): Page => {
+            const areas = areaWith({ source: 'time', seconds: true, blink: true, fade: true, ...more }, [0, 0, 52, 10]);
+            return resolvePage(areas, new Map(), {
+                size: '52x16',
+                regions: true,
+                ctx,
+                now: new Date(2026, 11, 25, 15, 7, second).getTime(),
+                lang: 'de',
+                once,
+            });
+        };
+        const display = { width: 52, height: 16, layouts: true, fonts: [], uppercase: true };
+        const regions = (page: Page, background?: string): Array<{ box: number[]; icon?: string }> => {
+            const picked = { key: '52x16', variant: { elements: [], background }, dx: 0, dy: 0 };
+            const { payload } = renderRegions(picked, page.elements, display);
+            return (payload as unknown as { layout: { regions: Array<{ box: number[]; icon?: string }> } }).layout
+                .regions;
+        };
+        const [digits, ...dots] = regions(at(8));
+        assert.equal(digits.icon, undefined);
+        assert.equal(dots.length, 4);
+        assert.deepEqual(
+            dots.map(d => d.box.slice(1)),
+            [2, 6, 2, 6].map(y => [y, 2, 2]),
+        );
+        assert.ok(dots.every(d => d.icon!.startsWith('data:image/gif;base64,') && d.icon!.length < 2000));
+        // brighter and darker in turn, sent once: a whole round
+        const icons = [regions(at(8)), regions(at(9)), regions(at(8, {}, true))].map(r => r[1].icon);
+        assert.equal(new Set(icons).size, 3);
+        assert.equal(regions(at(10))[1].icon, icons[0]);
+        assert.notEqual(regions(at(8), '#000040')[1].icon, icons[0]);
+        assert.notEqual(regions(at(8, { color2: '#FF0000' }))[1].icon, icons[0]);
+
+        // preview: dark at the start of even seconds, bright one second later; without regions: on and off
+        const column = dots[0].box[0];
+        const pixel = (page: Page, ms?: number): string | null =>
+            pagePixels(page.elements, 52, 16, { icon: () => undefined, elapsed: () => 0, now: ms })[2 * 52 + column];
+        assert.equal(pixel(at(8), 8000), '#000000');
+        assert.equal(pixel(at(9), 9000), '#FFFFFF');
+        assert.equal(pixel(at(8)), '#FFFFFF');
+        assert.equal(pixel(at(9)), null);
+
+        // the digits do not move, and fading needs blinking
+        const still = at(8, { fade: undefined });
+        assert.deepEqual(draw(still, 52, 16), draw(at(8), 52, 16));
+        assert.equal(areaWith({ source: 'time', fade: true }, [0, 0, 52, 10])[0].contents[0].fade, undefined);
     });
 
     it('never scrolls a time with seconds, but cuts it off', () => {

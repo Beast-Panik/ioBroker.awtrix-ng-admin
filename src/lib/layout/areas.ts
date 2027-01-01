@@ -5,6 +5,7 @@
  * An area is turned into the elements of a layout for the content it shows at the moment, so both renderers
  * (region layout and classic app) and the data sources are used unchanged.
  */
+import type { DrawCommand } from 'awtrix-ng-api';
 import type { Align, Box, LayoutElement, TextElement, Thresholds } from './model';
 import { ELEMENT_ID_PATTERN, MAX_ELEMENTS, clampBox, normalizeElement, parseSizeKey } from './model';
 import type { ResolvedElement, StateInfo, ValueContext } from './resolve';
@@ -467,14 +468,19 @@ function fitSmallParts(
  * @param clock - current time and language
  * @param clock.now - current time
  * @param clock.lang - language of the system
+ * @param clock.once - the page is sent once and not every second
  */
 export function resolveArea(
     area: Area,
     content: AreaContent,
     size: string,
     ctx: ValueContext,
-    clock: { now: Date; lang: string },
+    clock: { now: Date; lang: string; once?: boolean },
 ): ResolvedArea {
+    if (clock.once && content.blink && !content.fade) {
+        // the colon could be missing all the time
+        content = { ...content, blink: undefined };
+    }
     const box = area.places[size].box;
     const { timer } = ctx;
     if (content.source === 'timer' && timer) {
@@ -589,17 +595,26 @@ export function resolveArea(
     if (drawn) {
         const scale = doubled ? 2 : 1;
         const free = w - drawnParts;
-        elements.push({
-            element: { id: content.id, type: 'draw', box: [x, y, w, h] },
-            commands: partCommands([x, y, w, h], parts, {
+        const draw = (shownParts: TextPart[]): DrawCommand[] =>
+            partCommands([x, y, w, h], shownParts, {
                 x: free <= 0 || align === 'start' ? 0 : align === 'end' ? free : Math.floor(free / 2),
                 top: Math.floor((h - fontMetrics(font).capHeight * scale) / 2),
                 color: resolved.color ?? '#FFFFFF',
                 font,
                 scale,
                 tight,
-            }),
+            });
+        elements.push({
+            element: { id: content.id, type: 'draw', box: [x, y, w, h] },
+            commands: draw(parts.map(part => (part.pulse ? { ...part, color: null } : part))),
         });
+        if (parts.some(part => part.pulse)) {
+            elements.push({
+                element: { id: `${content.id}-p`, type: 'draw', box: [x, y, w, h] },
+                commands: draw(parts.map(part => (part.pulse ? part : { ...part, color: null }))),
+                pulse: clock.once ? 'loop' : clock.now.getSeconds() % 2 ? 'down' : 'up',
+            });
+        }
     } else if (shown.trim()) {
         elements.push({
             ...resolved,
@@ -741,14 +756,15 @@ function classicTexts(elements: ResolvedElement[], width: number): { elements: R
  * @param options.ctx - values of the states
  * @param options.now - current time
  * @param options.lang - language of the system
+ * @param options.once - the page is sent once (preview, notification)
  */
 export function resolvePage(
     areas: readonly Area[],
     states: Map<string, AreaState>,
-    options: { size: string; regions: boolean; ctx: ValueContext; now: number; lang: string },
+    options: { size: string; regions: boolean; ctx: ValueContext; now: number; lang: string; once?: boolean },
 ): Page {
     const { size, regions, ctx, now, lang } = options;
-    const clock = { now: new Date(now), lang };
+    const clock = { now: new Date(now), lang, once: options.once };
     const page: Page = { elements: [], wait: false, warnings: [] };
     const later = (time: number): void => {
         page.next = page.next === undefined ? time : Math.min(page.next, time);

@@ -1168,6 +1168,7 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
                     : this.#icon(name),
             elapsed: id => now - (states.get(owner.get(id) ?? '')?.since ?? now),
             background: app.background,
+            now: this.#regions(size) ? now : undefined,
         });
         this.#paintPixels(canvas, pixels, width, height, scale);
     }
@@ -1980,7 +1981,18 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
                           ]),
                       ]
                     : []),
-                check('blink', 'blink'),
+                html`<label
+                    ><span class="label">${this.#t('colonMode')}</span>${this.#select(
+                        this.#t('colonMode'),
+                        c.blink ? (c.fade ? 'fade' : 'blink') : 'steady',
+                        ['steady', 'blink', 'fade'].map(mode => [mode, this.#t(`cm_${mode}`)]),
+                        mode =>
+                            patch({
+                                blink: mode === 'steady' ? undefined : true,
+                                fade: mode === 'fade' ? true : undefined,
+                            }),
+                    )}</label
+                >`,
                 check('leadingZero', 'leadingZero', true),
                 check('hour12', 'hour12'),
                 ...(c.hour12 ? [check('ampm', 'ampm')] : []),

@@ -6,7 +6,8 @@
  */
 import type { AppPayload, ClassicAppPayload, DrawCommand, NativeLayout, NativeRegion } from 'awtrix-ng-api';
 import type { Align, AppLayout, Box, LayoutVariant, TextCase } from './model';
-import { parseSizeKey, sizeKey } from './model';
+import { MAX_ELEMENTS, parseSizeKey, sizeKey } from './model';
+import { pulseDots, pulseIcon } from './pulse';
 import type { ResolvedElement, TextPiece } from './resolve';
 import { textWidth, fontMetrics } from './fonts';
 import { glyphRows } from './glyphs';
@@ -200,6 +201,7 @@ function chartValues(values: number[], width: number, type: 'line' | 'bar', coun
 export function renderRegions(picked: PickedVariant, resolved: ResolvedElement[], display: DisplayInfo): RenderResult {
     const warnings: string[] = [];
     const regions: NativeRegion[] = [];
+    const pulses: ResolvedElement[] = [];
 
     for (const r of resolved) {
         const e = r.element;
@@ -279,7 +281,9 @@ export function renderRegions(picked: PickedVariant, resolved: ResolvedElement[]
                 break;
             }
             case 'draw':
-                if (r.commands?.length) {
+                if (r.commands?.length && r.pulse) {
+                    pulses.push({ ...r, element: { ...e, box } });
+                } else if (r.commands?.length) {
                     regions.push({ id: e.id, box, draw: r.commands });
                 }
                 break;
@@ -293,6 +297,23 @@ export function renderRegions(picked: PickedVariant, resolved: ResolvedElement[]
                 regions.push({ id: e.id, box, draw });
                 break;
             }
+        }
+    }
+
+    for (const { element, commands, pulse } of pulses) {
+        const [x, y] = element.box;
+        const dots = pulseDots(commands!);
+        if (regions.length + dots.length <= MAX_ELEMENTS) {
+            // one picture for each dot: pictures have no transparent pixels
+            dots.forEach(({ box: [dx, dy, w, h], color }, i) =>
+                regions.push({
+                    id: `${element.id}${i}`,
+                    box: [x + dx, y + dy, w, h],
+                    icon: pulseIcon(w, h, color, picked.variant.background ?? '#000000', pulse!),
+                }),
+            );
+        } else if (pulse !== 'down' && regions.length < MAX_ELEMENTS) {
+            regions.push({ id: element.id, box: element.box, draw: commands! });
         }
     }
 
@@ -518,7 +539,8 @@ export function renderClassic(picked: PickedVariant, resolved: ResolvedElement[]
                 }
                 break;
             case 'draw':
-                for (const command of r.commands ?? []) {
+                // no fading without regions: visible every other second
+                for (const command of r.pulse === 'down' ? [] : (r.commands ?? [])) {
                     const [op, x, y, ...rest] = command as [string, number, number, ...unknown[]];
                     draw.push([op, x + box[0], y + box[1], ...rest] as unknown as DrawCommand);
                 }

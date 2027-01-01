@@ -4,6 +4,7 @@
  */
 import type { DrawCommand } from 'awtrix-ng-api';
 import type { LayoutElement, TextElement, Thresholds } from './model';
+import type { Pulse } from './pulse';
 import type { TimerEntry } from './timer';
 
 /** Value and unit of a state */
@@ -68,6 +69,8 @@ export interface ResolvedElement {
     pieces?: TextPiece[];
     /** draw elements: commands relative to the box */
     commands?: DrawCommand[];
+    /** draw elements: dots that fade in or out */
+    pulse?: Pulse;
 }
 
 /** Shown instead of a value which is not known (yet) */
