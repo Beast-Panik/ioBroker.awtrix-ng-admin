@@ -26,6 +26,11 @@ The adapter is under development (0.x): the middle number rises with new functio
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### 0.4.0 (2027-01-01)
+
+* (@Beast-Panik) App editor: the time left of a timer is shown as large bar in the background (new default), as frame in one color, as frame with a running rainbow or as numbers only; colors and the last seconds can be set
+* (@Beast-Panik) Existing apps with a timer get the large bar, too - choose "Numbers only" to keep the previous look
+
 ### 0.3.2 (2026-12-31)
 
 * (@Beast-Panik) App editor: the time left of a timer always has two digits for hours, minutes and seconds (00:12:34)

@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "awtrix-ng-admin",
-    "version": "0.3.2",
+    "version": "0.4.0",
     "news": {
+      "0.4.0": {
+        "en": "Alexa timer: time left as large bar in the background, as frame or as rainbow frame",
+        "de": "Alexa-Timer: Restzeit als großer Balken im Hintergrund, als Rahmen oder als Regenbogen-Rahmen",
+        "ru": "Таймер Alexa: остаток времени большой полосой на фоне, рамкой или радужной рамкой",
+        "pt": "Temporizador Alexa: tempo restante como barra grande no fundo, moldura ou moldura arco-íris",
+        "nl": "Alexa-timer: resterende tijd als grote balk op de achtergrond, als kader of als regenboogkader",
+        "fr": "Minuteur Alexa : temps restant en grande barre d'arrière-plan, en cadre ou en cadre arc-en-ciel",
+        "it": "Timer Alexa: tempo rimanente come barra grande sullo sfondo, cornice o cornice arcobaleno",
+        "es": "Temporizador de Alexa: tiempo restante como barra grande de fondo, marco o marco arcoíris",
+        "pl": "Minutnik Alexa: pozostały czas jako duży pasek w tle, ramka lub tęczowa ramka",
+        "uk": "Таймер Alexa: залишок часу великою смугою на тлі, рамкою або веселковою рамкою",
+        "zh-cn": "Alexa 计时器：剩余时间可显示为背景大进度条、边框或彩虹边框"
+      },
       "0.3.2": {
         "en": "Alexa timer: time left always as hours, minutes and seconds with two digits",
         "de": "Alexa-Timer: Restzeit immer zweistellig mit Stunden, Minuten und Sekunden",
