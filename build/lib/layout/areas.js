@@ -317,7 +317,10 @@ function fitSmallParts(content, value, now, width, height) {
   );
 }
 function resolveArea(area, content, size, ctx, clock) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+  if (clock.once && content.blink && !content.fade) {
+    content = { ...content, blink: void 0 };
+  }
   const box = area.places[size].box;
   const { timer } = ctx;
   if (content.source === "timer" && timer) {
@@ -397,17 +400,28 @@ function resolveArea(area, content, size, ctx, clock) {
   if (drawn) {
     const scale = doubled ? 2 : 1;
     const free = w - drawnParts;
-    elements.push({
-      element: { id: content.id, type: "draw", box: [x, y, w, h] },
-      commands: (0, import_clock.partCommands)([x, y, w, h], parts, {
+    const draw = (shownParts) => {
+      var _a2;
+      return (0, import_clock.partCommands)([x, y, w, h], shownParts, {
         x: free <= 0 || align === "start" ? 0 : align === "end" ? free : Math.floor(free / 2),
         top: Math.floor((h - (0, import_fonts.fontMetrics)(font).capHeight * scale) / 2),
-        color: (_j = resolved.color) != null ? _j : "#FFFFFF",
+        color: (_a2 = resolved.color) != null ? _a2 : "#FFFFFF",
         font,
         scale,
         tight
-      })
+      });
+    };
+    elements.push({
+      element: { id: content.id, type: "draw", box: [x, y, w, h] },
+      commands: draw(parts.map((part) => part.pulse ? { ...part, color: null } : part))
     });
+    if (parts.some((part) => part.pulse)) {
+      elements.push({
+        element: { id: `${content.id}-p`, type: "draw", box: [x, y, w, h] },
+        commands: draw(parts.map((part) => part.pulse ? part : { ...part, color: null })),
+        pulse: clock.once ? "loop" : clock.now.getSeconds() % 2 ? "down" : "up"
+      });
+    }
   } else if (shown.trim()) {
     elements.push({
       ...resolved,
@@ -500,7 +514,7 @@ function classicTexts(elements, width) {
 function resolvePage(areas, states, options) {
   var _a;
   const { size, regions, ctx, now, lang } = options;
-  const clock = { now: new Date(now), lang };
+  const clock = { now: new Date(now), lang, once: options.once };
   const page = { elements: [], wait: false, warnings: [] };
   const later = (time) => {
     page.next = page.next === void 0 ? time : Math.min(page.next, time);

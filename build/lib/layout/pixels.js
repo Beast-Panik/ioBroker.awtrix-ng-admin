@@ -24,9 +24,10 @@ module.exports = __toCommonJS(pixels_exports);
 var import_areas = require("./areas");
 var import_fonts = require("./fonts");
 var import_glyphs = require("./glyphs");
+var import_pulse = require("./pulse");
 var import_render = require("./render");
 function pagePixels(elements, width, height, options) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p;
   const pixels = new Array(width * height).fill((_a = options.background) != null ? _a : null);
   for (const r of elements) {
     const e = r.element;
@@ -89,15 +90,23 @@ function pagePixels(elements, width, height, options) {
         }
       }
     } else if (e.type === "draw") {
-      run((_h = r.commands) != null ? _h : [], x, y);
+      if (!r.pulse || options.now === void 0 && r.pulse !== "down") {
+        run((_h = r.commands) != null ? _h : [], x, y);
+      } else if (options.now !== void 0) {
+        const level = (0, import_pulse.pulseLevel)(options.now);
+        const background = (_i = options.background) != null ? _i : "#000000";
+        for (const { box, color: dot } of (0, import_pulse.pulseDots)((_j = r.commands) != null ? _j : [])) {
+          run([["rectFill", ...box, (0, import_pulse.pulseColor)(dot, background, level)]], x, y);
+        }
+      }
     } else if (e.type === "progress") {
-      run((0, import_render.progressCommands)(e.box, (_i = r.percent) != null ? _i : 0, color, (_j = e.trackColor) != null ? _j : "#333333"));
+      run((0, import_render.progressCommands)(e.box, (_k = r.percent) != null ? _k : 0, color, (_l = e.trackColor) != null ? _l : "#333333"));
     } else if (e.type === "chart") {
-      run((0, import_render.chartCommands)(e.box, (_k = r.values) != null ? _k : [], e.chartType, color));
+      run((0, import_render.chartCommands)(e.box, (_m = r.values) != null ? _m : [], e.chartType, color));
     } else if (e.type === "icon") {
-      const image = options.icon((_l = r.icon) != null ? _l : "");
-      const dx = x + Math.floor((w - ((_m = image == null ? void 0 : image.width) != null ? _m : 0)) / 2);
-      const dy = y + Math.floor((h - ((_n = image == null ? void 0 : image.height) != null ? _n : 0)) / 2);
+      const image = options.icon((_n = r.icon) != null ? _n : "");
+      const dx = x + Math.floor((w - ((_o = image == null ? void 0 : image.width) != null ? _o : 0)) / 2);
+      const dy = y + Math.floor((h - ((_p = image == null ? void 0 : image.height) != null ? _p : 0)) / 2);
       image == null ? void 0 : image.pixels.forEach((value, i) => set(dx + i % image.width, dy + Math.floor(i / image.width), value));
     }
   }

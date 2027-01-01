@@ -49,10 +49,13 @@ const SEPARATORS = { dot: ".", slash: "/", dash: "-" };
 const two = (n) => String(n).padStart(2, "0");
 function normalizeClockOptions(raw) {
   const result = {};
-  for (const key of ["seconds", "hour12", "ampm", "blink", "monthNames", "withWeekday", "shortName"]) {
+  for (const key of ["seconds", "hour12", "ampm", "blink", "fade", "monthNames", "withWeekday", "shortName"]) {
     if (raw[key] === true) {
       result[key] = true;
     }
+  }
+  if (!result.blink) {
+    delete result.fade;
   }
   if (raw.leadingZero === false) {
     result.leadingZero = false;
@@ -82,7 +85,7 @@ function shortName(now, lang, options) {
 }
 function timeParts(now, options = {}, smallSeconds = false) {
   const hour = options.hour12 ? now.getHours() % 12 || 12 : now.getHours();
-  const colon = { text: ":", color: options.blink && now.getSeconds() % 2 ? null : options.color2 };
+  const colon = options.blink && options.fade ? { text: ":", color: options.color2, pulse: true } : { text: ":", color: options.blink && now.getSeconds() % 2 ? null : options.color2 };
   const parts = [
     { text: options.leadingZero === false ? String(hour) : two(hour) },
     colon,

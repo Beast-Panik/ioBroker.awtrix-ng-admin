@@ -30,6 +30,7 @@ __export(timer_style_exports, {
   timerElements: () => timerElements
 });
 module.exports = __toCommonJS(timer_style_exports);
+var import_gif = require("./gif");
 var import_timer = require("./timer");
 const TIMER_COLORS = {
   bar: ["#0A6B30", "#8C1A08"],
@@ -155,90 +156,20 @@ function timerElements(timer, options, display, now, background) {
     ])
   ];
 }
-function compress(indexes, codeSize) {
-  const clear = 1 << codeSize;
-  const bytes = [];
-  let buffer = 0;
-  let bits = 0;
-  let size = codeSize + 1;
-  let next = clear + 2;
-  let table = /* @__PURE__ */ new Map();
-  const write = (code) => {
-    buffer |= code << bits;
-    bits += size;
-    while (bits >= 8) {
-      bytes.push(buffer & 255);
-      buffer >>= 8;
-      bits -= 8;
-    }
-  };
-  write(clear);
-  let prefix = indexes[0];
-  for (const index of indexes.slice(1)) {
-    const key = prefix << 8 | index;
-    const known = table.get(key);
-    if (known !== void 0) {
-      prefix = known;
-      continue;
-    }
-    write(prefix);
-    if (next === 4096) {
-      write(clear);
-      table = /* @__PURE__ */ new Map();
-      size = codeSize + 1;
-      next = clear + 2;
-    } else {
-      if (next === 1 << size) {
-        size++;
-      }
-      table.set(key, next++);
-    }
-    prefix = index;
-  }
-  write(prefix);
-  write(clear + 1);
-  if (bits) {
-    bytes.push(buffer & 255);
-  }
-  const blocks = [];
-  for (let i = 0; i < bytes.length; i += 255) {
-    const block = bytes.slice(i, i + 255);
-    blocks.push(block.length, ...block);
-  }
-  return [codeSize, ...blocks, 0];
-}
 function rainbowGif(width, height) {
   const path = framePath(width, height);
-  const word = (n) => [n & 255, n >> 8];
   const colors = [[0, 0, 0], ...path.map((_, i) => rainbowColor(i / path.length))];
-  const depth = Math.max(Math.ceil(Math.log2(colors.length)), 2);
-  while (colors.length < 1 << depth) {
-    colors.push([0, 0, 0]);
-  }
   const step = 2;
-  const frames = path.length / step;
-  const delay = Math.max(Math.round(RAINBOW_ROUND_MS / frames / 10), 2);
-  const bytes = [
-    ...[..."GIF89a"].map((c) => c.charCodeAt(0)),
-    ...word(width),
-    ...word(height),
-    240 | depth - 1,
-    0,
-    0,
-    ...colors.flat(),
-    // endless
-    ...[33, 255, 11, ...[..."NETSCAPE2.0"].map((c) => c.charCodeAt(0)), 3, 1, 0, 0, 0]
-  ];
-  for (let frame = 0; frame < frames; frame++) {
+  const count = path.length / step;
+  const delay = Math.max(Math.round(RAINBOW_ROUND_MS / count / 10), 2);
+  const frames = Array.from({ length: count }, (_, frame) => {
     const indexes = new Array(width * height).fill(0);
     path.forEach(([x, y], i) => {
       indexes[y * width + x] = 1 + (i + path.length - frame * step) % path.length;
     });
-    bytes.push(33, 249, 4, 4, ...word(delay), 0, 0);
-    bytes.push(44, 0, 0, 0, 0, ...word(width), ...word(height), 0, ...compress(indexes, depth));
-  }
-  bytes.push(59);
-  return Uint8Array.from(bytes);
+    return { indexes, delay };
+  });
+  return (0, import_gif.encodeGif)(width, height, colors, frames, true);
 }
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {

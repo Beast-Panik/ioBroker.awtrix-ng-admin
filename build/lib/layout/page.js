@@ -69,8 +69,9 @@ class AreaPage {
    *
    * @param now - current time
    * @param sample - show a sample timer if no timer is running (preview)
+   * @param once - the page is not transferred again (preview, notification)
    */
-  async render(now = Date.now(), sample = false) {
+  async render(now = Date.now(), sample = false, once = sample) {
     var _a, _b;
     const display = this.device.getDisplayInfo();
     if (!display) {
@@ -111,7 +112,8 @@ class AreaPage {
         timer
       },
       now,
-      lang: (_a = this.device.adapter.language) != null ? _a : "en"
+      lang: (_a = this.device.adapter.language) != null ? _a : "en",
+      once
     });
     let nextChange = timers && this.timer && (0, import_timer.nextTimerChange)(timers, this.timer, now);
     if (timer && this.timer) {

@@ -32,6 +32,7 @@ __export(render_exports, {
 });
 module.exports = __toCommonJS(render_exports);
 var import_model = require("./model");
+var import_pulse = require("./pulse");
 var import_fonts = require("./fonts");
 var import_glyphs = require("./glyphs");
 function pickVariant(layout, display) {
@@ -125,9 +126,10 @@ function chartValues(values, width, type, count) {
   return values.slice(-limit).map((v) => Math.round(v));
 }
 function renderRegions(picked, resolved, display) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
   const warnings = [];
   const regions = [];
+  const pulses = [];
   for (const r of resolved) {
     const e = r.element;
     const box = moved(e.box, picked.dx, picked.dy);
@@ -206,17 +208,37 @@ function renderRegions(picked, resolved, display) {
         break;
       }
       case "draw":
-        if ((_h = r.commands) == null ? void 0 : _h.length) {
+        if (((_h = r.commands) == null ? void 0 : _h.length) && r.pulse) {
+          pulses.push({ ...r, element: { ...e, box } });
+        } else if ((_i = r.commands) == null ? void 0 : _i.length) {
           regions.push({ id: e.id, box, draw: r.commands });
         }
         break;
       case "rect":
       case "line": {
         const [, , w, h] = box;
-        const draw = e.type === "rect" ? [[e.fill ? "rectFill" : "rect", 0, 0, w, h, (_i = r.color) != null ? _i : "#FFFFFF"]] : [e.flip ? ["line", w - 1, 0, 0, h - 1, r.color] : ["line", 0, 0, w - 1, h - 1, r.color]];
+        const draw = e.type === "rect" ? [[e.fill ? "rectFill" : "rect", 0, 0, w, h, (_j = r.color) != null ? _j : "#FFFFFF"]] : [e.flip ? ["line", w - 1, 0, 0, h - 1, r.color] : ["line", 0, 0, w - 1, h - 1, r.color]];
         regions.push({ id: e.id, box, draw });
         break;
       }
+    }
+  }
+  for (const { element, commands, pulse } of pulses) {
+    const [x, y] = element.box;
+    const dots = (0, import_pulse.pulseDots)(commands);
+    if (regions.length + dots.length <= import_model.MAX_ELEMENTS) {
+      dots.forEach(
+        ({ box: [dx, dy, w, h], color }, i) => {
+          var _a2;
+          return regions.push({
+            id: `${element.id}${i}`,
+            box: [x + dx, y + dy, w, h],
+            icon: (0, import_pulse.pulseIcon)(w, h, color, (_a2 = picked.variant.background) != null ? _a2 : "#000000", pulse)
+          });
+        }
+      );
+    } else if (pulse !== "down" && regions.length < import_model.MAX_ELEMENTS) {
+      regions.push({ id: element.id, box: element.box, draw: commands });
     }
   }
   const layout = { version: 1, regions };
@@ -373,7 +395,7 @@ function renderClassic(picked, resolved, display) {
         }
         break;
       case "draw":
-        for (const command of (_k = r.commands) != null ? _k : []) {
+        for (const command of r.pulse === "down" ? [] : (_k = r.commands) != null ? _k : []) {
           const [op, x, y, ...rest] = command;
           draw.push([op, x + box[0], y + box[1], ...rest]);
         }
