@@ -315,7 +315,7 @@ export namespace AppType {
             }
 
             const { binding } = this.page;
-            if (binding.stateChanged(id, state)) {
+            if (this.page.stateChanged(id, state)) {
                 this.scheduleValueChange();
             }
 

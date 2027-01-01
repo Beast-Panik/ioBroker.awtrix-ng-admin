@@ -281,6 +281,7 @@ A click on a tile opens the app. Changes are transferred to the devices when you
 - **Scrolling:** automatically (if the text is too long), always or never, and the speed. A scrolling text always runs through completely before the next content or app is shown.
 - **Color**, also depending on the value (below / above a limit). "Try out" shows the effect in the preview.
 - Under **Format and colors:** color, size of the text, text before and after, decimals, unit.
+- **Outdated values:** Also under "Format and colors" you can set after how many minutes without a new value "--" is shown instead of the old value (empty = never). What counts is when the state was written the last time. Some adapters only write if the value changes - then choose a time that is long enough for a value that stays the same.
 - Time, date and weekday have further settings there, see [Design time, date and weekday](#design-time-date-and-weekday).
 - **Text before and after** can have their own color and be smaller than the value, at its bottom or top. The color stays the same, even if that of the value depends on a limit. Small is only possible if there is room for a larger value next to it: the area needs a height of at least 8 pixels, and the size of the text must be neither of the two small ones. Otherwise and in scrolling texts all parts have the same size, the colors stay. The unit belongs to the value; to give it another look, switch it off and write it into "Text after".
 

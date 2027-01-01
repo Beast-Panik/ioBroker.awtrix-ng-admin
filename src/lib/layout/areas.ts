@@ -7,7 +7,7 @@
  */
 import type { Align, Box, LayoutElement, TextElement, Thresholds } from './model';
 import { ELEMENT_ID_PATTERN, MAX_ELEMENTS, clampBox, normalizeElement, parseSizeKey } from './model';
-import type { ResolvedElement, ValueContext } from './resolve';
+import type { ResolvedElement, StateInfo, ValueContext } from './resolve';
 import { resolveElement } from './resolve';
 import { fontMetrics, textWidth } from './fonts';
 import { cutPieces, fitsDoubled } from './render';
@@ -63,6 +63,8 @@ export interface AreaContent extends ClockOptions {
     /** show the unit of the state (default true) */
     unit?: boolean;
     decimals?: number;
+    /** source state: minutes after which a value that was not written again is not shown anymore */
+    maxAge?: number;
     color?: string;
     thresholds?: Thresholds;
     icon?: string;
@@ -113,6 +115,10 @@ export function pixelsPerSecond(percent = 100): number {
 export const MIN_INTERVAL = 2;
 export const MAX_INTERVAL = 600;
 const MAX_CONTENTS = 12;
+/** One week */
+const MAX_AGE_MINUTES = 10_080;
+/** Shown instead of an outdated value */
+const OUTDATED_VALUE = '--';
 export const ICON_WIDTH = 8;
 const ICON_GAP = 2;
 
@@ -152,6 +158,24 @@ export function ticks(content: AreaContent): boolean {
     return content.kind === 'seconds' || !!content.seconds || (content.kind !== 'binary' && !!content.blink);
 }
 
+/** Time from which on the value of a content is outdated (undefined: never) */
+function outdatedAt(content: AreaContent, state: StateInfo | undefined): number | undefined {
+    const applies = content.source === 'state' && (content.kind === 'text' || content.kind === 'iconText');
+    return applies && content.maxAge && state?.ts ? state.ts + content.maxAge * 60_000 : undefined;
+}
+
+/**
+ * The value of a content is too old to be shown, see maxAge
+ *
+ * @param content - the content
+ * @param state - its state
+ * @param now - current time
+ */
+export function isOutdated(content: AreaContent, state: StateInfo | undefined, now: number): boolean {
+    const at = outdatedAt(content, state);
+    return at !== undefined && now >= at;
+}
+
 function normalizeContent(raw: unknown): AreaContent | undefined {
     if (!raw || typeof raw !== 'object') {
         return undefined;
@@ -174,6 +198,9 @@ function normalizeContent(raw: unknown): AreaContent | undefined {
     };
     if (['small', 'bold', 'medium', 'large'].includes(c.size as string)) {
         result.size = c.size as ContentSize;
+    }
+    if (source === 'state' && typeof c.maxAge === 'number' && c.maxAge > 0) {
+        result.maxAge = Math.min(Math.max(Math.round(c.maxAge), 1), MAX_AGE_MINUTES);
     }
     if (source === 'timer') {
         if (result.kind === 'chart') {
@@ -470,7 +497,7 @@ export function resolveArea(
     let [x, , w] = box;
     const [, y, , h] = box;
     const element = contentElement(content, box);
-    const resolved = resolveElement(element, ctx);
+    let resolved = resolveElement(element, ctx);
     let value = (resolved.text ?? '').trim();
     if (content.source === 'text') {
         value = content.text ?? '';
@@ -480,6 +507,11 @@ export function resolveArea(
         value = timerValue(content, ctx, clock);
     } else if (isClockSource(content.source)) {
         value = clockText(content.source, clock.now, clock.lang, content);
+    } else if (content.oid && isOutdated(content, ctx.state(content.oid), clock.now.getTime())) {
+        // without a unit and without the color of a limit
+        value = OUTDATED_VALUE;
+        content = { ...content, after: undefined };
+        resolved = { ...resolved, color: content.color ?? '#FFFFFF' };
     }
     const shown = `${content.before ?? ''}${value}${content.after ?? ''}`;
     const small = textWidth(shown, 'small');
@@ -762,7 +794,12 @@ export function resolvePage(
                 later(calm);
             }
         }
-        if (ticks(contents[state.index])) {
+        const current = contents[state.index];
+        const old = outdatedAt(current, current.oid ? ctx.state(current.oid) : undefined);
+        if (old !== undefined && old > now) {
+            later(old);
+        }
+        if (ticks(current)) {
             later((Math.floor(now / 1000) + 1) * 1000);
         }
         if (resolved.problem) {

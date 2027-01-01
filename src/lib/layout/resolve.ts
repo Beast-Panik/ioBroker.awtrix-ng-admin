@@ -10,6 +10,8 @@ import type { TimerEntry } from './timer';
 export interface StateInfo {
     val: unknown;
     unit?: string;
+    /** time the state was written the last time */
+    ts?: number;
 }
 
 /** Values the app type has anyway (source "app") */

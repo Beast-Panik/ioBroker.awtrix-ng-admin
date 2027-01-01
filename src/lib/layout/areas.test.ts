@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import type { Area, AreaContent, AreaState, Page } from './areas';
 import { contentDuration, normalizeAreas, resolveArea, resolvePage, usesClock, visibleAreas } from './areas';
+import type { AwtrixDevice } from '../device';
 import { clockText } from './clock';
+import { AreaPage } from './page';
 import { renderRegions } from './render';
 import type { ValueContext } from './resolve';
 
@@ -197,6 +199,53 @@ describe('layout/areas', () => {
             assert.equal(changed.wait, false);
             assert.ok(changed.next! > t0 + 1000);
             assert.equal(at(changed.next! - t0).wait, true);
+        });
+
+        it('shows "--" instead of an outdated value until the state is written again', async () => {
+            const MINUTE = 60_000;
+            const content = {
+                source: 'state',
+                oid: 'x',
+                unit: false,
+                after: '°',
+                decimals: 1,
+                color: '#FF0000',
+                maxAge: 180,
+                thresholds: { below: { value: 5, color: '#0000FF' } },
+            } as const;
+            const start = Date.now() - 200 * MINUTE;
+            const objects = { type: 'state', common: {} };
+            const device = {
+                getForeignObjectAsync: () => Promise.resolve(objects),
+                getForeignStateAsync: () => Promise.resolve({ val: 4.87, ts: start }),
+            } as unknown as AwtrixDevice;
+            const a = area(content);
+            const page = new AreaPage(device, [a]);
+            await page.binding.init(false);
+            const at = (now: number): Page =>
+                resolvePage([a], new Map(), {
+                    ...options,
+                    ctx: page.binding.context(undefined, ctx.formatNumber.bind(ctx)),
+                    now,
+                });
+            const shown = (now: number): unknown[] => at(now).elements.flatMap(r => [r.text, r.color]);
+
+            assert.deepEqual(shown(start + 179 * MINUTE), ['4.9°', '#0000FF']);
+            assert.equal(at(start + 179 * MINUTE).next, start + 180 * MINUTE);
+            assert.deepEqual(shown(start + 180 * MINUTE), ['--', '#FF0000']);
+            assert.equal(at(start + 180 * MINUTE).next, undefined);
+
+            // the same value again: shown again
+            const now = Date.now();
+            const state = (val: number, ts: number): ioBroker.State => ({ val, ts, lc: ts, ack: true, from: '' });
+            assert.equal(page.stateChanged('x', state(4.87, now)), true);
+            assert.deepEqual(shown(now), ['4.9°', '#0000FF']);
+            assert.equal(page.stateChanged('x', state(4.87, now + 1)), false);
+            assert.equal(page.stateChanged('x', state(5.2, now + 2)), true);
+
+            assert.equal(area({ source: 'state', oid: 'x' }).contents[0].maxAge, undefined);
+            assert.equal(area({ source: 'text', text: 'a', maxAge: 5 }).contents[0].maxAge, undefined);
+            assert.equal(area({ source: 'state', oid: 'x', maxAge: 1e9 }).contents[0].maxAge, 10_080);
         });
 
         it('transfers a clock every minute', () => {

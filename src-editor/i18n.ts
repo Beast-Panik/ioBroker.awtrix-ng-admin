@@ -166,6 +166,7 @@ const TEXTS: Record<string, string> = {
     unit: 'Show unit|Einheit zeigen|Показывать единицу|Mostrar unidade|Eenheid tonen|Afficher l’unité|Mostra unità|Mostrar unidad|Pokaż jednostkę|Показувати одиницю|显示单位',
     decimals:
         'Decimals|Nachkommastellen|Знаков после запятой|Casas decimais|Decimalen|Décimales|Decimali|Decimales|Miejsca po przecinku|Знаків після коми|小数位数',
+    maxAge: 'Show "--" if there is no new value for (minutes, empty = never)|„--“ zeigen, wenn kein neuer Wert kommt seit (Minuten, leer = nie)|Показывать «--», если нет нового значения (минуты, пусто = никогда)|Mostrar "--" se não houver novo valor há (minutos, vazio = nunca)|"--" tonen zonder nieuwe waarde sinds (minuten, leeg = nooit)|Afficher « -- » sans nouvelle valeur depuis (minutes, vide = jamais)|Mostra "--" senza nuovi valori da (minuti, vuoto = mai)|Mostrar "--" sin valor nuevo desde hace (minutos, vacío = nunca)|Pokaż „--”, gdy brak nowej wartości od (minuty, puste = nigdy)|Показувати «--», якщо немає нового значення (хвилини, порожньо = ніколи)|无新值时显示“--”（分钟，留空 = 从不）',
     asIs: 'as delivered|wie geliefert|как есть|como recebido|zoals geleverd|tel quel|come ricevuto|tal cual|bez zmian|як є|按原样',
     thresholds:
         'Change color by value|Farbe je nach Wert wechseln|Цвет по значению|Mudar a cor conforme o valor|Kleur wisselen op waarde|Couleur selon la valeur|Cambia colore in base al valore|Cambiar color según el valor|Zmieniaj kolor według wartości|Змінювати колір за значенням|根据数值改变颜色',

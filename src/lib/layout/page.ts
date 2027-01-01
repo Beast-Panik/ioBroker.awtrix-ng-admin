@@ -5,7 +5,7 @@
 import type { AppPayload } from 'awtrix-ng-api';
 import type { AwtrixDevice } from '../device';
 import type { Area, AreaState } from './areas';
-import { contentElement, resolvePage, usesTimer, visibleAreas } from './areas';
+import { contentElement, isOutdated, resolvePage, usesTimer, visibleAreas } from './areas';
 import { LayoutBinding, formatNumber, historyCharts } from './bindings';
 import type { AppLayout, Box } from './model';
 import { LAYOUT_VERSION, parseSizeKey } from './model';
@@ -55,6 +55,21 @@ export class AreaPage {
     /** Ids of the contents written by scripts */
     public inputIds(): string[] {
         return this.areas.flatMap(a => a.contents.filter(c => c.source === 'input').map(c => c.id));
+    }
+
+    /**
+     * New value of a state
+     *
+     * @param id - state id
+     * @param state - new state
+     * @returns the page has to be transferred again (other value, or the first one after an outdated value)
+     */
+    public stateChanged(id: string, state: ioBroker.State | null | undefined): boolean {
+        const now = Date.now();
+        const outdated = (): boolean =>
+            this.areas.some(a => a.contents.some(c => c.oid === id && isOutdated(c, this.binding.getState(id), now)));
+        const before = outdated();
+        return this.binding.stateChanged(id, state) || before !== outdated();
     }
 
     /**

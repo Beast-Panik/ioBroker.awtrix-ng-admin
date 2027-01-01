@@ -176,7 +176,7 @@ export class LayoutBinding {
                     continue;
                 }
                 const state = await this.device.getForeignStateAsync(oid);
-                this.states.set(oid, { val: state?.val ?? undefined, unit: obj.common?.unit });
+                this.states.set(oid, { val: state?.val ?? undefined, unit: obj.common?.unit, ts: state?.ts });
                 this.sourceErrors.delete(oid);
                 if (subscribe) {
                     await this.device.subscribeForeignStatesAsync(oid);
@@ -186,6 +186,15 @@ export class LayoutBinding {
                 this.sourceErrors.set(oid, `state ${oid}: ${error instanceof Error ? error.message : String(error)}`);
             }
         }
+    }
+
+    /**
+     * Current value of a state
+     *
+     * @param id - state id
+     */
+    public getState(id: string): StateInfo | undefined {
+        return this.states.get(id);
     }
 
     /** The state is used by the layout */
@@ -206,6 +215,7 @@ export class LayoutBinding {
             return false;
         }
         const val = state?.val ?? undefined;
+        info.ts = state?.ts;
         if (info.val === val) {
             return false;
         }

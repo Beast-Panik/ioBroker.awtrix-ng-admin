@@ -92,6 +92,7 @@ interface Screen {
 
 interface CachedState {
     val: unknown;
+    ts?: number;
     name: string;
     unit: string;
     numeric: boolean;
@@ -590,13 +591,14 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
                 .then(([state, obj]) => {
                     const val = state?.val ?? undefined;
                     if (cached) {
-                        this.#cache.set(oid, { ...cached, val, read: Date.now() });
+                        this.#cache.set(oid, { ...cached, val, ts: state?.ts, read: Date.now() });
                         return;
                     }
                     const common = (obj?.common ?? {}) as Partial<ioBroker.StateCommon>;
                     const custom = (common.custom ?? {}) as Record<string, { enabled?: boolean }>;
                     this.#cache.set(oid, {
                         val,
+                        ts: state?.ts,
                         name: this.text(common.name) || oid,
                         unit: common.unit ?? '',
                         numeric: common.type === 'number' || typeof val === 'number',
@@ -682,7 +684,14 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
             timer: usesTimer(app.areas) ? (pickTimer(timers, options, now) ?? sampleTimer(now)) : undefined,
             state: oid => {
                 const state = this.#state(oid);
-                return state && { val: this.#probe.get(oid) ?? state.val, unit: state.unit };
+                const probe = this.#probe.get(oid);
+                return (
+                    state && {
+                        val: probe ?? state.val,
+                        unit: state.unit,
+                        ts: probe === undefined ? state.ts : undefined,
+                    }
+                );
             },
             input: id => {
                 const val = app.name ? this.#state(`${this.#instance}.apps.${app.name}.${id}`)?.val : undefined;
@@ -2063,28 +2072,36 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
         return html`<div class="pair">${text('before')} ${text('after')}</div>
             ${value
                 ? html`<div class="pair">
-                      <label
-                          ><span class="label">${this.#t('decimals')}</span>${this.#select(
-                              this.#t('decimals'),
-                              c.decimals === undefined ? '' : String(c.decimals),
-                              [
-                                  ['', this.#t('asIs')],
-                                  ['0', '0'],
-                                  ['1', '1'],
-                                  ['2', '2'],
-                                  ['3', '3'],
-                              ],
-                              decimals => patch({ decimals: decimals === '' ? undefined : Number(decimals) }),
+                          <label
+                              ><span class="label">${this.#t('decimals')}</span>${this.#select(
+                                  this.#t('decimals'),
+                                  c.decimals === undefined ? '' : String(c.decimals),
+                                  [
+                                      ['', this.#t('asIs')],
+                                      ['0', '0'],
+                                      ['1', '1'],
+                                      ['2', '2'],
+                                      ['3', '3'],
+                                  ],
+                                  decimals => patch({ decimals: decimals === '' ? undefined : Number(decimals) }),
+                              )}</label
+                          >
+                          <label class="check"
+                              ><input
+                                  type="checkbox"
+                                  .checked=${c.unit !== false}
+                                  @change=${(e: Event) => patch({ unit: (e.target as HTMLInputElement).checked })}
+                              />${this.#t('unit')}</label
+                          >
+                      </div>
+                      <label style="display: block; margin-top: 6px"
+                          ><span class="label">${this.#t('maxAge')}</span>${this.#number(
+                              this.#t('maxAge'),
+                              c.maxAge,
+                              maxAge =>
+                                  patch({ maxAge: maxAge && maxAge > 0 ? Math.max(Math.round(maxAge), 1) : undefined }),
                           )}</label
-                      >
-                      <label class="check"
-                          ><input
-                              type="checkbox"
-                              .checked=${c.unit !== false}
-                              @change=${(e: Event) => patch({ unit: (e.target as HTMLInputElement).checked })}
-                          />${this.#t('unit')}</label
-                      >
-                  </div>`
+                      >`
                 : nothing}`;
     }
 

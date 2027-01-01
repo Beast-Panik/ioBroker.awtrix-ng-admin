@@ -281,6 +281,7 @@ Ein Klick auf eine Kachel öffnet die App. Änderungen kommen auf die Uhren, sob
 - **Laufschrift:** Läuft automatisch (wenn der Text zu lang ist), immer oder nie, dazu das Tempo. Ein Lauftext läuft immer ganz durch, bevor der nächste Inhalt oder die nächste App kommt.
 - **Farbe**, auch abhängig vom Wert (unter / über einem Grenzwert). Mit „Ausprobieren“ siehst du die Wirkung in der Vorschau.
 - Unter **Format und Farben:** Farbe, Schriftgröße, Text davor und danach, Nachkommastellen, Einheit.
+- **Veraltete Werte:** Ebenfalls unter „Format und Farben“ legst du fest, nach wie vielen Minuten ohne neuen Wert „--“ statt des alten Werts erscheint (leer = nie). Maßgeblich ist, wann der Datenpunkt zuletzt geschrieben wurde. Manche Adapter schreiben nur, wenn sich der Wert ändert - wähle die Zeit dann so lang, dass ein gleichbleibender Wert nicht als veraltet gilt.
 - Uhrzeit, Datum und Wochentag haben dort weitere Einstellungen, siehe [Uhrzeit, Datum und Wochentag gestalten](#uhrzeit-datum-und-wochentag-gestalten).
 - **Text davor und danach** können eine eigene Farbe haben und kleiner sein als der Wert, unten oder oben ausgerichtet. Die Farbe bleibt gleich, auch wenn sich die des Werts nach einem Grenzwert richtet. Klein geht nur, wenn der Wert daneben größer Platz hat: Der Bereich braucht mindestens 8 Pixel Höhe, und die Schriftgröße darf keine der beiden kleinen sein. Sonst und in Laufschriften sind alle Teile gleich groß, die Farben bleiben. Die Einheit gehört zum Wert; soll sie anders aussehen, schalte sie aus und schreibe sie in „Text danach“.
 
