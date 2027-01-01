@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "awtrix-ng-admin",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "news": {
+      "0.5.0": {
+        "en": "App editor: new small text size with wide and bold digits",
+        "de": "App-Editor: neue kleine Schriftgröße mit breiten, fetten Ziffern",
+        "ru": "Редактор приложений: новый мелкий размер с широкими жирными цифрами",
+        "pt": "Editor de apps: novo tamanho pequeno com dígitos largos e em negrito",
+        "nl": "App-editor: nieuwe kleine tekstgrootte met brede, vette cijfers",
+        "fr": "Éditeur d’apps : nouvelle petite taille avec des chiffres larges et gras",
+        "it": "Editor delle app: nuova dimensione piccola con cifre larghe e in grassetto",
+        "es": "Editor de apps: nuevo tamaño pequeño con cifras anchas y en negrita",
+        "pl": "Edytor aplikacji: nowy mały rozmiar z szerokimi, pogrubionymi cyframi",
+        "uk": "Редактор застосунків: новий малий розмір із широкими жирними цифрами",
+        "zh-cn": "应用编辑器：新增小字号，数字加宽加粗"
+      },
       "0.4.0": {
         "en": "Alexa timer: time left as large bar in the background, as frame or as rainbow frame",
         "de": "Alexa-Timer: Restzeit als großer Balken im Hintergrund, als Rahmen oder als Regenbogen-Rahmen",
