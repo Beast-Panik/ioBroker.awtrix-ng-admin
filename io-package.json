@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "awtrix-ng-admin",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "news": {
+      "0.7.0": {
+        "en": "App editor: the colon of a time can fade softly (TC002)",
+        "de": "App-Editor: Der Doppelpunkt der Uhrzeit kann weich blenden (TC002)",
+        "ru": "Редактор приложений: двоеточие времени может плавно гаснуть (TC002)",
+        "pt": "Editor de apps: os dois pontos da hora podem esbater-se suavemente (TC002)",
+        "nl": "App-editor: de dubbele punt van de tijd kan zacht vervagen (TC002)",
+        "fr": "Éditeur d’apps : les deux-points de l’heure peuvent s’estomper en douceur (TC002)",
+        "it": "Editor delle app: i due punti dell’ora possono sfumare dolcemente (TC002)",
+        "es": "Editor de apps: los dos puntos de la hora pueden atenuarse suavemente (TC002)",
+        "pl": "Edytor aplikacji: dwukropek godziny może łagodnie gasnąć (TC002)",
+        "uk": "Редактор застосунків: двокрапка часу може плавно згасати (TC002)",
+        "zh-cn": "应用编辑器：时间的冒号可以柔和淡入淡出（TC002）"
+      },
       "0.6.0": {
         "en": "App editor: show \"--\" instead of outdated values",
         "de": "App-Editor: „--“ statt veralteter Werte anzeigen",

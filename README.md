@@ -26,6 +26,10 @@ The adapter is under development (0.x): the middle number rises with new functio
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### 0.7.0 (2027-01-01)
+
+* (@Beast-Panik) App editor: the colon of a time can fade softly like that of the built-in clock (TC002)
+
 ### 0.6.0 (2027-01-01)
 
 * (@Beast-Panik) App editor: values of states can be replaced by "--" if there was no new value for a set time (e.g. a sensor that does not send anymore)
