@@ -118,7 +118,7 @@ var AppType;
       return result;
     }
     async transfer() {
-      var _a, _b, _c, _d;
+      var _a, _b, _c, _d, _e;
       if (this.unloaded || !await super.refresh()) {
         return false;
       }
@@ -142,20 +142,23 @@ var AppType;
           "page",
           result.warnings.join("; ") || null
         );
+        if (!refreshed && ((_b = this.page.timer) == null ? void 0 : _b.style) === "rainbow") {
+          this.device.forgetRainbow();
+        }
         if (refreshed && this.page.timer) {
           await this.showTimer(comesAndGoes && isNew);
         }
       } else if (result.payload || result.idle) {
         if (this.isPresent) {
-          await this.removeApp((_b = result.error) != null ? _b : "switched off");
+          await this.removeApp((_c = result.error) != null ? _c : "switched off");
         }
         await this.setAppStatus(this.isPresent, null);
       } else {
         this.device.log.debug(`App "${this.getName()}" is not shown: ${result.error}`);
         if (this.isPresent) {
-          await this.removeApp((_c = result.error) != null ? _c : "page");
+          await this.removeApp((_d = result.error) != null ? _d : "page");
         }
-        await this.setAppStatus(false, (_d = result.error) != null ? _d : null);
+        await this.setAppStatus(false, (_e = result.error) != null ? _e : null);
       }
       this.schedule(result);
       return refreshed;

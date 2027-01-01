@@ -78,8 +78,9 @@ addressed.
 - getScreen {device}: what the clock shows at the moment - {width, height, pixels (0xRRGGBB row by row), app (name)}
   or {error}.
 - previewApp {device, areas, name, background, timer}: used by the app editor - shows the areas of an app (format of
-  native.apps[].areas; name: app whose script values are used) for 10 seconds as notification on the device and
-  answers {width, height, pixels, warnings} or {error}.
+  native.apps[].areas; name: app whose script values are used; timer: settings of an app with a timer, e.g.
+  {style: "bar" | "frame" | "rainbow" | "none", color, endColor, endSeconds}) for 10 seconds as notification on the
+  device and answers {width, height, pixels, warnings} or {error}.
 - discover {timeoutMs}: searches Awtrix NG devices in the local network (mDNS service _awtrixng._tcp and UDP
   broadcast FIND_AWTRIXNG) and checks each one over HTTP. Answers {error: null, devices: [{id (uid / MAC), name,
   host, port, version, boardType, reachable, authRequired, sources}]}. Takes timeoutMs (default 3000, 1000-10000)

@@ -32,12 +32,18 @@ module.exports = __toCommonJS(timer_exports);
 const TIMER_TURN_MS = 5e3;
 function normalizeTimerOptions(raw) {
   const t = raw && typeof raw === "object" ? raw : {};
+  const isColor = (value) => typeof value === "string" && /^#[0-9A-Fa-f]{6}$/.test(value);
+  const seconds = typeof t.endSeconds === "number" && Number.isFinite(t.endSeconds) ? t.endSeconds : void 0;
   return {
     ...t.always === true ? { always: true } : {},
     ...t.hold === true ? { hold: true } : {},
     ...t.end === "sound" || t.end === "none" ? { end: t.end } : {},
     ...t.nextOnly === true ? { nextOnly: true } : {},
-    ...Array.isArray(t.devices) ? { devices: t.devices.filter((d) => typeof d === "string") } : {}
+    ...Array.isArray(t.devices) ? { devices: t.devices.filter((d) => typeof d === "string") } : {},
+    ...t.style === "frame" || t.style === "rainbow" || t.style === "none" ? { style: t.style } : {},
+    ...isColor(t.color) ? { color: t.color } : {},
+    ...isColor(t.endColor) ? { endColor: t.endColor } : {},
+    ...seconds !== void 0 ? { endSeconds: Math.min(Math.max(Math.round(seconds), 0), 86400) } : {}
   };
 }
 function parseTimers(value, device, deviceName, now = Date.now()) {

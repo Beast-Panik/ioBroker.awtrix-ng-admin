@@ -31,6 +31,7 @@ var import_mp3 = require("./audio/mp3");
 var import_radio = require("./audio/radio");
 var import_clock_reserve = require("./clock-reserve");
 var import_device_config = require("./device-config");
+var import_timer_style = require("./layout/timer-style");
 var import_device_objects = require("./device-objects");
 var import_discovery = require("./discovery");
 var import_screen = require("./screen");
@@ -144,6 +145,8 @@ class AwtrixDevice extends import_node_events.EventEmitter {
   initializingApps = false;
   /** timers whose end has been shown */
   endedTimers = /* @__PURE__ */ new Set();
+  /** animated icons for timers which are stored on the device */
+  rainbows = /* @__PURE__ */ new Map();
   refreshStateTimeout;
   downloadScreenContentInterval;
   firmwareUpdateBusy;
@@ -693,12 +696,44 @@ class AwtrixDevice extends import_node_events.EventEmitter {
     }
     const fileList = await this.apiClient.files.list("/ICONS");
     const names = new Set(
-      fileList.files.filter((f) => /\.(gif|jpg)$/i.test(f.name)).map((f) => f.name.replace(/\.(gif|jpg)$/i, ""))
+      fileList.files.filter((f) => /\.(gif|jpg)$/i.test(f.name) && !f.name.startsWith(import_timer_style.RAINBOW_PREFIX)).map((f) => f.name.replace(/\.(gif|jpg)$/i, ""))
     );
     return [...names].sort((a, b) => a.localeCompare(b, void 0, { numeric: true })).map((name) => ({ value: name, label: name }));
   }
+  /**
+   * Stores the animated rainbow for timers on the device if it is missing
+   *
+   * @param size - size of the page
+   * @param size.width - width in pixels
+   * @param size.height - height in pixels
+   */
+  ensureRainbow(size) {
+    const name = (0, import_timer_style.rainbowIcon)(size.width, size.height);
+    let stored = this.rainbows.get(name);
+    if (!stored) {
+      stored = (async () => {
+        try {
+          const { files } = this.apiClient;
+          if (!(await files.list("/ICONS")).files.some((f) => f.name === `${name}.gif`)) {
+            await files.uploadIcon(`${name}.gif`, (0, import_timer_style.rainbowGif)(size.width, size.height));
+          }
+          return true;
+        } catch (error) {
+          this.log.warn(`Unable to store the rainbow for timers: ${this.errorToString(error)}`);
+          return false;
+        }
+      })();
+      this.rainbows.set(name, stored);
+    }
+    return stored;
+  }
+  /** Checks again whether the rainbow is on the device (e.g. after an app was refused) */
+  forgetRainbow() {
+    this.rainbows.clear();
+  }
   async setApiConnected(connection) {
     if (connection !== this.apiConnected) {
+      this.forgetRainbow();
       await this.setStateChangedAsync("info.connection", { val: connection, ack: true });
       this.apiConnected = connection;
       await this.adapter.updateConnectionState();

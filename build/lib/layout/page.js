@@ -26,6 +26,7 @@ var import_bindings = require("./bindings");
 var import_model = require("./model");
 var import_render = require("./render");
 var import_timer = require("./timer");
+var import_timer_style = require("./timer-style");
 class AreaPage {
   device;
   areas;
@@ -88,17 +89,31 @@ class AreaPage {
     }
     const charts = (0, import_bindings.historyCharts)(this.binding.layout.variants.all.elements);
     await this.binding.refreshHistory(charts);
+    const timer = timers && this.timer && (0, import_timer.pickTimer)(timers, this.timer, now);
     const page = (0, import_areas.resolvePage)(this.areas, this.states, {
       size: picked.key,
       regions: display.layouts,
       ctx: {
         ...this.binding.context(void 0, (value, decimals) => (0, import_bindings.formatNumber)(this.device, value, decimals)),
-        timer: timers && this.timer && (0, import_timer.pickTimer)(timers, this.timer, now)
+        timer
       },
       now,
       lang: (_a = this.device.adapter.language) != null ? _a : "en"
     });
-    const nextChange = timers && this.timer && (0, import_timer.nextTimerChange)(timers, this.timer, now);
+    let nextChange = timers && this.timer && (0, import_timer.nextTimerChange)(timers, this.timer, now);
+    if (timer && this.timer) {
+      const size = (0, import_model.parseSizeKey)(picked.key);
+      let options = this.timer;
+      if (options.style === "rainbow" && display.layouts && !await this.device.ensureRainbow(size)) {
+        options = { ...options, style: "frame" };
+        page.warnings.push("the rainbow could not be stored on the device");
+      }
+      const behind = (0, import_timer_style.timerElements)(timer, options, { ...size, regions: display.layouts }, now, this.background);
+      if (behind.length) {
+        page.elements.unshift(...behind);
+        nextChange = Math.min(nextChange != null ? nextChange : Infinity, (Math.floor(now / 1e3) + 1) * 1e3);
+      }
+    }
     const { payload, warnings } = (0, import_render.renderLayout)(picked, page.elements, display);
     return {
       payload: page.wait ? { ...payload, repeat: 1 } : payload,

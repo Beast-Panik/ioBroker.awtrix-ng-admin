@@ -409,6 +409,9 @@ function renderClassic(picked, resolved, display) {
   if (mainText) {
     const speed = mainText.element.type === "text" ? mainText.element.speed : void 0;
     payload.scroll = { mode: "loop", whenFits: "scroll", ...speed ? { speed } : {} };
+    if (resolved[0].element.id === "_timer") {
+      payload.textInFront = true;
+    }
   }
   return { payload, warnings };
 }
