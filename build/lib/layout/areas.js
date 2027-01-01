@@ -28,6 +28,7 @@ __export(areas_exports, {
   contentElement: () => contentElement,
   isClockKind: () => isClockKind,
   isClockSource: () => isClockSource,
+  isOutdated: () => isOutdated,
   normalizeAreas: () => normalizeAreas,
   pixelsPerSecond: () => pixelsPerSecond,
   resolveArea: () => resolveArea,
@@ -55,6 +56,8 @@ function pixelsPerSecond(percent = 100) {
 const MIN_INTERVAL = 2;
 const MAX_INTERVAL = 600;
 const MAX_CONTENTS = 12;
+const MAX_AGE_MINUTES = 10080;
+const OUTDATED_VALUE = "--";
 const ICON_WIDTH = 8;
 const ICON_GAP = 2;
 const KINDS = ["text", "iconText", "icon", "progress", "chart"];
@@ -83,6 +86,14 @@ function ticks(content) {
   }
   return content.kind === "seconds" || !!content.seconds || content.kind !== "binary" && !!content.blink;
 }
+function outdatedAt(content, state) {
+  const applies = content.source === "state" && (content.kind === "text" || content.kind === "iconText");
+  return applies && content.maxAge && (state == null ? void 0 : state.ts) ? state.ts + content.maxAge * 6e4 : void 0;
+}
+function isOutdated(content, state, now) {
+  const at = outdatedAt(content, state);
+  return at !== void 0 && now >= at;
+}
 function normalizeContent(raw) {
   var _a, _b, _c;
   if (!raw || typeof raw !== "object") {
@@ -106,6 +117,9 @@ function normalizeContent(raw) {
   };
   if (["small", "bold", "medium", "large"].includes(c.size)) {
     result.size = c.size;
+  }
+  if (source === "state" && typeof c.maxAge === "number" && c.maxAge > 0) {
+    result.maxAge = Math.min(Math.max(Math.round(c.maxAge), 1), MAX_AGE_MINUTES);
   }
   if (source === "timer") {
     if (result.kind === "chart") {
@@ -303,7 +317,7 @@ function fitSmallParts(content, value, now, width, height) {
   );
 }
 function resolveArea(area, content, size, ctx, clock) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
   const box = area.places[size].box;
   const { timer } = ctx;
   if (content.source === "timer" && timer) {
@@ -322,7 +336,7 @@ function resolveArea(area, content, size, ctx, clock) {
   let [x, , w] = box;
   const [, y, , h] = box;
   const element = contentElement(content, box);
-  const resolved = (0, import_resolve.resolveElement)(element, ctx);
+  let resolved = (0, import_resolve.resolveElement)(element, ctx);
   let value = ((_a = resolved.text) != null ? _a : "").trim();
   if (content.source === "text") {
     value = (_b = content.text) != null ? _b : "";
@@ -332,13 +346,17 @@ function resolveArea(area, content, size, ctx, clock) {
     value = timerValue(content, ctx, clock);
   } else if (isClockSource(content.source)) {
     value = (0, import_clock.clockText)(content.source, clock.now, clock.lang, content);
+  } else if (content.oid && isOutdated(content, ctx.state(content.oid), clock.now.getTime())) {
+    value = OUTDATED_VALUE;
+    content = { ...content, after: void 0 };
+    resolved = { ...resolved, color: (_c = content.color) != null ? _c : "#FFFFFF" };
   }
-  const shown = `${(_c = content.before) != null ? _c : ""}${value}${(_d = content.after) != null ? _d : ""}`;
+  const shown = `${(_d = content.before) != null ? _d : ""}${value}${(_e = content.after) != null ? _e : ""}`;
   const small = (0, import_fonts.textWidth)(shown, "small");
   const hasIcon = content.kind === "iconText" && !!content.icon && w > ICON_WIDTH + ICON_GAP && h >= ICON_WIDTH;
   const room = hasIcon ? w - ICON_WIDTH - ICON_GAP : w;
-  const moving = ticks(content) ? "never" : (_e = content.scroll) != null ? _e : "auto";
-  const wanted = (_f = content.size) != null ? _f : "auto";
+  const moving = ticks(content) ? "never" : (_f = content.scroll) != null ? _f : "auto";
+  const wanted = (_g = content.size) != null ? _g : "auto";
   const wantsDouble = moving !== "always" && (wanted === "auto" || wanted === "large");
   const mini = moving === "always" ? void 0 : fitSmallParts(content, value, clock.now, room, h);
   const tight = mini ? mini.tight : wantsDouble && isDigits(content) && h >= 10 && !(0, import_render.fitsDoubled)(shown, room, h) && (0, import_clock.drawnWidth)(shown, "small", 2, true) <= room;
@@ -364,7 +382,7 @@ function resolveArea(area, content, size, ctx, clock) {
         type: "icon",
         box: [start, y + Math.floor((h - ICON_WIDTH) / 2), ICON_WIDTH, ICON_WIDTH],
         source: "static",
-        icon: (_g = content.icon) != null ? _g : ""
+        icon: (_h = content.icon) != null ? _h : ""
       },
       icon: content.icon
     });
@@ -373,7 +391,7 @@ function resolveArea(area, content, size, ctx, clock) {
     align = "start";
   }
   const scrolls = moving === "always" || moving !== "never" && width > w;
-  const speed = SCROLL_SPEED[(_h = content.speed) != null ? _h : "normal"];
+  const speed = SCROLL_SPEED[(_i = content.speed) != null ? _i : "normal"];
   const colored = parts.some((part) => part.color !== void 0);
   const drawn = !scrolls && (!!mini || tight || bold || content.source === "time" && !!content.blink || colored && parts.every((part) => (0, import_clock.canDraw)(part.text, font)));
   if (drawn) {
@@ -384,7 +402,7 @@ function resolveArea(area, content, size, ctx, clock) {
       commands: (0, import_clock.partCommands)([x, y, w, h], parts, {
         x: free <= 0 || align === "start" ? 0 : align === "end" ? free : Math.floor(free / 2),
         top: Math.floor((h - (0, import_fonts.fontMetrics)(font).capHeight * scale) / 2),
-        color: (_i = resolved.color) != null ? _i : "#FFFFFF",
+        color: (_j = resolved.color) != null ? _j : "#FFFFFF",
         font,
         scale,
         tight
@@ -523,7 +541,12 @@ function resolvePage(areas, states, options) {
         later(calm);
       }
     }
-    if (ticks(contents[state.index])) {
+    const current = contents[state.index];
+    const old = outdatedAt(current, current.oid ? ctx.state(current.oid) : void 0);
+    if (old !== void 0 && old > now) {
+      later(old);
+    }
+    if (ticks(current)) {
       later((Math.floor(now / 1e3) + 1) * 1e3);
     }
     if (resolved.problem) {
@@ -568,6 +591,7 @@ function resolvePage(areas, states, options) {
   contentElement,
   isClockKind,
   isClockSource,
+  isOutdated,
   normalizeAreas,
   pixelsPerSecond,
   resolveArea,

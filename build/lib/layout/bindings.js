@@ -148,7 +148,7 @@ class LayoutBinding {
           continue;
         }
         const state = await this.device.getForeignStateAsync(oid);
-        this.states.set(oid, { val: (_a = state == null ? void 0 : state.val) != null ? _a : void 0, unit: (_b = obj.common) == null ? void 0 : _b.unit });
+        this.states.set(oid, { val: (_a = state == null ? void 0 : state.val) != null ? _a : void 0, unit: (_b = obj.common) == null ? void 0 : _b.unit, ts: state == null ? void 0 : state.ts });
         this.sourceErrors.delete(oid);
         if (subscribe) {
           await this.device.subscribeForeignStatesAsync(oid);
@@ -158,6 +158,14 @@ class LayoutBinding {
         this.sourceErrors.set(oid, `state ${oid}: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
+  }
+  /**
+   * Current value of a state
+   *
+   * @param id - state id
+   */
+  getState(id) {
+    return this.states.get(id);
   }
   /** The state is used by the layout */
   usesState(id) {
@@ -177,6 +185,7 @@ class LayoutBinding {
       return false;
     }
     const val = (_a = state == null ? void 0 : state.val) != null ? _a : void 0;
+    info.ts = state == null ? void 0 : state.ts;
     if (info.val === val) {
       return false;
     }

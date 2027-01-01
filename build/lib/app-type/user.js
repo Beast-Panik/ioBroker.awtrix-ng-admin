@@ -293,7 +293,7 @@ var AppType;
         this.scheduleValueChange();
       }
       const { binding } = this.page;
-      if (binding.stateChanged(id, state)) {
+      if (this.page.stateChanged(id, state)) {
         this.scheduleValueChange();
       }
       const prefix = this.getInputPrefix();

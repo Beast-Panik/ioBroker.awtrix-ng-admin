@@ -52,6 +52,19 @@ class AreaPage {
     return this.areas.flatMap((a) => a.contents.filter((c) => c.source === "input").map((c) => c.id));
   }
   /**
+   * New value of a state
+   *
+   * @param id - state id
+   * @param state - new state
+   * @returns the page has to be transferred again (other value, or the first one after an outdated value)
+   */
+  stateChanged(id, state) {
+    const now = Date.now();
+    const outdated = () => this.areas.some((a) => a.contents.some((c) => c.oid === id && (0, import_areas.isOutdated)(c, this.binding.getState(id), now)));
+    const before = outdated();
+    return this.binding.stateChanged(id, state) || before !== outdated();
+  }
+  /**
    * Payload with the current contents and values
    *
    * @param now - current time
