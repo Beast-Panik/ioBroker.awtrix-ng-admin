@@ -32,6 +32,7 @@ import type { DeviceConfig } from './device-config';
 import type { DisplayInfo } from './layout/render';
 import { appMatchesDevice, boardName } from './device-config';
 import type { TimerEntry } from './layout/timer';
+import { RAINBOW_PREFIX, rainbowGif, rainbowIcon } from './layout/timer-style';
 import { DEVICE_OBJECTS } from './device-objects';
 import { normalizeDeviceId } from './discovery';
 import { screenToSvg } from './screen';
@@ -212,6 +213,8 @@ export class AwtrixDevice extends EventEmitter {
     private initializingApps = false;
     /** timers whose end has been shown */
     private readonly endedTimers = new Set<string>();
+    /** animated icons for timers which are stored on the device */
+    private readonly rainbows = new Map<string, Promise<boolean>>();
     private refreshStateTimeout: ioBroker.Timeout | undefined;
     private downloadScreenContentInterval: ioBroker.Interval | undefined;
     private firmwareUpdateBusy: boolean;
@@ -889,7 +892,9 @@ export class AwtrixDevice extends EventEmitter {
 
         // same icon as .gif and .jpg is just listed once
         const names = new Set(
-            fileList.files.filter(f => /\.(gif|jpg)$/i.test(f.name)).map(f => f.name.replace(/\.(gif|jpg)$/i, '')),
+            fileList.files
+                .filter(f => /\.(gif|jpg)$/i.test(f.name) && !f.name.startsWith(RAINBOW_PREFIX))
+                .map(f => f.name.replace(/\.(gif|jpg)$/i, '')),
         );
 
         return [...names]
@@ -897,8 +902,42 @@ export class AwtrixDevice extends EventEmitter {
             .map(name => ({ value: name, label: name }));
     }
 
+    /**
+     * Stores the animated rainbow for timers on the device if it is missing
+     *
+     * @param size - size of the page
+     * @param size.width - width in pixels
+     * @param size.height - height in pixels
+     */
+    public ensureRainbow(size: { width: number; height: number }): Promise<boolean> {
+        const name = rainbowIcon(size.width, size.height);
+        let stored = this.rainbows.get(name);
+        if (!stored) {
+            stored = (async () => {
+                try {
+                    const { files } = this.apiClient!;
+                    if (!(await files.list('/ICONS')).files.some(f => f.name === `${name}.gif`)) {
+                        await files.uploadIcon(`${name}.gif`, rainbowGif(size.width, size.height));
+                    }
+                    return true;
+                } catch (error) {
+                    this.log.warn(`Unable to store the rainbow for timers: ${this.errorToString(error)}`);
+                    return false;
+                }
+            })();
+            this.rainbows.set(name, stored);
+        }
+        return stored;
+    }
+
+    /** Checks again whether the rainbow is on the device (e.g. after an app was refused) */
+    public forgetRainbow(): void {
+        this.rainbows.clear();
+    }
+
     private async setApiConnected(connection: boolean): Promise<void> {
         if (connection !== this.apiConnected) {
+            this.forgetRainbow();
             await this.setStateChangedAsync('info.connection', { val: connection, ack: true });
             this.apiConnected = connection;
             await this.adapter.updateConnectionState();

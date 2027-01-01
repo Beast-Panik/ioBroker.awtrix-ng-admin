@@ -143,6 +143,9 @@ export namespace AppType {
                     'page',
                     result.warnings.join('; ') || null,
                 );
+                if (!refreshed && this.page.timer?.style === 'rainbow') {
+                    this.device.forgetRainbow();
+                }
                 if (refreshed && this.page.timer) {
                     await this.showTimer(comesAndGoes && isNew);
                 }

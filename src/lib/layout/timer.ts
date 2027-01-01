@@ -23,6 +23,12 @@ export type TimerText = 'left' | 'name' | 'end';
 /** What happens on the clock when a timer has ended */
 export type TimerEnd = 'message' | 'sound' | 'none';
 
+/**
+ * How the time left is drawn behind the areas - bar: bar across the whole display, frame: frame that gets shorter on
+ * both sides, rainbow: the same with a running rainbow, none: not at all
+ */
+export type TimerStyle = 'bar' | 'frame' | 'rainbow' | 'none';
+
 /** Settings of an app with a timer */
 export interface TimerOptions {
     /** the app stays in the loop while no timer is running */
@@ -35,6 +41,14 @@ export interface TimerOptions {
     nextOnly?: boolean;
     /** object ids of the Echos (missing = all) */
     devices?: string[];
+    /** default: bar */
+    style?: TimerStyle;
+    /** color of the bar or frame */
+    color?: string;
+    /** color for the last seconds */
+    endColor?: string;
+    /** last seconds with the other color (default 60, 0 = never), at most the last third of the timer */
+    endSeconds?: number;
 }
 
 /** Several timers take turns after this time */
@@ -47,12 +61,18 @@ export const TIMER_TURN_MS = 5000;
  */
 export function normalizeTimerOptions(raw: unknown): TimerOptions {
     const t = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    const isColor = (value: unknown): value is string => typeof value === 'string' && /^#[0-9A-Fa-f]{6}$/.test(value);
+    const seconds = typeof t.endSeconds === 'number' && Number.isFinite(t.endSeconds) ? t.endSeconds : undefined;
     return {
         ...(t.always === true ? { always: true } : {}),
         ...(t.hold === true ? { hold: true } : {}),
         ...(t.end === 'sound' || t.end === 'none' ? { end: t.end } : {}),
         ...(t.nextOnly === true ? { nextOnly: true } : {}),
         ...(Array.isArray(t.devices) ? { devices: t.devices.filter(d => typeof d === 'string') } : {}),
+        ...(t.style === 'frame' || t.style === 'rainbow' || t.style === 'none' ? { style: t.style } : {}),
+        ...(isColor(t.color) ? { color: t.color } : {}),
+        ...(isColor(t.endColor) ? { endColor: t.endColor } : {}),
+        ...(seconds !== undefined ? { endSeconds: Math.min(Math.max(Math.round(seconds), 0), 86_400) } : {}),
     };
 }
 

@@ -267,7 +267,7 @@ Der Tab **Apps** der Instanz-Konfiguration zeigt alle Apps als Kacheln mit Live-
 | Mehrere Bereiche | das Display ist geteilt, jeder Bereich zeigt eigene Inhalte |
 | Wert anzeigen, Wert mit Symbol, Zwei Werte | Werte von Datenpunkten mit Einheit |
 | Balken, Diagramm | wie voll ein Wert ist, Verlauf der letzten Werte |
-| Alexa-Timer | Restzeit eines laufenden Timers mit Balken |
+| Alexa-Timer | Restzeit eines laufenden Timers vor einem großen Balken |
 | Per Skript | dein Skript schreibt den Text |
 | Laufschrift | ein eigener Text, der durchläuft |
 
@@ -323,11 +323,15 @@ Der Inhalt „Timer“ zeigt die Restzeit (immer als `00:12:34`), den Namen des 
 
 | Einstellung | Wirkung |
 | --- | --- |
+| Restzeit darstellen als | **Großer Balken im Hintergrund** (Vorgabe): füllt die ganze Anzeige und wird kürzer. **Rahmen einfarbig:** läuft von oben in der Mitte nach beiden Seiten ab. **Rahmen Regenbogen:** dasselbe mit einem umlaufenden Farbverlauf. **Nur die Zeit:** ohne Darstellung. |
+| Farbe, andere Farbe in den letzten Sekunden | für Balken und einfarbigen Rahmen, vorgegeben sind 60 Sekunden. Bei kurzen Timern gilt sie höchstens für das letzte Drittel. |
 | App nur zeigen, solange ein Timer läuft | Ohne Timer ist die App nicht auf der Uhr. Ausgeschaltet bleibt sie in der Schleife, der Timer-Inhalt wird ohne Timer ausgelassen. |
 | Dauerhaft anzeigen, bis der Timer endet | Die Uhr wechselt beim Start eines Timers zur App und bleibt dort. Sonst erscheint sie im Wechsel mit den anderen Apps. |
 | Mehrere Timer abwechselnd zeigen | Wechsel alle 5 Sekunden. Ausgeschaltet zeigt die App nur den nächsten Timer. |
 | Wenn ein Timer abgelaufen ist | Meldung, Meldung mit Ton oder nichts. Abgebrochene Timer lösen keine Meldung aus. |
 | Echo-Geräte | welche Echos berücksichtigt werden. Alexa-Apps und Multiroom-Gruppen stehen nicht zur Auswahl, ihre Timer zählen aber mit, solange alle Geräte gewählt sind. |
+
+Für den Regenbogen legt der Adapter auf der Uhr das animierte Symbol `ioBrokerRainbow52x16` ab. Uhren mit 32x8 Pixeln können das nicht: Dort springt der Verlauf einmal pro Sekunde weiter, und neben dem Rahmen bleibt nur Platz für eine kleine Zeile.
 
 Die Timer kommen über die Amazon-Server. Verlass dich bei Wichtigem auf den Ton des Echos, nicht allein auf die Uhr.
 

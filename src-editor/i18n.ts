@@ -97,6 +97,15 @@ const TEXTS: Record<string, string> = {
     tt_name:
         'Name of the timer|Name des Timers|Название таймера|Nome do temporizador|Naam van de timer|Nom du minuteur|Nome del timer|Nombre del temporizador|Nazwa minutnika|Назва таймера|计时器名称',
     tt_end: 'Time when it ends|Uhrzeit des Endes|Время окончания|Hora do fim|Eindtijd|Heure de fin|Ora di fine|Hora de fin|Godzina zakończenia|Час завершення|结束时刻',
+    timerStyle:
+        'Show the time left as|Restzeit darstellen als|Показывать остаток как|Mostrar o tempo restante como|Resterende tijd tonen als|Afficher le temps restant en|Mostra il tempo rimanente come|Mostrar el tiempo restante como|Pokaż pozostały czas jako|Показувати залишок як|剩余时间显示为',
+    ts_bar: 'Large bar in the background|Großer Balken im Hintergrund|Большая полоса на фоне|Barra grande no fundo|Grote balk op de achtergrond|Grande barre en arrière-plan|Barra grande sullo sfondo|Barra grande de fondo|Duży pasek w tle|Велика смуга на тлі|背景大进度条',
+    ts_frame:
+        'Frame, one color|Rahmen einfarbig|Рамка одного цвета|Moldura de uma cor|Kader in één kleur|Cadre d’une couleur|Cornice a tinta unita|Marco de un color|Ramka jednokolorowa|Рамка одного кольору|单色边框',
+    ts_rainbow:
+        'Frame, rainbow|Rahmen Regenbogen|Рамка-радуга|Moldura arco-íris|Kader regenboog|Cadre arc-en-ciel|Cornice arcobaleno|Marco arcoíris|Ramka tęczowa|Рамка-веселка|彩虹边框',
+    ts_none:
+        'Numbers only|Nur die Zeit|Только время|Só o tempo|Alleen de tijd|Seulement le temps|Solo il tempo|Solo el tiempo|Tylko czas|Лише час|仅时间',
     timerLimit:
         'Other color for the last seconds|Andere Farbe in den letzten Sekunden|Другой цвет в последние секунды|Outra cor nos últimos segundos|Andere kleur in de laatste seconden|Autre couleur les dernières secondes|Altro colore negli ultimi secondi|Otro color en los últimos segundos|Inny kolor w ostatnich sekundach|Інший колір в останні секунди|最后几秒使用其他颜色',
     timerOnly:

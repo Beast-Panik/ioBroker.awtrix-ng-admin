@@ -8,10 +8,11 @@ import type { Area, AreaState } from './areas';
 import { contentElement, resolvePage, usesTimer, visibleAreas } from './areas';
 import { LayoutBinding, formatNumber, historyCharts } from './bindings';
 import type { AppLayout, Box } from './model';
-import { LAYOUT_VERSION } from './model';
+import { LAYOUT_VERSION, parseSizeKey } from './model';
 import { pickVariant, renderLayout } from './render';
 import type { TimerEntry, TimerOptions } from './timer';
 import { nextTimerChange, normalizeTimerOptions, pickTimer, sampleTimer, selectTimers } from './timer';
+import { timerElements } from './timer-style';
 
 export interface PageRender {
     payload?: AppPayload;
@@ -98,17 +99,31 @@ export class AreaPage {
         const charts = historyCharts(this.binding.layout.variants.all.elements);
         await this.binding.refreshHistory(charts);
 
+        const timer = timers && this.timer && pickTimer(timers, this.timer, now);
         const page = resolvePage(this.areas, this.states, {
             size: picked.key,
             regions: display.layouts,
             ctx: {
                 ...this.binding.context(undefined, (value, decimals) => formatNumber(this.device, value, decimals)),
-                timer: timers && this.timer && pickTimer(timers, this.timer, now),
+                timer,
             },
             now,
             lang: this.device.adapter.language ?? 'en',
         });
-        const nextChange = timers && this.timer && nextTimerChange(timers, this.timer, now);
+        let nextChange = timers && this.timer && nextTimerChange(timers, this.timer, now);
+        if (timer && this.timer) {
+            const size = parseSizeKey(picked.key)!;
+            let options = this.timer;
+            if (options.style === 'rainbow' && display.layouts && !(await this.device.ensureRainbow(size))) {
+                options = { ...options, style: 'frame' };
+                page.warnings.push('the rainbow could not be stored on the device');
+            }
+            const behind = timerElements(timer, options, { ...size, regions: display.layouts }, now, this.background);
+            if (behind.length) {
+                page.elements.unshift(...behind);
+                nextChange = Math.min(nextChange ?? Infinity, (Math.floor(now / 1000) + 1) * 1000);
+            }
+        }
         const { payload, warnings } = renderLayout(picked, page.elements, display);
 
         return {

@@ -35,8 +35,15 @@ import type { Box, TextElement, Thresholds } from '../src/lib/layout/model';
 import type { IconPixels, Pixels } from '../src/lib/layout/pixels';
 import { pagePixels } from '../src/lib/layout/pixels';
 import type { ValueContext } from '../src/lib/layout/resolve';
-import type { TimerEnd, TimerEntry, TimerOptions, TimerText } from '../src/lib/layout/timer';
+import type { TimerEnd, TimerEntry, TimerOptions, TimerStyle, TimerText } from '../src/lib/layout/timer';
 import { normalizeTimerOptions, pickTimer, sampleTimer, selectTimers } from '../src/lib/layout/timer';
+import {
+    RAINBOW_PREFIX,
+    TIMER_COLORS,
+    TIMER_END_SECONDS,
+    rainbowPixels,
+    timerElements,
+} from '../src/lib/layout/timer-style';
 import { translate } from './i18n';
 import { adapterInstance } from './instance';
 
@@ -54,7 +61,7 @@ interface AppEntry {
 }
 
 /** What the preview needs of an app */
-type PreviewApp = Pick<AppEntry, 'areas' | 'timer'> & { name?: string };
+type PreviewApp = Pick<AppEntry, 'areas' | 'timer' | 'background'> & { name?: string };
 
 interface DisplayEntry {
     name: string;
@@ -220,15 +227,7 @@ const TEMPLATES: Template[] = [
     {
         key: 'timer',
         states: 0,
-        make: () => [
-            area(
-                'a1',
-                [content('left', 'timer', WHITE, { thresholds: { below: { value: 60, color: '#FF5030' } } })],
-                [0, 0, 52, 10],
-                [0, 0, 32, 6],
-            ),
-            area('a2', [content('bar', 'timer', GREEN, { kind: 'progress' })], [2, 12, 48, 3], [1, 7, 30, 1]),
-        ],
+        make: () => [area('a1', [content('left', 'timer', WHITE)], FULL, SMALL)],
     },
     { key: 'value', states: 1, make: ([oid]) => [area('a1', [content('c1', 'state', WHITE, { oid })], FULL, SMALL)] },
     {
@@ -719,13 +718,14 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
             states = new Map();
             this.#pages.set(key, states);
         }
-        const page = resolvePage(app.areas, states, {
-            size,
-            regions: this.#regions(size),
-            ctx: this.#context(app),
-            now: Date.now(),
-            lang: this.systemLang,
-        });
+        const regions = this.#regions(size);
+        const ctx = this.#context(app);
+        const now = Date.now();
+        const page = resolvePage(app.areas, states, { size, regions, ctx, now, lang: this.systemLang });
+        const [width, height] = DIMS[size];
+        page.elements.unshift(
+            ...timerElements(ctx.timer, app.timer ?? {}, { width, height, regions }, now, app.background),
+        );
         return [page, states];
     }
 
@@ -922,7 +922,7 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
         this.#patch(app => {
             if (source === 'timer' && !usesTimer(app.areas)) {
                 // an app with other contents stays in the loop
-                app.timer = { ...app.timer, always: true };
+                app.timer = { ...app.timer, always: true, style: 'none' };
             }
             const found = app.areas.find(a => a.id === this.#area);
             found?.contents.push({
@@ -1147,19 +1147,16 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
         });
     }
 
-    #paintApp(
-        canvas: HTMLCanvasElement,
-        key: string,
-        app: Pick<AppEntry, 'areas' | 'background'>,
-        size: Size,
-        scale: number,
-    ): void {
+    #paintApp(canvas: HTMLCanvasElement, key: string, app: PreviewApp, size: Size, scale: number): void {
         const [width, height] = DIMS[size];
         const [page, states] = this.#page(`${key} ${size}`, app, size);
         const owner = new Map(app.areas.flatMap(a => a.contents.map(c => [c.id, a.id] as const)));
         const now = Date.now();
         const pixels = pagePixels(page.elements, width, height, {
-            icon: name => this.#icon(name),
+            icon: name =>
+                name.startsWith(RAINBOW_PREFIX)
+                    ? { width, height, pixels: rainbowPixels(width, height, now) }
+                    : this.#icon(name),
             elapsed: id => now - (states.get(owner.get(id) ?? '')?.since ?? now),
             background: app.background,
         });
@@ -2175,8 +2172,11 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
     #timerPanel(app: AppEntry): TemplateResult {
         const options = app.timer ?? {};
         const echos = this.#alexa?.devices ?? [];
-        const set = (change: Partial<TimerOptions>): void =>
-            this.#patch(x => (x.timer = normalizeTimerOptions({ ...x.timer, ...change })));
+        const set = (change: Partial<TimerOptions>, done = true): void =>
+            this.#patch(x => (x.timer = normalizeTimerOptions({ ...x.timer, ...change })), done);
+        const style = options.style ?? 'bar';
+        const colors = style === 'bar' || style === 'frame' ? TIMER_COLORS[style] : undefined;
+        const endSeconds = options.endSeconds ?? TIMER_END_SECONDS;
         const check = (key: 'always' | 'hold' | 'nextOnly', label: string, inverted = false): TemplateResult =>
             html`<label class="check"
                 ><input
@@ -2192,6 +2192,52 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
                 : running
                   ? nothing
                   : html`<p class="muted">${this.#t('timerSample')}</p>`}
+            <label
+                class="field"
+                style="display: block; margin-bottom: 6px"
+                ><span class="label">${this.#t('timerStyle')}</span>${this.#select(
+                    this.#t('timerStyle'),
+                    style,
+                    (['bar', 'frame', 'rainbow', 'none'] as const).map(key => [key, this.#t(`ts_${key}`)]),
+                    // the colors belong to the style
+                    key => set({ style: key as TimerStyle, color: undefined, endColor: undefined }),
+                )}</label
+            >
+            ${colors
+                ? html`<div class="row tight">
+                          <span class="grow">${this.#t('color')}</span>
+                          ${this.#color(
+                              `${this.#t('timerStyle')}: ${this.#t('color')}`,
+                              options.color ?? colors[0],
+                              (color, done) => set({ color }, done),
+                          )}
+                      </div>
+                      <div
+                          class="row tight"
+                          style="margin: 6px 0"
+                      >
+                          <label class="check grow"
+                              ><input
+                                  type="checkbox"
+                                  .checked=${endSeconds > 0}
+                                  @change=${(e: Event) =>
+                                      set({ endSeconds: (e.target as HTMLInputElement).checked ? undefined : 0 })}
+                              />${this.#t('timerLimit')}</label
+                          >
+                          ${endSeconds > 0
+                              ? html`<span style="width: 80px"
+                                        >${this.#number(this.#t('timerLimit'), endSeconds, value =>
+                                            set({ endSeconds: value ?? undefined }),
+                                        )}</span
+                                    >
+                                    ${this.#color(
+                                        `${this.#t('timerStyle')}, ${this.#t('timerLimit')}: ${this.#t('color')}`,
+                                        options.endColor ?? colors[1],
+                                        (endColor, done) => set({ endColor }, done),
+                                    )}`
+                              : nothing}
+                      </div>`
+                : nothing}
             ${check('always', 'timerOnly', true)} ${check('hold', 'timerHold')} ${check('nextOnly', 'timerTurn', true)}
             <label
                 class="field"

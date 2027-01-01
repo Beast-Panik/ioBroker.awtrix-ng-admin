@@ -267,7 +267,7 @@ The tab **Apps** of the instance configuration shows all apps as tiles with a li
 | Several areas | the display is split, each area shows its own contents |
 | Show a value, Value with icon, Two values | values of states with their unit |
 | Bar, Chart | how full a value is, the course of the last values |
-| Alexa timer | time left of a running timer with a bar |
+| Alexa timer | time left of a running timer in front of a large bar |
 | By script | your script writes the text |
 | Scrolling text | your own text that runs across |
 
@@ -323,11 +323,15 @@ The content "Timer" shows the time left (always as `00:12:34`), the name of the 
 
 | Setting | Effect |
 | --- | --- |
+| Show the time left as | **Large bar in the background** (default): fills the whole display and gets shorter. **Frame, one color:** runs out from the middle of the upper edge to both sides. **Frame, rainbow:** the same with colors running around it. **Numbers only:** nothing is drawn. |
+| Color, other color for the last seconds | for the bar and the frame in one color, 60 seconds by default. With short timers it covers the last third at most. |
 | Show the app only while a timer is running | Without a timer the app is not on the clock. Switched off it stays in the loop, the timer is left out while none is running. |
 | Stay on the display until the timer ends | The clock switches to the app when a timer starts and stays there. Else the app appears in turn with the others. |
 | Show several timers in turn | Changes every 5 seconds. Switched off, the app shows the next timer only. |
 | When a timer has ended | Message, message with sound or nothing. Cancelled timers do not cause a message. |
 | Echo devices | which Echos are considered. Alexa apps and multiroom groups are not listed, but their timers count as long as all devices are selected. |
+
+For the rainbow the adapter stores the animated icon `ioBrokerRainbow52x16` on the clock. Clocks with 32x8 pixels cannot show it: there the colors move on once per second, and the frame leaves room for one small line only.
 
 The timers come from the servers of Amazon. For important things rely on the sound of the Echo, not on the clock alone.
 

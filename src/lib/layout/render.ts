@@ -557,6 +557,10 @@ export function renderClassic(picked: PickedVariant, resolved: ResolvedElement[]
     if (mainText) {
         const speed = mainText.element.type === 'text' ? mainText.element.speed : undefined;
         payload.scroll = { mode: 'loop', whenFits: 'scroll', ...(speed ? { speed } : {}) };
+        if (resolved[0].element.id === '_timer') {
+            // the bar or frame of a timer is behind the text
+            payload.textInFront = true;
+        }
     }
 
     return { payload, warnings };
