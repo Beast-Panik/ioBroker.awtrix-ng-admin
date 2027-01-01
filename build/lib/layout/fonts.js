@@ -129,6 +129,14 @@ const FONT_METRICS = {
     above: 1
   }
 };
+FONT_METRICS.bold = {
+  ...FONT_METRICS.small,
+  widths: {
+    ...FONT_METRICS.small.widths,
+    ...Object.fromEntries([..."0123456789"].map((digit) => [digit, 6])),
+    "-": 3
+  }
+};
 function fontMetrics(font) {
   if (font && FONT_METRICS[font]) {
     return FONT_METRICS[font];

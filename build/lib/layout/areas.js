@@ -42,6 +42,7 @@ var import_model = require("./model");
 var import_resolve = require("./resolve");
 var import_fonts = require("./fonts");
 var import_render = require("./render");
+var import_glyphs = require("./glyphs");
 var import_clock = require("./clock");
 var import_timer = require("./timer");
 const SCROLL_SPEED = { slow: 50, normal: 100, fast: 200 };
@@ -58,6 +59,7 @@ const ICON_WIDTH = 8;
 const ICON_GAP = 2;
 const KINDS = ["text", "iconText", "icon", "progress", "chart"];
 const MEDIUM_FONT = "matrix-chunky8x6";
+const BOLD_FONT = "bold";
 const SOURCES = ["state", "text", "time", "date", "weekday", "timer", "input", "history"];
 function oneOf(value, allowed, fallback) {
   return allowed.includes(value) ? value : fallback;
@@ -102,7 +104,7 @@ function normalizeContent(raw) {
     unit: c.unit !== false,
     ...isClockSource(source) ? (0, import_clock.normalizeClockOptions)(c) : {}
   };
-  if (["small", "medium", "large"].includes(c.size)) {
+  if (["small", "bold", "medium", "large"].includes(c.size)) {
     result.size = c.size;
   }
   if (source === "timer") {
@@ -286,7 +288,7 @@ function fitSmallParts(content, value, now, width, height) {
   var _a;
   const size = (_a = content.size) != null ? _a : "auto";
   const parts = textParts({ ...content, leadingZero: true }, value, now, true);
-  if (size === "small" || !parts.some((part) => part.small) || parts.every((part) => part.small)) {
+  if (size === "small" || size === "bold" || !parts.some((part) => part.small) || parts.every((part) => part.small)) {
     return void 0;
   }
   const styles = [
@@ -343,7 +345,11 @@ function resolveArea(area, content, size, ctx, clock) {
   const doubled = mini ? mini.scale === 2 : tight || wantsDouble && (0, import_render.fitsDoubled)(shown, room, h);
   const fitsMedium = h >= 8 && (moving !== "never" || (0, import_fonts.textWidth)(shown, MEDIUM_FONT) <= room);
   const medium = !doubled && (!!mini || fitsMedium) && (!!mini || wanted === "medium" || wanted === "large" || wanted === "auto" && moving === "always" && h >= 10);
-  const font = medium ? MEDIUM_FONT : "small";
+  const bold = wanted === "bold" && moving !== "always" && (0, import_clock.drawnWidth)(shown, BOLD_FONT) <= room && [...shown].every((char) => {
+    var _a2;
+    return char === " " || !!((_a2 = (0, import_glyphs.glyphRows)(BOLD_FONT, char)) == null ? void 0 : _a2.length);
+  });
+  const font = medium ? MEDIUM_FONT : bold ? BOLD_FONT : "small";
   const parts = textParts(content, value, clock.now, !!mini);
   const drawnParts = (0, import_clock.partsWidth)(parts, { font, scale: doubled ? 2 : 1, tight });
   const width = mini ? drawnParts : tight ? (0, import_clock.drawnWidth)(shown, "small", 2, true) : doubled ? small * 2 : (0, import_fonts.textWidth)(shown, font);
@@ -369,7 +375,7 @@ function resolveArea(area, content, size, ctx, clock) {
   const scrolls = moving === "always" || moving !== "never" && width > w;
   const speed = SCROLL_SPEED[(_h = content.speed) != null ? _h : "normal"];
   const colored = parts.some((part) => part.color !== void 0);
-  const drawn = !scrolls && (!!mini || tight || content.source === "time" && !!content.blink || colored && parts.every((part) => (0, import_clock.canDraw)(part.text, font)));
+  const drawn = !scrolls && (!!mini || tight || bold || content.source === "time" && !!content.blink || colored && parts.every((part) => (0, import_clock.canDraw)(part.text, font)));
   if (drawn) {
     const scale = doubled ? 2 : 1;
     const free = w - drawnParts;
