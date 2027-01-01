@@ -26,6 +26,10 @@ The adapter is under development (0.x): the middle number rises with new functio
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### 0.6.0 (2027-01-01)
+
+* (@Beast-Panik) App editor: values of states can be replaced by "--" if there was no new value for a set time (e.g. a sensor that does not send anymore)
+
 ### 0.5.0 (2027-01-01)
 
 * (@Beast-Panik) App editor: new size "Small, wide and bold digits" for values in areas with a height of 5 pixels
