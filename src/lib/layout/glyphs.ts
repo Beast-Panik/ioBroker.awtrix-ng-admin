@@ -427,6 +427,37 @@ export const GLYPHS: Record<string, Record<string, string>> = {
 };
 
 /**
+ * Digits and signs of the font "bold": 5 pixels wide with thick vertical lines, 5 rows high. Not a font of the clocks -
+ * such texts are always drawn by the adapter. All other characters are those of the font "small".
+ */
+const BOLD: Readonly<Record<string, readonly string[]>> = {
+    0: ['#####', '##.##', '##.##', '##.##', '#####'],
+    1: ['.###.', '..##.', '..##.', '..##.', '.####'],
+    2: ['#####', '...##', '#####', '##...', '#####'],
+    3: ['#####', '...##', '.####', '...##', '#####'],
+    4: ['##.##', '##.##', '#####', '...##', '...##'],
+    5: ['#####', '##...', '#####', '...##', '#####'],
+    6: ['#####', '##...', '#####', '##.##', '#####'],
+    7: ['#####', '...##', '...##', '...##', '...##'],
+    8: ['#####', '##.##', '#####', '##.##', '#####'],
+    9: ['#####', '##.##', '#####', '...##', '#####'],
+    '-': ['..', '..', '##', '..', '..'],
+};
+
+GLYPHS.bold = {
+    ...GLYPHS.small,
+    ...Object.fromEntries(
+        Object.entries(BOLD).map(([char, rows]) => [
+            char,
+            // row 0 is the row above the text
+            `0${rows
+                .map(row => [...row].reduce((bits, pixel, x) => bits + (pixel === '#' ? 2 ** x : 0), 0).toString(32))
+                .join('')}`,
+        ]),
+    ),
+};
+
+/**
  * Rows of a glyph (bit 0 = left column), row 0 one above the y of the draw command - undefined for unknown fonts
  *
  * @param font - name of the font

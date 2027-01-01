@@ -127,6 +127,26 @@ describe('layout/clock', () => {
         assert.equal(height('medium'), 7);
     });
 
+    it('draws wide digits if the text fits, else small ones', () => {
+        const box: Box = [1, 11, 22, 5];
+        const lines = (text: string, more: Partial<AreaContent> = {}): string[] =>
+            draw(pageOf(areaWith({ source: 'text', text, size: 'bold', ...more }, box), now), 52, 16)
+                .slice(11)
+                .map(line => line.slice(1, 23));
+        assert.deepEqual(lines('10.4°'), [
+            '.###..#####...##.##.##',
+            '..##..##.##...##.##.##',
+            '..##..##.##...#####...',
+            '..##..##.##......##...',
+            '.####.#####.#....##...',
+        ]);
+        // 25 pixels: too wide
+        const still = { scroll: 'never' } as const;
+        assert.deepEqual(lines('-10.4°', still), lines('-10.4°', { ...still, size: 'small' }));
+        const [area] = areaWith({ source: 'text', text: '9', size: 'bold' }, box);
+        assert.equal(area.contents[0].size, 'bold');
+    });
+
     it('shows small seconds at the bottom or top of the other digits', () => {
         const lines = (c: Partial<AreaContent>, box: Box = [0, 0, 52, 10], size = '52x16'): string[] => {
             const page = pageOf(areaWith({ source: 'time', seconds: true, ...c }, box, size), now, size);

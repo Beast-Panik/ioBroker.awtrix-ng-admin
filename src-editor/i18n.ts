@@ -276,6 +276,7 @@ const TEXTS: Record<string, string> = {
     size: 'Size of the text|Schriftgröße|Размер текста|Tamanho do texto|Tekstgrootte|Taille du texte|Dimensione del testo|Tamaño del texto|Rozmiar tekstu|Розмір тексту|文字大小',
     z_auto: 'As large as possible|So groß wie möglich|Как можно крупнее|O maior possível|Zo groot mogelijk|Aussi grand que possible|Il più grande possibile|Lo más grande posible|Możliwie największy|Якомога більший|尽可能大',
     z_small: 'Small|Klein|Маленький|Pequeno|Klein|Petite|Piccolo|Pequeño|Mały|Малий|小',
+    z_bold: 'Small, wide and bold digits|Klein, Ziffern breit und fett|Мелкий, цифры широкие и жирные|Pequeno, dígitos largos e em negrito|Klein, brede en vette cijfers|Petit, chiffres larges et gras|Piccolo, cifre larghe e in grassetto|Pequeño, cifras anchas y en negrita|Mały, cyfry szerokie i pogrubione|Малий, цифри широкі й жирні|小，数字加宽加粗',
     z_medium: 'Medium|Mittel|Средний|Médio|Middel|Moyenne|Medio|Mediano|Średni|Середній|中',
     z_large: 'Large|Groß|Крупный|Grande|Groot|Grande|Grande|Grande|Duży|Великий|大',
     w_small:

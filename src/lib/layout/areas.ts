@@ -11,6 +11,7 @@ import type { ResolvedElement, ValueContext } from './resolve';
 import { resolveElement } from './resolve';
 import { fontMetrics, textWidth } from './fonts';
 import { cutPieces, fitsDoubled } from './render';
+import { glyphRows } from './glyphs';
 import type { ClockKind, ClockOptions, ClockSource, TextPart } from './clock';
 import {
     CLOCK_KINDS,
@@ -35,8 +36,8 @@ export type ContentSource = 'state' | 'text' | 'time' | 'date' | 'weekday' | 'ti
 /** auto: scrolls if the text is too long, always, never */
 export type ContentScroll = 'auto' | 'always' | 'never';
 export type ContentSpeed = 'slow' | 'normal' | 'fast';
-/** auto: as large as the area allows, small: 5 pixels, medium: 8 pixels, large: 10 pixels high */
-export type ContentSize = 'auto' | 'small' | 'medium' | 'large';
+/** auto: as large as the area allows, small: 5 pixels, bold: 5 pixels with wide digits, medium: 8 pixels, large: 10 pixels high */
+export type ContentSize = 'auto' | 'small' | 'bold' | 'medium' | 'large';
 
 /** Text before / after a value: as large as the value, or small at its bottom or top */
 export type PartSize = 'same' | 'bottom' | 'top';
@@ -118,6 +119,8 @@ const ICON_GAP = 2;
 const KINDS: readonly ContentKind[] = ['text', 'iconText', 'icon', 'progress', 'chart'];
 /** Font of medium texts */
 const MEDIUM_FONT = 'matrix-chunky8x6';
+/** Small font with wide digits, drawn by the adapter */
+const BOLD_FONT = 'bold';
 const SOURCES: readonly ContentSource[] = ['state', 'text', 'time', 'date', 'weekday', 'timer', 'input', 'history'];
 
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
@@ -169,7 +172,7 @@ function normalizeContent(raw: unknown): AreaContent | undefined {
         unit: c.unit !== false,
         ...(isClockSource(source) ? normalizeClockOptions(c) : {}),
     };
-    if (['small', 'medium', 'large'].includes(c.size as string)) {
+    if (['small', 'bold', 'medium', 'large'].includes(c.size as string)) {
         result.size = c.size as ContentSize;
     }
     if (source === 'timer') {
@@ -407,7 +410,7 @@ function fitSmallParts(
     const size = content.size ?? 'auto';
     // measured with two digits for the hour, so the size stays the same all day
     const parts = textParts({ ...content, leadingZero: true }, value, now, true);
-    if (size === 'small' || !parts.some(part => part.small) || parts.every(part => part.small)) {
+    if (size === 'small' || size === 'bold' || !parts.some(part => part.small) || parts.every(part => part.small)) {
         return undefined;
     }
     const styles = [
@@ -502,7 +505,13 @@ export function resolveArea(
         !doubled &&
         (!!mini || fitsMedium) &&
         (!!mini || wanted === 'medium' || wanted === 'large' || (wanted === 'auto' && moving === 'always' && h >= 10));
-    const font = medium ? MEDIUM_FONT : 'small';
+    // wide digits only if the whole text fits, else the small font (which may scroll)
+    const bold =
+        wanted === 'bold' &&
+        moving !== 'always' &&
+        drawnWidth(shown, BOLD_FONT) <= room &&
+        [...shown].every(char => char === ' ' || !!glyphRows(BOLD_FONT, char)?.length);
+    const font = medium ? MEDIUM_FONT : bold ? BOLD_FONT : 'small';
     const parts = textParts(content, value, clock.now, !!mini);
     const drawnParts = partsWidth(parts, { font, scale: doubled ? 2 : 1, tight });
     const width = mini
@@ -537,11 +546,12 @@ export function resolveArea(
     const scrolls = moving === 'always' || (moving !== 'never' && width > w);
     const speed = SCROLL_SPEED[content.speed ?? 'normal'];
     const colored = parts.some(part => part.color !== undefined);
-    // small parts, parts with their own colors and blinking colons: drawn by the adapter
+    // small parts, wide digits, parts with their own colors and blinking colons: drawn by the adapter
     const drawn =
         !scrolls &&
         (!!mini ||
             tight ||
+            bold ||
             (content.source === 'time' && !!content.blink) ||
             (colored && parts.every(part => canDraw(part.text, font))));
     if (drawn) {

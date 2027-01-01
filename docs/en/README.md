@@ -282,9 +282,9 @@ A click on a tile opens the app. Changes are transferred to the devices when you
 - **Color**, also depending on the value (below / above a limit). "Try out" shows the effect in the preview.
 - Under **Format and colors:** color, size of the text, text before and after, decimals, unit.
 - Time, date and weekday have further settings there, see [Design time, date and weekday](#design-time-date-and-weekday).
-- **Text before and after** can have their own color and be smaller than the value, at its bottom or top. The color stays the same, even if that of the value depends on a limit. Small is only possible if there is room for a larger value next to it: the area needs a height of at least 8 pixels, and the size of the text must not be "Small". Otherwise and in scrolling texts all parts have the same size, the colors stay. The unit belongs to the value; to give it another look, switch it off and write it into "Text after".
+- **Text before and after** can have their own color and be smaller than the value, at its bottom or top. The color stays the same, even if that of the value depends on a limit. Small is only possible if there is room for a larger value next to it: the area needs a height of at least 8 pixels, and the size of the text must be neither of the two small ones. Otherwise and in scrolling texts all parts have the same size, the colors stay. The unit belongs to the value; to give it another look, switch it off and write it into "Text after".
 
-The size "As large as possible" shows short texts in areas with a height of 10 pixels or more in double size. "Medium" needs a height of 8 pixels, "Large" 10. If a size does not fit, the adapter uses the next smaller one.
+The size "As large as possible" shows short texts in areas with a height of 10 pixels or more in double size. "Small, wide and bold digits" is 5 pixels high like "Small", but its digits are 5 instead of 3 pixels wide (not in scrolling texts). "Medium" needs a height of 8 pixels, "Large" 10. If a size does not fit, the adapter uses the next smaller one.
 
 **Large and small clock:** an app has one arrangement for the TC002 (52x16) and one for the TC001 and other devices with 32x8 pixels. Each area can be hidden per size. Devices with 32x8 pixels can scroll one text only, and only across the whole width (also to the right of an icon). Other texts which are too long are cut off there - the editor points it out, and the reason is in `<device>.apps.<name>.lastError`. If an app has no content for a device, it is not shown there.
 
@@ -305,7 +305,7 @@ The size "As large as possible" shows short texts in areas with a height of 10 p
 
 A time with seconds or a blinking colon never scrolls. If it does not fit into its area, it is cut off and the editor points it out. `16:08:34` fits across the whole width of the TC002 in double size.
 
-Small seconds are shown right next to the minutes, without a colon. For this the other digits have to be larger: the area needs a height of at least 8 pixels and enough width, and the size of the text must not be "Small". Otherwise the time is shown as usual, e.g. on devices with 32x8 pixels.
+Small seconds are shown right next to the minutes, without a colon. For this the other digits have to be larger: the area needs a height of at least 8 pixels and enough width, and the size of the text must be neither of the two small ones. Otherwise the time is shown as usual, e.g. on devices with 32x8 pixels.
 
 Apps on the device have no running time. So the adapter transfers an app with seconds, a bar of the seconds or a blinking colon every second, all other clocks once a minute. With a poor WiFi connection a second may be missing or appear late. "Show on clock" is a still picture, the seconds do not run there.
 

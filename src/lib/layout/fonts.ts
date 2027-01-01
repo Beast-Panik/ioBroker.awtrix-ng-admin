@@ -123,6 +123,16 @@ export const FONT_METRICS: Record<string, FontMetrics> = {
     },
 };
 
+// drawn by the adapter only, see BOLD in glyphs.ts
+FONT_METRICS.bold = {
+    ...FONT_METRICS.small,
+    widths: {
+        ...FONT_METRICS.small.widths,
+        ...Object.fromEntries([...'0123456789'].map(digit => [digit, 6])),
+        '-': 3,
+    },
+};
+
 /**
  * Metrics of a font - unknown fonts use the metrics of a similar one (fonts with 8 rows like matrix-chunky8x6, else
  * small)

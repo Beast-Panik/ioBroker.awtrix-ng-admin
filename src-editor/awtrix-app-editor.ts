@@ -1890,7 +1890,7 @@ class AwtrixAppEditor extends IobWebComponent<EditorSettings, unknown> {
             ><span class="label">${this.#t('size')}</span>${this.#select(
                 this.#t('size'),
                 c.size ?? 'auto',
-                (['auto', 'small', 'medium', 'large'] as const).map(size => [size, this.#t(`z_${size}`)]),
+                (['auto', 'small', 'bold', 'medium', 'large'] as const).map(size => [size, this.#t(`z_${size}`)]),
                 size => patch({ size: size === 'auto' ? undefined : (size as ContentSize) }),
             )}</label
         >`;
